@@ -4,6 +4,7 @@ import { ControlPlaneContext } from '../../ControlPlaneServer';
 import { RebalanceController } from '../../operations/RebalanceController';
 import { ScalingController } from '../../operations/ScalingController';
 import { authMiddleware } from '../middleware/auth';
+import { validateIntRange, validateRequiredFields } from '../validation';
 
 export function registerOperationsRoutes(
   ctx: ControlPlaneContext,
@@ -32,12 +33,20 @@ export function registerOperationsRoutes(
   });
 
   ctx.router.get('/api/operations/rebalance/events', (_req: IncomingMessage, res: ServerResponse, params: RouteParams) => {
-    const limit = params.query['limit'] ? parseInt(params.query['limit'], 10) : 50;
-    sendJson(res, 200, { events: rebalanceCtrl.getRecentEvents(limit) });
+    const limitValidation = validateIntRange(params.query['limit'], 'limit', 1, 500, 50);
+    if (!limitValidation.valid) {
+      sendJson(res, 400, { error: limitValidation.error });
+      return;
+    }
+    sendJson(res, 200, { events: rebalanceCtrl.getRecentEvents(limitValidation.value) });
   });
 
   ctx.router.get('/api/operations/scaling', async (_req: IncomingMessage, res: ServerResponse, params: RouteParams) => {
-    const horizon = (params.query['horizon'] ?? '1hour') as '1hour' | '6hours' | '24hours';
+    const horizon = params.query['horizon'] ?? '1hour';
+    if (horizon !== '1hour' && horizon !== '6hours' && horizon !== '24hours') {
+      sendJson(res, 400, { error: 'horizon must be one of: 1hour, 6hours, 24hours' });
+      return;
+    }
     const recommendation = await scalingCtrl.getRecommendation(horizon);
     sendJson(res, 200, recommendation);
   });
@@ -47,10 +56,23 @@ export function registerOperationsRoutes(
     try {
       const body = await readBody(req);
       const intent = JSON.parse(body);
-      if (!intent.action || !intent.count) {
-        sendJson(res, 400, { error: 'Missing required fields: action, count' });
+
+      const errors = validateRequiredFields(intent, ['action', 'count']);
+      if (errors.length > 0) {
+        sendJson(res, 400, { error: errors[0].error });
         return;
       }
+
+      if (intent.action !== 'scale-up' && intent.action !== 'scale-down') {
+        sendJson(res, 400, { error: 'action must be "scale-up" or "scale-down"' });
+        return;
+      }
+
+      if (typeof intent.count !== 'number' || intent.count < 1) {
+        sendJson(res, 400, { error: 'count must be a positive number' });
+        return;
+      }
+
       scalingCtrl.recordIntent(intent);
       sendJson(res, 201, { recorded: true, intent });
     } catch {
