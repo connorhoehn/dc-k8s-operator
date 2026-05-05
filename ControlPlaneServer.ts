@@ -387,7 +387,8 @@ export class ControlPlaneServer implements LifecycleAware {
         if (!matched) {
           sendJson(res, 404, { error: 'Not found' });
         }
-      }).catch(() => {
+      }).catch((err) => {
+        console.error('[ControlPlane] API request failed:', err);
         sendJson(res, 500, { error: 'Internal server error' });
       });
       return;

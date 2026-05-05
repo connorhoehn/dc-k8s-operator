@@ -61,7 +61,10 @@ export class AnomalyDetector extends EventEmitter {
   }
 
   check(): Anomaly[] {
-    if (!this.metricsStore) return [];
+    if (!this.metricsStore) {
+      console.warn('[AnomalyDetector] check() called with no metricsStore attached - returning empty results');
+      return [];
+    }
 
     const metricsToCheck = this.config.metrics.length > 0
       ? this.config.metrics

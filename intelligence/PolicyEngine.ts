@@ -95,7 +95,10 @@ export class PolicyEngine extends EventEmitter {
   }
 
   async evaluate(): Promise<PolicyEvaluation[]> {
-    if (!this.metricsStore) return [];
+    if (!this.metricsStore) {
+      console.warn('[PolicyEngine] evaluate() called with no metricsStore attached - returning empty results');
+      return [];
+    }
 
     const results: PolicyEvaluation[] = [];
     const now = Date.now();

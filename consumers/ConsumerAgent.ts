@@ -104,6 +104,8 @@ export class ConsumerAgent extends EventEmitter {
       this.handleRequest(msg);
       return;
     }
+
+    console.warn(`[ConsumerAgent] dropped non-request/non-response message from connection ${this.connectionId}:`, msg);
   }
 
   private handleRequest(req: JsonRpcRequest): void {

@@ -134,8 +134,8 @@ export class SidecarAgent extends EventEmitter {
   private startHeartbeat(): void {
     const interval = this.config.heartbeatInterval ?? 10_000;
     this.heartbeatTimer = setInterval(() => {
-      this.sendRequest(AGENT_METHODS.HEARTBEAT, { timestamp: Date.now() }).catch(() => {
-        // Heartbeat failure handled by reconnect logic
+      this.sendRequest(AGENT_METHODS.HEARTBEAT, { timestamp: Date.now() }).catch((err) => {
+        console.warn(`[SidecarAgent] heartbeat failed for agent "${this.config.name}":`, err);
       });
     }, interval);
   }
