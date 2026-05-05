@@ -3,6 +3,7 @@ import { sendJson, readBody, RouteParams } from '../ApiRouter';
 import { ControlPlaneContext } from '../../ControlPlaneServer';
 import { RebalanceController } from '../../operations/RebalanceController';
 import { ScalingController } from '../../operations/ScalingController';
+import { authMiddleware } from '../middleware/auth';
 
 export function registerOperationsRoutes(
   ctx: ControlPlaneContext,
@@ -10,6 +11,7 @@ export function registerOperationsRoutes(
   scalingCtrl: ScalingController,
 ): void {
   ctx.router.post('/api/operations/rebalance', async (req: IncomingMessage, res: ServerResponse) => {
+    if (!authMiddleware(ctx.tokenManager, req, res, 'admin')) return;
     let reason = 'manual';
     try {
       const body = await readBody(req);
@@ -41,6 +43,7 @@ export function registerOperationsRoutes(
   });
 
   ctx.router.post('/api/operations/scaling/intent', async (req: IncomingMessage, res: ServerResponse) => {
+    if (!authMiddleware(ctx.tokenManager, req, res, 'admin')) return;
     try {
       const body = await readBody(req);
       const intent = JSON.parse(body);

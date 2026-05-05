@@ -7,6 +7,7 @@ export interface ControlPlaneConfig {
   tls?: TlsConfig;
   tokenSecret?: string;
   tokenFile?: string;
+  readOnlyTokens?: string[];
   corsOrigins?: string[];
   node?: Partial<NodeOptions>;
   dashboardRefreshMs?: number;
@@ -19,6 +20,7 @@ export interface ResolvedControlPlaneConfig {
   tls?: TlsConfig;
   tokenSecret: string;
   tokenFile: string;
+  readOnlyTokens: string[];
   corsOrigins: string[];
   node: Partial<NodeOptions>;
   dashboardRefreshMs: number;
@@ -30,7 +32,8 @@ export const DEFAULT_CONTROL_PLANE_CONFIG: ResolvedControlPlaneConfig = {
   host: '0.0.0.0',
   tokenSecret: '',
   tokenFile: '.dcore-token',
-  corsOrigins: ['*'],
+  readOnlyTokens: [],
+  corsOrigins: ['http://localhost:9000', 'http://127.0.0.1:9000'],
   node: { role: 'controlplane' },
   dashboardRefreshMs: 10_000,
 };
@@ -43,5 +46,6 @@ export function resolveControlPlaneConfig(
     ...config,
     node: { ...DEFAULT_CONTROL_PLANE_CONFIG.node, ...config?.node },
     corsOrigins: config?.corsOrigins ?? DEFAULT_CONTROL_PLANE_CONFIG.corsOrigins,
+    readOnlyTokens: config?.readOnlyTokens ?? DEFAULT_CONTROL_PLANE_CONFIG.readOnlyTokens,
   };
 }

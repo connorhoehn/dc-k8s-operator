@@ -2,6 +2,7 @@ import { IncomingMessage, ServerResponse } from 'node:http';
 import { sendJson, readBody, RouteParams } from '../ApiRouter';
 import { ControlPlaneContext } from '../../ControlPlaneServer';
 import { ConfigController } from '../../operations/ConfigController';
+import { authMiddleware } from '../middleware/auth';
 
 export function registerConfigRoutes(ctx: ControlPlaneContext, configCtrl: ConfigController): void {
   ctx.router.get('/api/config', (_req: IncomingMessage, res: ServerResponse) => {
@@ -27,6 +28,7 @@ export function registerConfigRoutes(ctx: ControlPlaneContext, configCtrl: Confi
   });
 
   ctx.router.put('/api/config/:key', async (req: IncomingMessage, res: ServerResponse, params: RouteParams) => {
+    if (!authMiddleware(ctx.tokenManager, req, res, 'admin')) return;
     const key = decodeURIComponent(params.segments[0]);
 
     try {
@@ -50,7 +52,8 @@ export function registerConfigRoutes(ctx: ControlPlaneContext, configCtrl: Confi
     }
   });
 
-  ctx.router.delete('/api/config/:key', async (_req: IncomingMessage, res: ServerResponse, params: RouteParams) => {
+  ctx.router.delete('/api/config/:key', async (req: IncomingMessage, res: ServerResponse, params: RouteParams) => {
+    if (!authMiddleware(ctx.tokenManager, req, res, 'admin')) return;
     const key = decodeURIComponent(params.segments[0]);
     const result = await configCtrl.clear(key);
 

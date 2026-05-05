@@ -56,6 +56,7 @@ export interface ControlPlaneContext {
   router: ApiRouter;
   node: NodeHandle | null;
   observability: ObservabilityManager | null;
+  tokenManager: TokenManager;
   version: string;
 }
 
@@ -95,7 +96,7 @@ export class ControlPlaneServer implements LifecycleAware {
 
     const secret = this.config.tokenSecret || TokenManager.loadOrCreate(this.config.tokenFile);
     this.config.tokenSecret = secret;
-    this.tokenManager = new TokenManager(secret);
+    this.tokenManager = new TokenManager(secret, this.config.readOnlyTokens);
 
     this.apiRouter = new ApiRouter();
     this.broadcaster = new WebSocketBroadcaster();
@@ -141,6 +142,7 @@ export class ControlPlaneServer implements LifecycleAware {
       router: this.apiRouter,
       node: null,
       observability: null,
+      tokenManager: this.tokenManager,
       version: '0.14.1',
     };
 

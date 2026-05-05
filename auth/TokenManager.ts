@@ -2,11 +2,15 @@ import * as crypto from 'node:crypto';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 
+export type TokenScope = 'admin' | 'read';
+
 export class TokenManager {
   private readonly secret: string;
+  private readonly readOnlyTokens: Set<string>;
 
-  constructor(secret: string) {
+  constructor(secret: string, readOnlyTokens: string[] = []) {
     this.secret = secret;
+    this.readOnlyTokens = new Set(readOnlyTokens);
   }
 
   static generate(): string {
@@ -29,10 +33,17 @@ export class TokenManager {
 
   validate(token: string): boolean {
     if (!this.secret || !token) return false;
+    if (this.readOnlyTokens.has(token)) return true;
     const expected = Buffer.from(this.secret);
     const actual = Buffer.from(token);
     if (expected.length !== actual.length) return false;
     return crypto.timingSafeEqual(expected, actual);
+  }
+
+  getScope(token: string): TokenScope | null {
+    if (!this.validate(token)) return null;
+    if (this.readOnlyTokens.has(token)) return 'read';
+    return 'admin';
   }
 
   extractFromHeader(authHeader: string | undefined): string | null {
