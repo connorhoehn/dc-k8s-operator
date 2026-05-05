@@ -13,17 +13,15 @@ const MIME_TYPES: Record<string, string> = {
 
 const STATIC_DIR = path.join(__dirname, 'static');
 
-const SPA_ROUTES = ['/', '/index.html', '/topology', '/consumers', '/services', '/operations', '/policies', '/runbooks', '/metrics', '/config'];
-
 export function serveStatic(req: IncomingMessage, res: ServerResponse): boolean {
   const url = req.url ?? '/';
-  const pathname = url.split('?')[0];
+  const pathname = url.split('?')[0]!;
 
   let filePath: string;
-  if (SPA_ROUTES.includes(pathname)) {
+  if (pathname.startsWith('/assets/') || pathname === '/favicon.svg') {
+    filePath = path.join(STATIC_DIR, pathname);
+  } else if (!pathname.startsWith('/api/') && !pathname.startsWith('/ws')) {
     filePath = path.join(STATIC_DIR, 'index.html');
-  } else if (pathname.startsWith('/static/')) {
-    filePath = path.join(STATIC_DIR, pathname.slice('/static/'.length));
   } else {
     return false;
   }
@@ -39,10 +37,11 @@ export function serveStatic(req: IncomingMessage, res: ServerResponse): boolean 
     const content = fs.readFileSync(resolved);
     const ext = path.extname(resolved);
     const contentType = MIME_TYPES[ext] ?? 'application/octet-stream';
+    const cacheControl = pathname.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache';
     res.writeHead(200, {
       'Content-Type': contentType,
       'Content-Length': content.length,
-      'Cache-Control': 'no-cache',
+      'Cache-Control': cacheControl,
     });
     res.end(content);
     return true;
