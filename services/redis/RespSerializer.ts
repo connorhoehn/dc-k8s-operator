@@ -18,7 +18,7 @@ export function serializeReply(reply: RespReply): Buffer {
     ]);
   }
   if (Array.isArray(reply)) {
-    const parts = [Buffer.from(`*${reply.length}\r\n`)];
+    const parts: Uint8Array[] = [Buffer.from(`*${reply.length}\r\n`)];
     for (const item of reply) {
       parts.push(serializeReply(item));
     }

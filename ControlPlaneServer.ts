@@ -112,11 +112,18 @@ export class ControlPlaneServer implements LifecycleAware {
     this.configController = new ConfigController();
     this.rebalanceController = new RebalanceController();
     this.scalingController = new ScalingController();
-    this.consumerRegistry = new ConsumerRegistry();
+    this.consumerRegistry = new ConsumerRegistry(this.config.limits.consumerRegistry.heartbeatTimeout);
     this.serviceOrchestrator = new ManagedServiceOrchestrator(this.config.managedServices);
     this.policyEngine = new PolicyEngine();
-    this.anomalyDetector = new AnomalyDetector();
-    this.autoScaler = new AutoScaler();
+    this.anomalyDetector = new AnomalyDetector({
+      zScoreThreshold: this.config.limits.anomalyDetector.zScoreThreshold,
+      minDataPoints: this.config.limits.anomalyDetector.minDataPoints,
+      checkIntervalMs: this.config.limits.anomalyDetector.checkIntervalMs,
+    });
+    this.autoScaler = new AutoScaler({
+      maxScaleUpPerCycle: this.config.limits.autoScaler.maxScaleUpPerCycle,
+      maxScaleDownPerCycle: this.config.limits.autoScaler.maxScaleDownPerCycle,
+    });
     this.runbookEngine = new RunbookEngine();
     this.alertPipeline = new AlertPipeline();
 
