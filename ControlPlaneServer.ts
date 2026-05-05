@@ -388,7 +388,7 @@ export class ControlPlaneServer implements LifecycleAware {
     const pathname = url.split('?')[0];
 
     if (pathname.startsWith('/api/')) {
-      if (!authMiddleware(this.tokenManager, req, res)) return;
+      if (pathname !== '/api/health' && !authMiddleware(this.tokenManager, req, res)) return;
 
       this.apiRouter.dispatch(req, res).then((matched) => {
         if (!matched) {
