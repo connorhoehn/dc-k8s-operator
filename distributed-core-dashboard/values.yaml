@@ -1,0 +1,25 @@
+replicaCount: 1
+
+image:
+  repository: distributed-core-dashboard
+  tag: latest
+  pullPolicy: IfNotPresent
+
+service:
+  type: ClusterIP
+  port: 9000
+
+dashboard:
+  port: 9000
+  tokenSecret: ""
+  transport: in-memory
+  seedNodes: ""
+  logging: true
+
+resources:
+  requests:
+    memory: "128Mi"
+    cpu: "100m"
+  limits:
+    memory: "512Mi"
+    cpu: "500m"
