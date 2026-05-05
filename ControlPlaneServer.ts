@@ -244,7 +244,13 @@ export class ControlPlaneServer implements LifecycleAware {
     this.wss = new WebSocket.Server({ noServer: true });
 
     server.on('upgrade', (req, socket, head) => {
-      const url = new URL(req.url ?? '/', `http://${req.headers.host}`);
+      let url: URL;
+      try {
+        url = new URL(req.url ?? '/', `http://${req.headers.host ?? 'localhost'}`);
+      } catch {
+        socket.destroy();
+        return;
+      }
 
       const token = url.searchParams.get('token');
       if (!token || !this.tokenManager.validate(token)) {

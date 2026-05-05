@@ -11,7 +11,7 @@ export interface RunbookDefinition {
 
 export interface RunbookStep {
   id: string;
-  type: 'rebalance' | 'scale' | 'restart' | 'wait' | 'condition' | 'alert';
+  type: string;
   params: Record<string, unknown>;
   onFailure?: 'abort' | 'continue' | 'retry';
   maxRetries?: number;

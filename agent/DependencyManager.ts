@@ -23,14 +23,11 @@ export class DependencyManager {
 
     return new Promise((resolve) => {
       execFile(this.packageManager, args, { cwd: this.cwd, timeout: 120_000 }, (error, stdout, stderr) => {
-        const duration = Date.now() - start;
-        const exitCode = error ? (error as NodeJS.ErrnoException & { code?: number }).code === undefined ? 1 : 1 : 0;
-
         resolve({
           updated: packages ?? ['all'],
-          duration,
+          duration: Date.now() - start,
           stdout: (stdout + '\n' + stderr).trim(),
-          exitCode: error ? 1 : exitCode,
+          exitCode: error ? 1 : 0,
         });
       });
     });
