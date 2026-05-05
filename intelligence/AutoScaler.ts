@@ -2,6 +2,7 @@ import { EventEmitter } from 'events';
 import { PolicyEngine, PolicyRule, PolicyAction } from './PolicyEngine';
 import { ScalingController, ScalingIntent } from '../operations/ScalingController';
 import { ConsumerRegistry } from '../consumers/ConsumerRegistry';
+import { ConsumerAgent } from '../consumers/ConsumerAgent';
 
 export interface AutoScaleEvent {
   type: 'scale-up' | 'scale-down';
@@ -27,6 +28,7 @@ export class AutoScaler extends EventEmitter {
   private policyEngine: PolicyEngine | null = null;
   private scalingController: ScalingController | null = null;
   private consumerRegistry: ConsumerRegistry | null = null;
+  private getAgent: ((name: string) => ConsumerAgent | undefined) | null = null;
   private _running = false;
 
   constructor(config?: AutoScalerConfig) {
@@ -43,10 +45,12 @@ export class AutoScaler extends EventEmitter {
     policyEngine: PolicyEngine;
     scalingController: ScalingController;
     consumerRegistry: ConsumerRegistry;
+    getAgent: (name: string) => ConsumerAgent | undefined;
   }): void {
     this.policyEngine = deps.policyEngine;
     this.scalingController = deps.scalingController;
     this.consumerRegistry = deps.consumerRegistry;
+    this.getAgent = deps.getAgent;
 
     deps.policyEngine.on('policy:triggered', ({ rule, evaluation }) => {
       if (this._running && this.config.enabled) {
@@ -106,12 +110,12 @@ export class AutoScaler extends EventEmitter {
     this.emit('autoscale', event);
 
     if (!this.config.dryRun) {
-      this.applyScaling(action, count);
+      void this.applyScaling(action, count);
     }
   }
 
-  private applyScaling(action: PolicyAction, count: number): void {
-    if (!this.scalingController) return;
+  private async applyScaling(action: PolicyAction, count: number): Promise<void> {
+    if (!this.scalingController || !this.getAgent) return;
 
     const intent: ScalingIntent = {
       action: action.type as 'scale-up' | 'scale-down',
@@ -119,7 +123,30 @@ export class AutoScaler extends EventEmitter {
       targetNodes: action.params.targetNodes as string[] | undefined,
     };
 
-    this.scalingController.recordIntent(intent);
+    const intentIndex = this.scalingController.recordIntent(intent);
+
+    const consumerName = action.params.consumer as string | undefined;
+    if (!consumerName) {
+      console.warn('AutoScaler: no consumer specified in scale action, cannot dispatch');
+      return;
+    }
+
+    const agent = this.getAgent(consumerName);
+    if (!agent) {
+      console.warn(`AutoScaler: consumer "${consumerName}" not connected, cannot dispatch scale command`);
+      return;
+    }
+
+    try {
+      await agent.sendCommand('control.scale', {
+        action: intent.action,
+        count: intent.count,
+        targetNodes: intent.targetNodes,
+      });
+      this.scalingController.markApplied(intentIndex);
+    } catch (err) {
+      console.error(`AutoScaler: failed to dispatch scale command to "${consumerName}":`, err);
+    }
   }
 
   private clampCount(action: PolicyAction): number {

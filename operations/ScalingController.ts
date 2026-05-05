@@ -73,11 +73,12 @@ export class ScalingController {
     };
   }
 
-  recordIntent(intent: ScalingIntent): void {
+  recordIntent(intent: ScalingIntent): number {
     this.intentHistory.push({ intent, timestamp: Date.now(), applied: false });
     if (this.intentHistory.length > 100) {
       this.intentHistory.shift();
     }
+    return this.intentHistory.length - 1;
   }
 
   markApplied(index: number): void {

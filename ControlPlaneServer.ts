@@ -126,6 +126,7 @@ export class ControlPlaneServer implements LifecycleAware {
       policyEngine: this.policyEngine,
       scalingController: this.scalingController,
       consumerRegistry: this.consumerRegistry,
+      getAgent: (name) => this.getAgentByName(name),
     });
     this.alertPipeline.attach({
       alertHistory: this.alertHistory,
@@ -135,7 +136,7 @@ export class ControlPlaneServer implements LifecycleAware {
 
     this.runbookEngine.registerExecutor('wait', waitStepExecutor);
     this.runbookEngine.registerExecutor('condition', conditionalStepExecutor);
-    this.runbookEngine.registerExecutor('scale', createScaleStepExecutor(this.scalingController));
+    this.runbookEngine.registerExecutor('scale', createScaleStepExecutor(this.scalingController, (name) => this.getAgentByName(name)));
     this.runbookEngine.registerExecutor('rebalance', createRebalanceStepExecutor(this.rebalanceController));
 
     const ctx: ControlPlaneContext = {
