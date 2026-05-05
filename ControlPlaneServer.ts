@@ -42,6 +42,8 @@ import { AlertPipeline } from './alerting/AlertPipeline';
 import { registerPolicyRoutes } from './api/routes/policies';
 import { registerRunbookRoutes } from './api/routes/runbooks';
 import { registerAlertingRoutes } from './api/routes/alerting';
+import { registerResourceRoutes } from './api/routes/resources';
+import { MockResourceProvider } from './resources/MockResourceProvider';
 import { waitStepExecutor } from './runbooks/steps/WaitStep';
 import { conditionalStepExecutor } from './runbooks/steps/ConditionalStep';
 import { createScaleStepExecutor } from './runbooks/steps/ScaleStep';
@@ -81,6 +83,7 @@ export class ControlPlaneServer implements LifecycleAware {
   private readonly autoScaler: AutoScaler;
   private readonly runbookEngine: RunbookEngine;
   private readonly alertPipeline: AlertPipeline;
+  private readonly resourceProvider: MockResourceProvider;
   private readonly agents = new Map<string, ConsumerAgent>();
 
   private server: http.Server | null = null;
@@ -126,6 +129,7 @@ export class ControlPlaneServer implements LifecycleAware {
     });
     this.runbookEngine = new RunbookEngine();
     this.alertPipeline = new AlertPipeline();
+    this.resourceProvider = new MockResourceProvider();
 
     this.policyEngine.attach(this.metricsStore);
     this.anomalyDetector.attach(this.metricsStore);
@@ -169,6 +173,7 @@ export class ControlPlaneServer implements LifecycleAware {
     registerPolicyRoutes(ctx, this.policyEngine, this.autoScaler);
     registerRunbookRoutes(ctx, this.runbookEngine);
     registerAlertingRoutes(ctx, this.alertPipeline, this.anomalyDetector);
+    registerResourceRoutes(ctx, this.resourceProvider);
 
     this._ctx = ctx;
   }
