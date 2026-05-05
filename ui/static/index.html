@@ -55,7 +55,8 @@
   <div class="card" id="alerts"><em>No alerts</em></div>
 
   <script>
-    const TOKEN = localStorage.getItem('dcore-token') || prompt('Enter control plane token:');
+    const urlToken = new URLSearchParams(location.search).get('token');
+    const TOKEN = urlToken || localStorage.getItem('dcore-token') || prompt('Enter control plane token:');
     if (TOKEN) localStorage.setItem('dcore-token', TOKEN);
 
     const wsProto = location.protocol === 'https:' ? 'wss:' : 'ws:';
