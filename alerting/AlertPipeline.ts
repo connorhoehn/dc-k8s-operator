@@ -2,6 +2,7 @@ import { EventEmitter } from 'events';
 import { AlertHistory, AlertSeverity, AlertCategory } from '../metrics/AlertHistory';
 import { AnomalyDetector, Anomaly } from '../intelligence/AnomalyDetector';
 import { PolicyEngine } from '../intelligence/PolicyEngine';
+import { WebhookSender } from './WebhookSender';
 
 export interface AlertRule {
   id: string;
@@ -37,9 +38,15 @@ export class AlertPipeline extends EventEmitter {
   private readonly rules = new Map<string, AlertRule>();
   private readonly events: AlertEvent[] = [];
   private readonly maxEvents = 500;
+  private readonly webhookSender: WebhookSender;
   private alertHistory: AlertHistory | null = null;
   private anomalyDetector: AnomalyDetector | null = null;
   private policyEngine: PolicyEngine | null = null;
+
+  constructor() {
+    super();
+    this.webhookSender = new WebhookSender();
+  }
 
   attach(deps: {
     alertHistory: AlertHistory;
@@ -84,6 +91,10 @@ export class AlertPipeline extends EventEmitter {
 
   getEvents(limit = 50): AlertEvent[] {
     return this.events.slice(-limit).reverse();
+  }
+
+  getWebhookSender(): WebhookSender {
+    return this.webhookSender;
   }
 
   ingest(severity: AlertSeverity, category: AlertCategory, message: string): void {
@@ -141,6 +152,7 @@ export class AlertPipeline extends EventEmitter {
     }
 
     if (rule.routing.webhook) {
+      void this.webhookSender.send({ url: rule.routing.webhook, message, severity: rule.severity, rule: rule.id });
       this.emit('webhook', { url: rule.routing.webhook, message, severity: rule.severity });
       routed.push('webhook');
     }

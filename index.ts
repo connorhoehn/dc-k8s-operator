@@ -52,3 +52,4 @@ export { AnomalyDetector, Anomaly, AnomalyDetectorConfig } from './intelligence/
 export { AutoScaler, AutoScaleEvent, AutoScalerConfig } from './intelligence/AutoScaler';
 export { RunbookEngine, RunbookDefinition, RunbookStep, RunbookExecution, StepResult } from './runbooks/RunbookEngine';
 export { AlertPipeline, AlertRule, AlertRouting, AlertEvent } from './alerting/AlertPipeline';
+export { WebhookSender, WebhookPayload, WebhookResult, WebhookSenderConfig } from './alerting/WebhookSender';
