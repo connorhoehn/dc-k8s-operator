@@ -47,6 +47,11 @@ spec:
         app: distributed-core
 
     spec:
+      # terminationGracePeriodSeconds: budget for drain + cluster.leave() + safety.
+      # Formula: preStopSleep(8s) + drainBudget(20s) + raftTransfer(8s) + leave(1s) + safety(5s).
+      # See docs/patterns/k8s-deployment.md §terminationGracePeriodSeconds budgeting.
+      terminationGracePeriodSeconds: 45
+
       # ---------------------------------------------------------------------------
       # Pod anti-affinity: spread Pods across physical nodes.
       # Without this, Kubernetes may schedule all three Pods on the same node.
@@ -65,17 +70,6 @@ spec:
                     app: distributed-core
                 # topologyKey=kubernetes.io/hostname means "one Pod per physical host"
                 topologyKey: kubernetes.io/hostname
-
-      # ---------------------------------------------------------------------------
-      # terminationGracePeriodSeconds: how long Kubernetes waits after SIGTERM
-      # before sending SIGKILL. Set to 45s — enough for:
-      #   1. preStop hook to signal drain (up to 10s)
-      #   2. Raft leader to step down and elect a successor (~5-10s)
-      #   3. In-flight WAL writes to flush to disk
-      #   4. Active connections to be closed gracefully
-      # Increase to 60s for clusters with many in-flight operations.
-      # ---------------------------------------------------------------------------
-      terminationGracePeriodSeconds: 45
 
       # ---------------------------------------------------------------------------
       # Init container: wait for all peer DNS entries to resolve before starting.
@@ -143,6 +137,18 @@ spec:
                 fieldRef:
                   fieldPath: metadata.name
 
+            # NAMESPACE: used to build the per-pod FQDN for announceAddress.
+            - name: NAMESPACE
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.namespace
+
+            # ANNOUNCE_ADDRESS: the FQDN peers dial to reach this pod.
+            # Must be the pod-DNS name, NOT 0.0.0.0 (which is only for listen).
+            # See docs/patterns/k8s-deployment.md §announceAddress mapping.
+            - name: ANNOUNCE_ADDRESS
+              value: "$(NODE_ID).distributed-core-svc.$(NAMESPACE).svc.cluster.local"
+
             # PEERS: comma-separated list of peer addresses. The application uses
             # these to populate its ClusterManager membership table at startup.
             # All peers are listed; each node excludes its own NODE_ID at runtime.
@@ -158,33 +164,6 @@ spec:
               valueFrom:
                 fieldRef:
                   fieldPath: status.podIP
-
-            # ---------------------------------------------------------------------------
-            # ANNOUNCE_ADDRESS: the stable DNS name this node advertises to peers.
-            #
-            # WHY this pattern: distributed-core nodes must announce a reachable address
-            # at startup — the address is stored in the ClusterManager membership table
-            # and forwarded to peers. Using the Pod IP (POD_IP above) works but breaks
-            # when a Pod is rescheduled (IP changes). Using the stable StatefulSet DNS
-            # hostname is always reachable via the headless Service and survives reschedules.
-            #
-            # Kubernetes supports env-var substitution with $(VAR_NAME) syntax.
-            # The two prerequisite vars (POD_NAME, NAMESPACE) must appear earlier in the
-            # env list. Note: POD_NAME == NODE_ID for StatefulSet Pods, but they're kept
-            # separate for clarity — NODE_ID is the distributed-core identity; POD_NAME
-            # is the Kubernetes metadata.name used in DNS construction.
-            # ---------------------------------------------------------------------------
-            - name: POD_NAME
-              valueFrom:
-                fieldRef:
-                  fieldPath: metadata.name
-            - name: NAMESPACE
-              valueFrom:
-                fieldRef:
-                  fieldPath: metadata.namespace
-            # Result example: collab-0.distributed-core-svc.distributed-core-demo.svc.cluster.local
-            - name: ANNOUNCE_ADDRESS
-              value: "$(POD_NAME).distributed-core-svc.$(NAMESPACE).svc.cluster.local"
 
             # Remaining config loaded from ConfigMap to keep this file DRY.
             # ConfigMap values are referenced by key.
@@ -225,69 +204,50 @@ spec:
                   key: LOG_LEVEL
 
           # ---------------------------------------------------------------------------
-          # lifecycle.preStop: called synchronously before SIGTERM is sent.
+          # Liveness probe: process is up and event loop is running.
+          # /healthz returns 200 as long as cluster.isStarted() is true.
+          # See docs/patterns/k8s-deployment.md §Liveness vs readiness probe semantics.
           #
-          # WHY: Kubernetes sends SIGTERM to the container and simultaneously removes
-          # the Pod from Service endpoints — but there is a propagation delay (typically
-          # 1-5s) before kube-proxy updates iptables/ipvs across all nodes. Without a
-          # preStop hook, new requests can still arrive at the Pod while it is already
-          # shutting down, causing 5xx errors.
-          #
-          # The hook tries (in order):
-          #   1. node dist/preStop.js  — if a dedicated preStop entrypoint is compiled in.
-          #      This is the preferred path: it calls the Raft leaveCluster() API so the
-          #      node steps down gracefully before the process exits.
-          #   2. HTTP POST /admin/drain — REST fallback for images without the preStop JS.
-          #   3. sleep 5              — last-resort delay to let iptables propagate.
-          #
-          # Total preStop budget = terminationGracePeriodSeconds minus expected drain time.
-          # With gracePeriod=45s and a ~10s drain, the app still has 35s to flush WAL.
+          # initialDelaySeconds: must be > cold-start time. A false liveness failure
+          # triggers a restart loop — err on the high side (20–30s).
+          # failureThreshold: 3 failures × 10s period = 30s of unresponsiveness before restart.
+          # ---------------------------------------------------------------------------
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 8081              # health port separate from cluster traffic port
+            initialDelaySeconds: 20
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+
+          # ---------------------------------------------------------------------------
+          # Readiness probe: node has joined the cluster and gossip has converged.
+          # /readyz returns 200 only when cluster.getMemberCount() > 0.
+          # Failing readiness removes the pod from Service endpoints (no restart).
+          # ---------------------------------------------------------------------------
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: 8081
+            initialDelaySeconds: 5
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 3
+
+          # ---------------------------------------------------------------------------
+          # preStop hook: fires before SIGTERM, giving kube-proxy time to drain
+          # connections from this pod before the process starts shutting down.
+          # The application's SIGTERM handler does the real drain + cluster.leave().
+          # See docs/patterns/k8s-deployment.md §Graceful shutdown on SIGTERM.
           # ---------------------------------------------------------------------------
           lifecycle:
             preStop:
               exec:
-                command:
-                  - /bin/sh
-                  - -c
-                  - |
-                    node dist/preStop.js 2>/dev/null \
-                      || wget -qO- http://localhost:8080/admin/drain 2>/dev/null \
-                      || sleep 5
-
-          # ---------------------------------------------------------------------------
-          # Liveness probe: if the container stops responding, Kubernetes restarts it.
-          # Your application must expose GET /health returning 2xx. Wire ForwardingServer
-          # or a minimal http.createServer to handle this route. See DEPLOYMENT.md.
-          #
-          # initialDelaySeconds: give the app time to start up and claim resources
-          # before the first probe. Set this higher than your startup time.
-          # failureThreshold: 3 means the container is killed after 3 consecutive
-          # failures. With a 10s period, that's 30s of unresponsiveness before restart.
-          # ---------------------------------------------------------------------------
-          livenessProbe:
-            httpGet:
-              path: /health
-              port: 8080
-            initialDelaySeconds: 20  # Wait for startup before first probe
-            periodSeconds: 10        # Check every 10 seconds
-            timeoutSeconds: 5        # Fail if no response within 5 seconds
-            failureThreshold: 3      # Kill + restart after 3 consecutive failures
-
-          # ---------------------------------------------------------------------------
-          # Readiness probe: if the container is not ready, Kubernetes removes it
-          # from Service endpoints (stops routing traffic to it) but does NOT restart it.
-          # A Pod fails readiness during startup, reclaim storms, or WAL replay.
-          # Using the same /health endpoint is fine; you can return 503 from /health
-          # during warm-up to signal "alive but not ready for traffic."
-          # ---------------------------------------------------------------------------
-          readinessProbe:
-            httpGet:
-              path: /health
-              port: 8080
-            initialDelaySeconds: 10  # Shorter than liveness — check readiness sooner
-            periodSeconds: 5
-            timeoutSeconds: 3
-            failureThreshold: 3
+                # sleep 8s so kube-proxy propagates endpoint removal, then signal
+                # the main process. The main process's SIGTERM handler drains +
+                # leaves. Total budget must fit within terminationGracePeriodSeconds.
+                command: ['/bin/sh', '-c', 'sleep 8; kill -TERM 1']
 
           resources:
             # Requests: guaranteed capacity. Set based on your capacity plan.
