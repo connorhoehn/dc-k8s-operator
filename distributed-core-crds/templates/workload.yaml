@@ -4,6 +4,8 @@ metadata:
   name: workloads.core.distributed.dev
   annotations:
     "helm.sh/resource-policy": keep
+    # cert-manager injects caBundle here when conversion.strategy=Webhook is enabled.
+    cert-manager.io/inject-ca-from: dcore-system/dcore-operator-serving-cert
 spec:
   group: core.distributed.dev
   names:
@@ -182,3 +184,7 @@ spec:
           # Enables `kubectl scale workload/<name>` and HPA integration.
           specReplicasPath: .spec.replicas
           statusReplicasPath: .status.replicas
+  # Pre-wired for future webhook conversion (hub#1318).
+  # To activate: change strategy to Webhook and add webhook.clientConfig.
+  conversion:
+    strategy: None
