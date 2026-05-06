@@ -69,6 +69,12 @@ serviceMonitor:
 # "distributed-core" folder in Grafana.
 grafana:
   enabled: false
+  # Spin-off subsystem dashboards — opt-in per subsystem.
+  # Each flag adds a Grafana ConfigMap loaded into the "distributed-core" folder.
+  spinoff:
+    queue: false    # Queue depth, throughput, consumer lag
+    gateway: false  # WebSocket connections, message rate, backpressure
+    rbac: false     # Auth decisions, token validations, policy evaluations
 
 autoscaling:
   enabled: false
