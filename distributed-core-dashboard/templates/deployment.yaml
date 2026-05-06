@@ -40,8 +40,16 @@ spec:
           env:
             - name: DCORE_DASHBOARD_PORT
               value: "{{ .Values.dashboard.port }}"
+            {{- if .Values.auth.existingSecret }}
             - name: DCORE_TOKEN_SECRET
-              value: "{{ .Values.dashboard.tokenSecret }}"
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.auth.existingSecret }}
+                  key: token-secret
+            {{- else }}
+            - name: DCORE_TOKEN_SECRET
+              value: {{ .Values.auth.tokenSecret | quote }}
+            {{- end }}
             - name: DCORE_TRANSPORT
               value: "{{ .Values.dashboard.transport }}"
             {{- if .Values.dashboard.seedNodes }}

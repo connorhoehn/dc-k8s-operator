@@ -11,10 +11,26 @@ service:
 
 dashboard:
   port: 9000
-  tokenSecret: ""
   transport: in-memory
   seedNodes: ""
   logging: true
+
+# Auth: choose ONE of the two options below.
+#
+# Option A — existingSecret (recommended for production):
+#   Store the token in a K8s Secret, reference it here.
+#   The Secret must have a key named "token-secret".
+#   Example: kubectl create secret generic dcore-dashboard-auth \
+#               --from-literal=token-secret=<your-secret>
+#
+# Option B — tokenSecret literal (dev / quick-start only):
+#   Inline the value directly. Do NOT commit a real secret to values.yaml.
+#   Use --set auth.tokenSecret=<value> at install time instead.
+#
+# If both are set, existingSecret takes precedence.
+auth:
+  existingSecret: ""      # name of an existing Secret in the release namespace
+  tokenSecret: ""         # inline literal; ignored when existingSecret is set
 
 resources:
   requests:
