@@ -31,6 +31,11 @@ export interface SidecarConfig {
   maxReconnectAttempts?: number;
 }
 
+/**
+ * @deprecated SidecarAgent is superseded by the Kubernetes Workload CR + WorkloadReconciler
+ * (hub#1527). Migrate: replace `dcore agent-sidecar` invocations with a Workload CR and let
+ * the operator manage lifecycle. Scheduled for removal at v0.16.x (hub#1553).
+ */
 export class SidecarAgent extends EventEmitter {
   private readonly config: SidecarConfig;
   private readonly processManager: ProcessManager | null;

@@ -19,6 +19,11 @@ export interface ServiceInfo {
   connectionString: string;
 }
 
+/**
+ * @deprecated ManagedServiceOrchestrator is superseded by Kubernetes ResourceClaim / Helm
+ * dependency charts (hub#1554). Migrate: declare Redis/SQS as Helm chart dependencies or
+ * ResourceClaim CRs; the operator manages service lifecycle. Scheduled for removal at v0.16.x.
+ */
 export class ManagedServiceOrchestrator extends EventEmitter implements LifecycleAware {
   private readonly redisServer: RedisServer | null;
   private readonly sqsServer: SqsHttpServer | null;

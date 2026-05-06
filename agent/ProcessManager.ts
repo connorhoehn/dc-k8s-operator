@@ -7,6 +7,11 @@ export interface ManagedProcess {
   startedAt: number;
 }
 
+/**
+ * @deprecated ProcessManager is superseded by kubelet (Kubernetes manages process lifecycle).
+ * Migrate: use a Workload CR — the operator creates Deployments/StatefulSets and kubelet
+ * handles container restarts. Scheduled for removal at v0.16.x (hub#1553).
+ */
 export class ProcessManager extends EventEmitter {
   private readonly command: string;
   private readonly args: string[];

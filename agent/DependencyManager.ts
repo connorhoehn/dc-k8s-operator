@@ -7,6 +7,11 @@ export interface UpdateResult {
   exitCode: number;
 }
 
+/**
+ * @deprecated DependencyManager is superseded by container image builds (Dockerfile).
+ * Migrate: bake dependencies into the container image; use init containers for runtime deps.
+ * Scheduled for removal at v0.16.x (hub#1553).
+ */
 export class DependencyManager {
   private readonly cwd: string;
   private readonly packageManager: 'npm' | 'yarn' | 'pnpm';
