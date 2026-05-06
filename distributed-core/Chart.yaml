@@ -1,0 +1,26 @@
+apiVersion: v2
+name: distributed-core
+description: Umbrella chart — installs CRDs, operator, and dashboard together
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
+keywords:
+  - distributed-core
+home: https://github.com/distributed-core/distributed-core
+sources:
+  - https://github.com/distributed-core/distributed-core
+maintainers:
+  - name: distributed-core
+dependencies:
+  - name: distributed-core-crds
+    version: ">=0.1.0"
+    repository: "file://../distributed-core-crds"
+    condition: crds.enabled
+  - name: distributed-core-operator
+    version: ">=0.1.0"
+    repository: "file://../distributed-core-operator"
+    condition: operator.enabled
+  - name: distributed-core-dashboard
+    version: ">=0.1.0"
+    repository: "file://../distributed-core-dashboard"
+    condition: dashboard.enabled

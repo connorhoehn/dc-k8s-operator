@@ -1,0 +1,11 @@
+# Umbrella values — override subchart values by prefixing with the subchart name.
+# Example: distributed-core-operator.image.tag=v1.2.3
+
+crds:
+  enabled: true
+
+operator:
+  enabled: true
+
+dashboard:
+  enabled: true

@@ -1,0 +1,17 @@
+apiVersion: v2
+name: distributed-core-crds
+description: CustomResourceDefinition manifests for distributed-core
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
+keywords:
+  - distributed-core
+  - crds
+home: https://github.com/distributed-core/distributed-core
+sources:
+  - https://github.com/distributed-core/distributed-core
+maintainers:
+  - name: distributed-core
+annotations:
+  # CRDs are kept on chart uninstall — Helm only deletes them if explicitly told to.
+  helm.sh/resource-policy: keep

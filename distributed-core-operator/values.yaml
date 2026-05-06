@@ -1,0 +1,37 @@
+replicaCount: 1
+
+image:
+  repository: ghcr.io/distributed-core/operator
+  pullPolicy: IfNotPresent
+  tag: ""  # Defaults to .Chart.AppVersion
+
+leaderElection:
+  enabled: true
+  namespace: dcore-system
+
+logLevel: info
+
+serviceAccount:
+  create: true
+  name: dcore-operator
+  annotations: {}  # IRSA / Workload Identity annotations go here
+
+rbac:
+  create: true
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 128Mi
+  limits:
+    cpu: 500m
+    memory: 256Mi
+
+metrics:
+  port: 8080
+
+health:
+  port: 8081
+
+crds:
+  install: true

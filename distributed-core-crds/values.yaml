@@ -1,0 +1,3 @@
+# Keep CRDs on chart uninstall. Set to false only in CI teardown.
+crds:
+  keep: true
