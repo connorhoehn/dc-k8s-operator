@@ -45,6 +45,14 @@ pdb:
   enabled: true
   minAvailable: 1
 
+# NetworkPolicy: restricts ingress to known sources (dashboard, Prometheus,
+# kubelet probes) and egress to DNS + kube-apiserver.
+# Set enabled=false in dev clusters that don't enforce NetworkPolicy.
+networkPolicy:
+  enabled: true
+  # Namespace where Prometheus is installed; leave empty to skip that rule.
+  prometheusNamespace: "monitoring"
+
 # PodSecurity-compliant defaults (K8s restricted profile).
 # Override podSecurityContext or securityContext to relax if needed.
 podSecurityContext:

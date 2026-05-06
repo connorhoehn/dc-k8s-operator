@@ -24,6 +24,15 @@ resources:
     cpu: "200m"
     memory: "256Mi"
 
+# NetworkPolicy: restricts ingress to the Ingress controller and egress to
+# DNS + kube-apiserver + operator. Set enabled=false in dev clusters.
+networkPolicy:
+  enabled: true
+  # Namespace of the nginx-ingress controller; leave empty to allow all sources.
+  ingressControllerNamespace: "ingress-nginx"
+  # Port the operator exposes (must match distributed-core-operator chart metrics.port).
+  operatorPort: 8080
+
 # PodSecurity-compliant defaults (K8s restricted profile).
 # Override podSecurityContext or securityContext to relax if needed.
 podSecurityContext:
