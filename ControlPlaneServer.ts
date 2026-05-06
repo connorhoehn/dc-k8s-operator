@@ -43,7 +43,6 @@ import { registerPolicyRoutes } from './api/routes/policies';
 import { registerRunbookRoutes } from './api/routes/runbooks';
 import { registerAlertingRoutes } from './api/routes/alerting';
 import { registerResourceRoutes } from './api/routes/resources';
-import { MockResourceProvider } from './resources/MockResourceProvider';
 import { waitStepExecutor } from './runbooks/steps/WaitStep';
 import { conditionalStepExecutor } from './runbooks/steps/ConditionalStep';
 import { createScaleStepExecutor } from './runbooks/steps/ScaleStep';
@@ -76,7 +75,6 @@ export class ControlPlaneServer implements LifecycleAware {
   private readonly consumerRegistry: ConsumerRegistry;
   private readonly serviceOrchestrator: ManagedServiceOrchestrator;
   private readonly runbookEngine: RunbookEngine;
-  private readonly resourceProvider: MockResourceProvider;
   private readonly agents = new Map<string, ConsumerAgent>();
 
   private readonly dashboardMetrics: MetricsRegistry;
@@ -115,7 +113,6 @@ export class ControlPlaneServer implements LifecycleAware {
     this.consumerRegistry = new ConsumerRegistry(this.config.limits.consumerRegistry.heartbeatTimeout);
     this.serviceOrchestrator = new ManagedServiceOrchestrator(this.config.managedServices);
     this.runbookEngine = new RunbookEngine();
-    this.resourceProvider = new MockResourceProvider();
 
     this.runbookEngine.registerExecutor('wait', waitStepExecutor);
     this.runbookEngine.registerExecutor('condition', conditionalStepExecutor);
@@ -145,7 +142,7 @@ export class ControlPlaneServer implements LifecycleAware {
     registerPolicyRoutes(ctx);
     registerRunbookRoutes(ctx, this.runbookEngine);
     registerAlertingRoutes(ctx);
-    registerResourceRoutes(ctx, this.resourceProvider);
+    registerResourceRoutes(ctx);
 
     this._ctx = ctx;
   }
