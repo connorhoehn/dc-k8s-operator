@@ -4,3 +4,17 @@ description: Control Plane dashboard for distributed-core
 version: 0.1.0
 appVersion: "0.14.1"
 type: application
+
+# Optional dependency on kube-prometheus-stack for metrics scraping.
+# Disabled by default — bring-your-own Prometheus is supported by setting
+# prometheus.enabled=false and configuring serviceMonitor.enabled=true
+# against an existing Prometheus installation.
+#
+# To enable the bundled Prometheus stack:
+#   helm install dcore-dashboard ./helm/distributed-core-dashboard \
+#     --set prometheus.enabled=true
+dependencies:
+  - name: kube-prometheus-stack
+    version: ">=58.0.0 <70.0.0"
+    repository: "https://prometheus-community.github.io/helm-charts"
+    condition: prometheus.enabled

@@ -23,3 +23,15 @@ resources:
   limits:
     memory: "512Mi"
     cpu: "500m"
+
+# Set to true to install kube-prometheus-stack as a subchart dependency.
+# Leave false (default) when you already have Prometheus in the cluster.
+prometheus:
+  enabled: false
+
+# ServiceMonitor for Prometheus scraping of the dashboard /metrics endpoint.
+serviceMonitor:
+  enabled: false
+  interval: 30s
+  path: /metrics
+  port: http  # matches service.port 9000
