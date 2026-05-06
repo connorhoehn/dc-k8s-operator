@@ -63,6 +63,13 @@ serviceMonitor:
   path: /metrics
   port: http  # matches service.port 9000
 
+# Grafana sidecar dashboard injection.
+# Requires the Grafana sidecar with label selector `grafana_dashboard: "1"`.
+# Each enabled ConfigMap is picked up automatically and loaded into the
+# "distributed-core" folder in Grafana.
+grafana:
+  enabled: false
+
 # cert-manager Certificate for dashboard ingress TLS.
 # Requires cert-manager installed in the cluster (dev-up.sh installs it automatically).
 tls:
