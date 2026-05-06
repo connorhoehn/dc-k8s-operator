@@ -13,12 +13,12 @@
 import type {
   K8sObject,
   ObjectApplier,
-  OwnerReference,
   ReconcileResult,
   Workload,
   WorkloadStatus,
 } from './types';
-import { buildPodSpec } from './PodSpecBuilder';
+import { buildDeployment } from './DeploymentGenerator';
+import { buildStatefulSet } from './StatefulSetGenerator';
 
 const WORKLOAD_API_VERSION = 'core.distributed.dev/v1alpha1';
 const FIELD_MANAGER = 'distributed-core-operator';
@@ -94,78 +94,12 @@ export class WorkloadReconciler {
 
   /**
    * Compute the desired child object from the Workload spec.
-   * Delegates to the child-specific generators once they land (hub#1528–1532).
+   * Delegates to DeploymentGenerator (hub#1531) or StatefulSetGenerator (hub#1532).
    */
   buildDesiredChild(workload: Workload): K8sObject {
-    const { name, namespace } = workload.metadata;
-    const isStateful = workload.spec.stateful === true;
-    const childName = name;
-
-    const ownerRef: OwnerReference = {
-      apiVersion: WORKLOAD_API_VERSION,
-      kind: 'Workload',
-      name,
-      uid: workload.metadata.uid ?? '',
-      controller: true,
-      blockOwnerDeletion: true,
-    };
-
-    const labels = {
-      'app.kubernetes.io/name': name,
-      'app.kubernetes.io/managed-by': FIELD_MANAGER,
-      'core.distributed.dev/workload': name,
-    };
-
-    const podTemplate = this.buildPodTemplate(workload);
-
-    if (isStateful) {
-      return {
-        apiVersion: 'apps/v1',
-        kind: 'StatefulSet',
-        metadata: {
-          name: childName,
-          namespace,
-          labels,
-          ownerReferences: [ownerRef],
-        },
-        spec: {
-          serviceName: childName,
-          replicas: workload.spec.replicas ?? 1,
-          selector: { matchLabels: { 'core.distributed.dev/workload': name } },
-          template: podTemplate,
-          // volumeClaimTemplates injected by StatefulSet generator (hub#1532)
-          volumeClaimTemplates: [],
-        },
-      };
-    }
-
-    return {
-      apiVersion: 'apps/v1',
-      kind: 'Deployment',
-      metadata: {
-        name: childName,
-        namespace,
-        labels,
-        ownerReferences: [ownerRef],
-      },
-      spec: {
-        replicas: workload.spec.replicas ?? 1,
-        selector: { matchLabels: { 'core.distributed.dev/workload': name } },
-        template: podTemplate,
-        strategy: { type: 'RollingUpdate' },
-      },
-    };
-  }
-
-  /** Builds the pod template spec via PodSpecBuilder (hub#1528). */
-  private buildPodTemplate(workload: Workload): K8sObject['spec'] {
-    const { name } = workload.metadata;
-    return {
-      metadata: {
-        labels: { 'core.distributed.dev/workload': name },
-      },
-      spec: buildPodSpec(name, workload.spec),
-    };
+    return workload.spec.stateful === true
+      ? buildStatefulSet(workload)
+      : buildDeployment(workload);
   }
 
   /** Patches the Workload status sub-resource. Best-effort — never throws. */
