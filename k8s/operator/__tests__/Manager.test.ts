@@ -215,15 +215,13 @@ describe('Manager', () => {
     mgr = new Manager({ applier, leaderElection: true });
     mgr['isLeader'] = true;
 
-    const deleteSpy = jest.spyOn(applier, 'delete').mockResolvedValue(undefined);
-
     await mgr['stop']('test');
 
-    expect(deleteSpy).toHaveBeenCalledWith(
-      'coordination.k8s.io/v1',
-      'Lease',
-      'dcore-system',
-      'dcore-operator-leader',
+    const leaseApplies = applier.applied.filter(
+      (o: K8sObject) => o.kind === 'Lease' && o.metadata.name === 'dcore-operator-leader',
     );
+    expect(leaseApplies.length).toBeGreaterThanOrEqual(1);
+    const last = leaseApplies[leaseApplies.length - 1];
+    expect(last.spec.holderIdentity).toBe('');
   });
 });

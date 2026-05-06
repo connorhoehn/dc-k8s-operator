@@ -35,20 +35,22 @@ describe('EventRecorder', () => {
       metadata: {
         namespace: 'default',
       },
-      type: 'Normal',
-      reason: 'ReconcileSuccess',
-      message: 'reconciliation completed successfully',
-      involvedObject: {
-        apiVersion: 'distributed-core.dev/v1alpha1',
-        kind: 'Workload',
-        name: 'my-workload',
-        namespace: 'default',
-        uid: 'abc-123',
+      spec: {
+        type: 'Normal',
+        reason: 'ReconcileSuccess',
+        message: 'reconciliation completed successfully',
+        involvedObject: {
+          apiVersion: 'distributed-core.dev/v1alpha1',
+          kind: 'Workload',
+          name: 'my-workload',
+          namespace: 'default',
+          uid: 'abc-123',
+        },
+        source: {
+          component: 'test-controller',
+        },
+        reportingComponent: 'test-controller',
       },
-      source: {
-        component: 'test-controller',
-      },
-      reportingComponent: 'test-controller',
     });
   });
 
@@ -77,8 +79,8 @@ describe('EventRecorder', () => {
 
     const events = applier.applied.filter((o: K8sObject) => o.kind === 'Event');
     expect(events).toHaveLength(2);
-    expect((events[0] as any).reason).toBe('Created');
-    expect((events[1] as any).reason).toBe('Scaled');
+    expect(events[0].spec.reason).toBe('Created');
+    expect(events[1].spec.reason).toBe('Scaled');
   });
 
   test('Warning type events are recorded', async () => {
@@ -93,8 +95,8 @@ describe('EventRecorder', () => {
 
     const events = applier.applied.filter((o: K8sObject) => o.kind === 'Event');
     expect(events).toHaveLength(1);
-    expect((events[0] as any).type).toBe('Warning');
-    expect((events[0] as any).reason).toBe('Failed');
+    expect(events[0].spec.type).toBe('Warning');
+    expect(events[0].spec.reason).toBe('Failed');
   });
 
   test('event name includes reason and timestamp', async () => {
@@ -114,7 +116,7 @@ describe('EventRecorder', () => {
     expect(events[0].metadata.name).toBe(`my-resource.testreason.${now}`);
   });
 
-  test('missing uid is handled gracefully', async () => {
+  test('missing uid defaults to empty string', async () => {
     await recorder.record(
       { namespace: 'default', name: 'no-uid-resource' },
       'Resource',
@@ -126,6 +128,6 @@ describe('EventRecorder', () => {
 
     const events = applier.applied.filter((o: K8sObject) => o.kind === 'Event');
     expect(events).toHaveLength(1);
-    expect((events[0] as any).involvedObject.uid).toBeUndefined();
+    expect(events[0].spec.involvedObject.uid).toBe('');
   });
 });
