@@ -1,3 +1,7 @@
+/**
+ * @deprecated since v0.14.2 — PolicyEngine threshold rules are superseded by
+ * PrometheusRule CRs (R6). File will be removed in hub#1635.
+ */
 import { EventEmitter } from 'events';
 
 export interface PolicyRule {

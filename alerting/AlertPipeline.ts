@@ -1,3 +1,7 @@
+/**
+ * @deprecated since v0.14.2 — AlertPipeline is superseded by Alertmanager
+ * routes + receivers (R6). File will be removed in hub#1632.
+ */
 import { EventEmitter } from 'events';
 import { AlertHistory, AlertSeverity, AlertCategory } from '../metrics/AlertHistory';
 import { AnomalyDetector, Anomaly } from '../intelligence/AnomalyDetector';

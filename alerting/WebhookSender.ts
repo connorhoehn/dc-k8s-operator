@@ -1,3 +1,7 @@
+/**
+ * @deprecated since v0.14.2 — WebhookSender is superseded by Alertmanager
+ * webhook receiver config. File will be removed in hub#1632.
+ */
 import * as https from 'node:https';
 import * as http from 'node:http';
 import { EventEmitter } from 'events';

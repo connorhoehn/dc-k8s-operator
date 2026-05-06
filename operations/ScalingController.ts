@@ -1,3 +1,8 @@
+/**
+ * @deprecated since v0.14.2 — ScalingController is superseded by K8s API
+ * patch on Deployment.spec.replicas + ScalingPolicy CR (R7). ScaleStep was
+ * removed with runbooks/ in v0.14.2. File will be removed in hub#1645.
+ */
 import { ObservabilityManager, ClusterScalingAnalysis } from '../../cluster/observability/ObservabilityManager';
 
 export interface ScalingRecommendation {

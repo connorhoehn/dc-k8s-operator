@@ -1,3 +1,8 @@
+/**
+ * @deprecated since v0.14.2 — AlertHistory in-memory log is superseded by
+ * K8s Events (source=distributed-core-operator) + Alertmanager (R6).
+ * File will be removed in hub#1630.
+ */
 export type AlertSeverity = 'info' | 'warning' | 'error' | 'critical';
 export type AlertCategory = 'performance' | 'capacity' | 'health' | 'security' | 'topology';
 
