@@ -23,7 +23,6 @@ import { registerIntrospectionRoutes } from './api/routes/introspection';
 import { registerOperationsRoutes } from './api/routes/operations';
 import { registerChaosRoutes } from './api/routes/chaos';
 import { registerConfigRoutes } from './api/routes/config';
-import { MetricsTimeSeriesStore } from './metrics/MetricsTimeSeriesStore';
 import { AlertHistory } from './metrics/AlertHistory';
 import { TopologySnapshot } from './topology/TopologySnapshot';
 import { TopologyDiff } from './topology/TopologyDiff';
@@ -79,7 +78,6 @@ export class ControlPlaneServer implements LifecycleAware {
   private readonly apiRouter: ApiRouter;
   private readonly broadcaster: WebSocketBroadcaster;
   private readonly tokenManager: TokenManager;
-  private readonly metricsStore: MetricsTimeSeriesStore;
   private readonly alertHistory: AlertHistory;
   private readonly topologySnapshot: TopologySnapshot;
   private readonly topologyDiff: TopologyDiff;
@@ -128,9 +126,6 @@ export class ControlPlaneServer implements LifecycleAware {
       res.end(body);
     });
 
-    this.metricsStore = new MetricsTimeSeriesStore({
-      pollIntervalMs: this.config.dashboardRefreshMs,
-    });
     this.alertHistory = new AlertHistory();
     this.topologySnapshot = new TopologySnapshot();
     this.topologyDiff = new TopologyDiff();
@@ -154,8 +149,6 @@ export class ControlPlaneServer implements LifecycleAware {
     this.alertPipeline = new AlertPipeline();
     this.resourceProvider = new MockResourceProvider();
 
-    this.policyEngine.attach(this.metricsStore);
-    this.anomalyDetector.attach(this.metricsStore);
     this.autoScaler.attach({
       policyEngine: this.policyEngine,
       scalingController: this.scalingController,
@@ -184,10 +177,10 @@ export class ControlPlaneServer implements LifecycleAware {
     registerHealthRoutes(ctx);
     registerClusterRoutes(ctx);
     registerNodeRoutes(ctx);
-    registerMetricsRoutes(ctx, this.metricsStore);
+    registerMetricsRoutes(ctx);
     registerTopologyRoutes(ctx, this.topologySnapshot, this.topologyDiff);
     registerAlertRoutes(ctx, this.alertHistory);
-    registerIntrospectionRoutes(ctx, this.metricsStore);
+    registerIntrospectionRoutes(ctx);
     registerOperationsRoutes(ctx, this.rebalanceController, this.scalingController);
     registerChaosRoutes(ctx, this.chaosController);
     registerConfigRoutes(ctx, this.configController);
@@ -209,10 +202,6 @@ export class ControlPlaneServer implements LifecycleAware {
 
   get token(): string {
     return this.config.tokenSecret;
-  }
-
-  getMetricsStore(): MetricsTimeSeriesStore {
-    return this.metricsStore;
   }
 
   getAlertHistory(): AlertHistory {
@@ -273,8 +262,6 @@ export class ControlPlaneServer implements LifecycleAware {
     });
 
     this._ctx.node = this.node;
-
-    this.metricsStore.start();
 
     const server = http.createServer((req, res) => this.handleRequest(req, res));
     this.server = server;
@@ -349,7 +336,6 @@ export class ControlPlaneServer implements LifecycleAware {
     this.anomalyDetector.stop();
     this.autoScaler.stop();
     await this.serviceOrchestrator.stop();
-    this.metricsStore.stop();
     this.broadcaster.closeAll();
 
     if (this.wss) {

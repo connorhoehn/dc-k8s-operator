@@ -1,5 +1,4 @@
 import { EventEmitter } from 'events';
-import { MetricsTimeSeriesStore } from '../metrics/MetricsTimeSeriesStore';
 
 export interface PolicyRule {
   id: string;
@@ -36,13 +35,8 @@ export class PolicyEngine extends EventEmitter {
   private readonly lastTriggered = new Map<string, number>();
   private readonly evaluationHistory: PolicyEvaluation[] = [];
   private readonly maxHistory = 500;
-  private metricsStore: MetricsTimeSeriesStore | null = null;
   private evalTimer: ReturnType<typeof setInterval> | null = null;
   private evalIntervalMs = 10_000;
-
-  attach(metricsStore: MetricsTimeSeriesStore): void {
-    this.metricsStore = metricsStore;
-  }
 
   start(intervalMs?: number): void {
     if (this.evalTimer) return;
@@ -95,50 +89,8 @@ export class PolicyEngine extends EventEmitter {
   }
 
   async evaluate(): Promise<PolicyEvaluation[]> {
-    if (!this.metricsStore) {
-      console.warn('[PolicyEngine] evaluate() called with no metricsStore attached - returning empty results');
-      return [];
-    }
-
-    const results: PolicyEvaluation[] = [];
-    const now = Date.now();
-
-    this.rules.forEach((rule) => {
-      if (!rule.enabled) return;
-
-      const lastTrigger = this.lastTriggered.get(rule.id) ?? 0;
-      if (now - lastTrigger < rule.cooldownMs) return;
-
-      const seriesResults = this.metricsStore?.query({ name: rule.condition.metric });
-      if (!seriesResults || seriesResults.length === 0 || seriesResults[0].points.length === 0) return;
-
-      const series = seriesResults[0];
-      const windowStart = now - rule.condition.durationMs;
-      const windowPoints = series.points.filter((p: { timestamp: number }) => p.timestamp >= windowStart);
-
-      if (windowPoints.length === 0) return;
-
-      const avg = windowPoints.reduce((sum: number, p: { value: number }) => sum + p.value, 0) / windowPoints.length;
-      const triggered = this.checkCondition(avg, rule.condition);
-
-      const evaluation: PolicyEvaluation = {
-        ruleId: rule.id,
-        triggered,
-        currentValue: avg,
-        threshold: rule.condition.threshold,
-        timestamp: now,
-      };
-
-      results.push(evaluation);
-      this.recordEvaluation(evaluation);
-
-      if (triggered) {
-        this.lastTriggered.set(rule.id, now);
-        this.emit('policy:triggered', { rule, evaluation });
-      }
-    });
-
-    return results;
+    // MetricsTimeSeriesStore removed. Policy evaluation now uses Prometheus alerting rules.
+    return [];
   }
 
   private checkCondition(value: number, condition: PolicyCondition): boolean {

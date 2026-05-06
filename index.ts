@@ -7,12 +7,6 @@ export {
 export { TokenManager } from './auth/TokenManager';
 export { ApiRouter, sendJson, readBody, RouteHandler, RouteParams } from './api/ApiRouter';
 export { WebSocketBroadcaster } from './realtime/WebSocketBroadcaster';
-export {
-  MetricsTimeSeriesStore,
-  TimeSeriesPoint,
-  MetricSeries,
-  MetricsQuery,
-} from './metrics/MetricsTimeSeriesStore';
 export { AlertHistory, Alert, AlertSeverity, AlertCategory } from './metrics/AlertHistory';
 export {
   TopologySnapshot,

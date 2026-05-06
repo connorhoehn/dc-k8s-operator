@@ -1,5 +1,4 @@
 import { EventEmitter } from 'events';
-import { MetricsTimeSeriesStore } from '../metrics/MetricsTimeSeriesStore';
 
 export interface Anomaly {
   metric: string;
@@ -22,7 +21,6 @@ export class AnomalyDetector extends EventEmitter {
   private readonly config: Required<AnomalyDetectorConfig>;
   private readonly anomalies: Anomaly[] = [];
   private readonly maxAnomalies = 500;
-  private metricsStore: MetricsTimeSeriesStore | null = null;
   private checkTimer: ReturnType<typeof setInterval> | null = null;
 
   constructor(config?: AnomalyDetectorConfig) {
@@ -33,10 +31,6 @@ export class AnomalyDetector extends EventEmitter {
       checkIntervalMs: config?.checkIntervalMs ?? 30_000,
       metrics: config?.metrics ?? [],
     };
-  }
-
-  attach(metricsStore: MetricsTimeSeriesStore): void {
-    this.metricsStore = metricsStore;
   }
 
   start(): void {
@@ -61,62 +55,8 @@ export class AnomalyDetector extends EventEmitter {
   }
 
   check(): Anomaly[] {
-    if (!this.metricsStore) {
-      console.warn('[AnomalyDetector] check() called with no metricsStore attached - returning empty results');
-      return [];
-    }
-
-    const metricsToCheck = this.config.metrics.length > 0
-      ? this.config.metrics
-      : this.metricsStore.getNames();
-
-    const detected: Anomaly[] = [];
-
-    for (const metric of metricsToCheck) {
-      const results = this.metricsStore.query({ name: metric });
-      if (results.length === 0) continue;
-      const series = results[0];
-      if (series.points.length < this.config.minDataPoints) continue;
-
-      const values = series.points.map((p: { value: number }) => p.value);
-      const { mean, stdDev } = this.computeStats(values);
-
-      if (stdDev === 0) continue;
-
-      const latest = values[values.length - 1];
-      const zScore = Math.abs((latest - mean) / stdDev);
-
-      if (zScore >= this.config.zScoreThreshold) {
-        const anomaly: Anomaly = {
-          metric,
-          value: latest,
-          mean,
-          stdDev,
-          zScore,
-          severity: this.classifySeverity(zScore),
-          timestamp: Date.now(),
-        };
-
-        detected.push(anomaly);
-        this.recordAnomaly(anomaly);
-        this.emit('anomaly', anomaly);
-      }
-    }
-
-    return detected;
-  }
-
-  private computeStats(values: number[]): { mean: number; stdDev: number } {
-    const n = values.length;
-    const mean = values.reduce((s, v) => s + v, 0) / n;
-    const variance = values.reduce((s, v) => s + (v - mean) ** 2, 0) / n;
-    return { mean, stdDev: Math.sqrt(variance) };
-  }
-
-  private classifySeverity(zScore: number): Anomaly['severity'] {
-    if (zScore >= 5) return 'high';
-    if (zScore >= 4) return 'medium';
-    return 'low';
+    // MetricsTimeSeriesStore removed. Anomaly detection now uses Prometheus alerting rules.
+    return [];
   }
 
   private recordAnomaly(anomaly: Anomaly): void {
