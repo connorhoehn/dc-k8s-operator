@@ -1,5 +1,6 @@
 import * as http from 'node:http';
 import WebSocket = require('ws');
+import { warnOnceDeprecated } from '../utils/warnOnceDeprecated';
 import { LifecycleAware } from '../common/LifecycleAware';
 import { MetricsRegistry } from '../monitoring/metrics/MetricsRegistry';
 import { formatPrometheus } from '../monitoring/metrics/PrometheusExporter';
@@ -56,6 +57,11 @@ import {
   resolveControlPlaneConfig,
 } from './ControlPlaneConfig';
 
+/**
+ * @deprecated Use the K8s operator + dashboard Helm chart (dcore-control-plane)
+ * instead. ControlPlaneServer will be removed in the next minor release after
+ * dcore-control-plane ships (hub#1658).
+ */
 export interface ControlPlaneContext {
   router: ApiRouter;
   node: NodeHandle | null;
@@ -64,6 +70,11 @@ export interface ControlPlaneContext {
   version: string;
 }
 
+/**
+ * @deprecated Use the K8s operator + dashboard Helm chart (dcore-control-plane)
+ * instead. ControlPlaneServer will be removed in the next minor release after
+ * dcore-control-plane ships (hub#1658).
+ */
 export class ControlPlaneServer implements LifecycleAware {
   private readonly config: ResolvedControlPlaneConfig;
   private readonly apiRouter: ApiRouter;
@@ -98,6 +109,10 @@ export class ControlPlaneServer implements LifecycleAware {
   private _port = 0;
 
   constructor(config?: ControlPlaneConfig) {
+    warnOnceDeprecated(
+      'ControlPlaneServer',
+      'Use the K8s operator + dashboard Helm chart (dcore-control-plane, hub#1658).',
+    );
     this.config = resolveControlPlaneConfig(config);
 
     const secret = this.config.tokenSecret || TokenManager.loadOrCreate(this.config.tokenFile);
