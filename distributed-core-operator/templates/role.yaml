@@ -1,0 +1,36 @@
+{{- if .Values.rbac.create -}}
+# rbac.scope controls whether a ClusterRole (default) or a namespaced Role is
+# created. Use scope=namespace on clusters that deny ClusterRole creation.
+# In namespace scope the operator can only reconcile resources in the release
+# namespace — cross-namespace watch is not possible.
+{{- if eq .Values.rbac.scope "namespace" }}
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ include "distributed-core-operator.fullname" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "distributed-core-operator.labels" . | nindent 4 }}
+rules: []
+# TODO(hub#1449): replace with least-privilege rules scoped to this namespace:
+#   - get/list/watch/update/patch/delete on dcore CRDs (namespaced resources only)
+#   - create on events
+#   - get/list/watch/create/update on coordination.k8s.io/leases
+#   - get on secrets matching label dcore.io/key=true
+{{- else }}
+# ClusterRole rules are populated by hub#1449 (operator ClusterRole least-privilege manifest).
+# This scaffold wires the SA binding; replace the TODO block with real rules once R5 ships.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ include "distributed-core-operator.fullname" . }}
+  labels:
+    {{- include "distributed-core-operator.labels" . | nindent 4 }}
+rules: []
+# TODO(hub#1449): replace with least-privilege rules:
+#   - get/list/watch/update/patch/delete on dcore CRDs (all namespaces)
+#   - create on events
+#   - get/list/watch/create/update on coordination.k8s.io/leases
+#   - get on secrets matching label dcore.io/key=true
+{{- end }}
+{{- end }}
