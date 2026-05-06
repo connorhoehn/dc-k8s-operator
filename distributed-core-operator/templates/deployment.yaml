@@ -24,6 +24,39 @@ spec:
         runAsUser: 1000
         fsGroup: 1000
       terminationGracePeriodSeconds: 30
+      {{- if .Values.crds.waitForCrds }}
+      initContainers:
+        - name: wait-for-crds
+          image: bitnami/kubectl:latest
+          imagePullPolicy: IfNotPresent
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            capabilities:
+              drop: ["ALL"]
+          command:
+            - /bin/sh
+            - -c
+            - |
+              set -e
+              echo "Waiting for distributed-core CRDs to be registered..."
+              CRDS="
+                workloads.core.distributed.dev
+                scalingpolicies.core.distributed.dev
+                resourceclaims.core.distributed.dev
+                alertrules.core.distributed.dev
+                applications.core.distributed.dev
+                runbooks.core.distributed.dev
+              "
+              for crd in $CRDS; do
+                until kubectl get crd "$crd" > /dev/null 2>&1; do
+                  echo "  waiting for $crd..."; sleep 3
+                done
+                echo "  OK: $crd"
+              done
+              echo "All CRDs registered — starting operator."
+      {{- end }}
       containers:
         - name: operator
           image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
@@ -32,6 +65,9 @@ spec:
             - operator
             - --leader-elect={{ .Values.leaderElection.enabled }}
             - --leader-election-namespace={{ .Values.leaderElection.namespace | default .Release.Namespace }}
+            - --leader-election-lease-duration={{ .Values.leaderElection.leaseDuration | default "15s" }}
+            - --leader-election-renew-deadline={{ .Values.leaderElection.renewDeadline | default "10s" }}
+            - --leader-election-retry-period={{ .Values.leaderElection.retryPeriod | default "2s" }}
             - --log-level={{ .Values.logLevel }}
           env:
             - name: NAMESPACE

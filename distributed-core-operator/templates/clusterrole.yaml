@@ -6,9 +6,6 @@ metadata:
   labels:
     {{- include "distributed-core-operator.labels" . | nindent 4 }}
 rules:
-  # Populated by R5 (operator-rbac task). See deploy/rbac/operator-clusterrole.yaml
-  # for the full least-privilege ruleset that should be merged here.
-  # TODO(hub#1449): copy rules from deploy/rbac/operator-clusterrole.yaml into this template.
   - apiGroups: ["core.distributed.dev"]
     resources:
       - workloads
@@ -40,6 +37,15 @@ rules:
     verbs: ["get", "list", "watch"]
   - apiGroups: ["autoscaling"]
     resources: ["horizontalpodautoscalers"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+  - apiGroups: ["batch"]
+    resources: ["jobs", "cronjobs"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+  - apiGroups: ["batch"]
+    resources: ["jobs/status", "cronjobs/status"]
+    verbs: ["get"]
+  - apiGroups: ["policy"]
+    resources: ["poddisruptionbudgets"]
     verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
   - apiGroups: ["coordination.k8s.io"]
     resources: ["leases"]

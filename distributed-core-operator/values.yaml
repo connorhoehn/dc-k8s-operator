@@ -11,6 +11,13 @@ image:
 leaderElection:
   enabled: true
   namespace: dcore-system
+  # leaseDuration is how long a non-leader candidate waits before forcing
+  # acquisition of an expired Lease. Must be > renewDeadline.
+  leaseDuration: 15s
+  # renewDeadline is how long the current leader tries to renew before giving up.
+  renewDeadline: 10s
+  # retryPeriod is the interval between leader election retry attempts.
+  retryPeriod: 2s
 
 logLevel: info
 
@@ -38,3 +45,25 @@ health:
 
 crds:
   install: true
+  # waitForCrds: when true, adds an initContainer to the operator Deployment
+  # that polls until all distributed-core CRDs are registered. Ensures the
+  # operator never starts before the CRD API group is available, even when
+  # the CRD sub-chart and operator sub-chart are installed simultaneously.
+  waitForCrds: true
+
+monitoring:
+  serviceMonitor:
+    # enabled: set to true to create a Prometheus Operator ServiceMonitor.
+    # Requires monitoring.coreos.com/v1 CRDs to be installed.
+    enabled: false
+    # namespace: override the namespace where the ServiceMonitor is created.
+    # Defaults to .Release.Namespace.
+    namespace: ""
+    # interval: Prometheus scrape interval.
+    interval: "30s"
+    # scrapeTimeout: per-scrape timeout. Must be <= interval.
+    scrapeTimeout: "10s"
+    # additionalLabels: extra labels added to the ServiceMonitor metadata.
+    # Use to match Prometheus Operator's serviceMonitorSelector.
+    additionalLabels: {}
+    #  release: kube-prometheus-stack
