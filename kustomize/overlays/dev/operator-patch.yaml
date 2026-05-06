@@ -1,0 +1,22 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: distributed-core-operator
+spec:
+  replicas: 1
+  template:
+    spec:
+      containers:
+        - name: operator
+          env:
+            - name: LOG_LEVEL
+              value: "debug"
+            - name: LEADER_ELECTION_ENABLED
+              value: "false"
+          resources:
+            requests:
+              cpu: "50m"
+              memory: "64Mi"
+            limits:
+              cpu: "200m"
+              memory: "256Mi"
