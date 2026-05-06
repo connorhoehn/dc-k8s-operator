@@ -8,7 +8,6 @@ import { NodeHandle } from '../frontdoor/NodeHandle';
 import { createNode } from '../frontdoor/createNode';
 import { ObservabilityManager } from '../cluster/observability/ObservabilityManager';
 import { ApiRouter, sendJson } from './api/ApiRouter';
-import { WebSocketBroadcaster } from './realtime/WebSocketBroadcaster';
 import { TokenManager } from './auth/TokenManager';
 import { authMiddleware } from './api/middleware/auth';
 import { applyCors } from './api/middleware/cors';
@@ -76,7 +75,6 @@ export interface ControlPlaneContext {
 export class ControlPlaneServer implements LifecycleAware {
   private readonly config: ResolvedControlPlaneConfig;
   private readonly apiRouter: ApiRouter;
-  private readonly broadcaster: WebSocketBroadcaster;
   private readonly tokenManager: TokenManager;
   private readonly alertHistory: AlertHistory;
   private readonly topologySnapshot: TopologySnapshot;
@@ -116,7 +114,6 @@ export class ControlPlaneServer implements LifecycleAware {
     this.tokenManager = new TokenManager(secret, this.config.readOnlyTokens);
 
     this.apiRouter = new ApiRouter();
-    this.broadcaster = new WebSocketBroadcaster();
     this.dashboardMetrics = new MetricsRegistry('dcore-dashboard', { namespace: 'dcore' });
 
     // Prometheus scrape endpoint — picked up by ServiceMonitor targeting the dashboard Service.
@@ -288,9 +285,8 @@ export class ControlPlaneServer implements LifecycleAware {
       if (!wss) { socket.destroy(); return; }
 
       if (url.pathname === '/ws') {
-        wss.handleUpgrade(req, socket, head, (ws) => {
-          this.broadcaster.addClient(ws);
-        });
+        // /ws broadcast endpoint removed — dashboard uses K8s watch streams.
+        socket.destroy();
       } else if (url.pathname === '/ws/agent') {
         wss.handleUpgrade(req, socket, head, (ws) => {
           this.handleAgentConnection(ws);
@@ -336,8 +332,6 @@ export class ControlPlaneServer implements LifecycleAware {
     this.anomalyDetector.stop();
     this.autoScaler.stop();
     await this.serviceOrchestrator.stop();
-    this.broadcaster.closeAll();
-
     if (this.wss) {
       this.wss.close();
       this.wss = null;
@@ -369,23 +363,17 @@ export class ControlPlaneServer implements LifecycleAware {
     return this.node;
   }
 
-  getBroadcaster(): WebSocketBroadcaster {
-    return this.broadcaster;
-  }
-
   private handleAgentConnection(ws: WebSocket): void {
     const connectionId = `agent-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
     const agent = new ConsumerAgent(ws, this.consumerRegistry, connectionId);
 
     agent.on('registered', (entry) => {
       this.agents.set(entry.registration.name, agent);
-      this.broadcaster.broadcast('consumer:registered', entry.status);
     });
 
     agent.on('disconnected', () => {
       if (agent.name) {
         this.agents.delete(agent.name);
-        this.broadcaster.broadcast('consumer:disconnected', { name: agent.name });
       }
     });
   }
@@ -434,13 +422,10 @@ export class ControlPlaneServer implements LifecycleAware {
         zone: entry.zone ?? entry.metadata?.zone,
       }));
 
-      this.broadcaster.broadcast('nodes', nodes);
-
-      // Broadcast topology changes
+      // Topology change alerts
       const graph = this.topologySnapshot.buildGraph(membership);
       const changes = this.topologyDiff.computeDiff(graph);
       if (changes.length > 0) {
-        this.broadcaster.broadcast('topology:changed', changes);
         for (const change of changes) {
           if (change.type === 'node-removed' || change.type === 'zone-health-changed') {
             this.alertHistory.add(
@@ -454,10 +439,7 @@ export class ControlPlaneServer implements LifecycleAware {
         }
       }
 
-      if (this.observability) {
-        const dashboard = this.observability.getDashboard();
-        this.broadcaster.broadcast('dashboard', dashboard);
-      }
+      // Dashboard push removed — dashboard polls K8s API directly.
     }, this.config.dashboardRefreshMs);
   }
 }
