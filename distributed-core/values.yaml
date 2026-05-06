@@ -16,6 +16,24 @@ operator:
 dashboard:
   enabled: true
 
+# Redis — optional in-cluster Redis for dev/test ResourceClaims.
+# Disabled by default (bring-your-own Redis in production).
+# When enabled, the operator's ResourceClaim provisioner will resolve
+# claims with resourceClassName=redis-bitnami to this Redis instance.
+redis:
+  enabled: false
+  # bitnami/redis values (nested under "redis" key because of the chart name).
+  # Full option list: https://github.com/bitnami/charts/tree/main/bitnami/redis
+  auth:
+    enabled: false       # disable auth for local dev; always enable in prod
+  architecture: standalone
+  master:
+    persistence:
+      enabled: false     # in-memory for dev; set true + storageClass for prod
+    resources:
+      requests: { cpu: "100m", memory: "128Mi" }
+      limits:   { cpu: "500m", memory: "256Mi" }
+
 # Subchart value overrides.
 # Keys must match the chart name (hyphens allowed in YAML keys).
 # See each subchart's values.yaml for the full option set.

@@ -29,3 +29,12 @@ dependencies:
     version: "0.2.0"
     repository: "file://../distributed-core-dashboard"
     condition: dashboard.enabled
+
+  # Redis (bitnami) — optional ResourceClaim backend for dev environments.
+  # Disabled by default; bring-your-own Redis is preferred in production
+  # (set redis.enabled=false and point ResourceClaims at a managed service).
+  # Requires: helm dep update ./helm/distributed-core
+  - name: redis
+    version: ">=19.0.0 <21.0.0"
+    repository: "https://charts.bitnami.com/bitnami"
+    condition: redis.enabled
