@@ -54,6 +54,8 @@ export interface ControllerMetrics {
   reconcileTotal: number;
   reconcileErrors: number;
   queueDepth: number;
+  /** Duration samples (seconds) captured since last metrics() call. Drained on read. */
+  durationSamples: number[];
 }
 
 export abstract class Controller {
@@ -67,6 +69,7 @@ export abstract class Controller {
   private running = false;
   private _reconcileTotal = 0;
   private _reconcileErrors = 0;
+  private _durationSamples: number[] = [];
 
   constructor(opts: ControllerOptions) {
     this.name = opts.name;
@@ -106,11 +109,14 @@ export abstract class Controller {
   }
 
   // Snapshot of runtime metrics — consumed by the /metrics endpoint.
+  // durationSamples is drained on each call so the caller observes only new data.
   metrics(): ControllerMetrics {
+    const durationSamples = this._durationSamples.splice(0);
     return {
       reconcileTotal: this._reconcileTotal,
       reconcileErrors: this._reconcileErrors,
       queueDepth: this.queue.length,
+      durationSamples,
     };
   }
 
@@ -121,8 +127,10 @@ export abstract class Controller {
       const req: ReconcileRequest = { namespace, name, apiVersion: this.apiVersion, kind: this.kind };
 
       this._reconcileTotal++;
+      const t0 = Date.now();
       try {
         const outcome = await this.reconcile(req);
+        this._durationSamples.push((Date.now() - t0) / 1000);
         this.queue.done(key);
 
         if (outcome.requeueAfterMs && outcome.requeueAfterMs > 0) {
@@ -131,6 +139,7 @@ export abstract class Controller {
           this.queue.add(key);
         }
       } catch {
+        this._durationSamples.push((Date.now() - t0) / 1000);
         this._reconcileErrors++;
         this.queue.fail(key);
       }
