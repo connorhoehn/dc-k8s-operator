@@ -10,6 +10,11 @@ import { ApiRouter, sendJson } from './api/ApiRouter';
 import { WebSocketBroadcaster } from './realtime/WebSocketBroadcaster';
 import { TokenManager } from './auth/TokenManager';
 import { authMiddleware } from './api/middleware/auth';
+
+// When DCORE_DISABLE_BEARER_AUTH=1, bearer token validation is skipped on both
+// HTTP /api/* routes and WebSocket upgrades. This flag is intended for a one-release
+// migration window while consumers switch to SA-token auth. Default: off (auth enforced).
+const BEARER_AUTH_DISABLED = process.env['DCORE_DISABLE_BEARER_AUTH'] === '1';
 import { applyCors } from './api/middleware/cors';
 import { serveStatic } from './ui/serveStatic';
 import { registerHealthRoutes } from './api/routes/health';
@@ -279,7 +284,7 @@ export class ControlPlaneServer implements LifecycleAware {
       }
 
       const token = url.searchParams.get('token');
-      if (!token || !this.tokenManager.validate(token)) {
+      if (!BEARER_AUTH_DISABLED && (!token || !this.tokenManager.validate(token))) {
         socket.write('HTTP/1.1 401 Unauthorized\r\n\r\n');
         socket.destroy();
         return;
@@ -404,7 +409,7 @@ export class ControlPlaneServer implements LifecycleAware {
     const pathname = url.split('?')[0];
 
     if (pathname.startsWith('/api/')) {
-      if (pathname !== '/api/health' && !authMiddleware(this.tokenManager, req, res)) return;
+      if (!BEARER_AUTH_DISABLED && pathname !== '/api/health' && !authMiddleware(this.tokenManager, req, res)) return;
 
       this.apiRouter.dispatch(req, res).then((matched) => {
         if (!matched) {
