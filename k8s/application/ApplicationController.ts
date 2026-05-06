@@ -120,6 +120,7 @@ export class ApplicationController extends Controller {
       kind: 'Namespace',
       metadata: {
         name: nsName,
+        namespace: '',
         labels: {
           'app.kubernetes.io/managed-by': 'distributed-core-operator',
           'core.distributed.dev/application': app.metadata.name,
