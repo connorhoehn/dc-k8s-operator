@@ -77,7 +77,7 @@ export class ResourceClaimController {
   private async provision(
     claim: ResourceClaim,
     namespace: string,
-    ownerRefs: object[],
+    ownerRefs: OwnerReference[],
   ): Promise<void> {
     const { name, type } = { name: claim.metadata.name, type: claim.spec.type };
 
@@ -95,7 +95,7 @@ export class ResourceClaimController {
 
   // ── Redis ────────────────────────────────────────────────────────────────────
 
-  private async provisionRedis(name: string, namespace: string, ownerRefs: object[]): Promise<void> {
+  private async provisionRedis(name: string, namespace: string, ownerRefs: OwnerReference[]): Promise<void> {
     const svcName = `${name}-redis`;
     await this.applier.apply(redisStatefulSet(name, namespace, ownerRefs));
     await this.applier.apply(headlessService(svcName, namespace, `${name}-redis`, 6379, ownerRefs));
@@ -103,7 +103,7 @@ export class ResourceClaimController {
 
   // ── PostgreSQL ───────────────────────────────────────────────────────────────
 
-  private async provisionPostgres(name: string, namespace: string, ownerRefs: object[]): Promise<void> {
+  private async provisionPostgres(name: string, namespace: string, ownerRefs: OwnerReference[]): Promise<void> {
     const svcName = `${name}-postgres`;
     await this.applier.apply(postgresStatefulSet(name, namespace, ownerRefs));
     await this.applier.apply(headlessService(svcName, namespace, `${name}-postgres`, 5432, ownerRefs));
@@ -111,7 +111,7 @@ export class ResourceClaimController {
 
   // ── SQS-compat ───────────────────────────────────────────────────────────────
 
-  private async provisionSqs(name: string, namespace: string, ownerRefs: object[]): Promise<void> {
+  private async provisionSqs(name: string, namespace: string, ownerRefs: OwnerReference[]): Promise<void> {
     const svcName = `${name}-sqs`;
     await this.applier.apply(sqsStatefulSet(name, namespace, ownerRefs));
     await this.applier.apply(headlessService(svcName, namespace, `${name}-sqs`, 9324, ownerRefs));
@@ -119,7 +119,7 @@ export class ResourceClaimController {
 
   // ── Kafka ────────────────────────────────────────────────────────────────────
 
-  private async provisionKafka(name: string, namespace: string, ownerRefs: object[]): Promise<void> {
+  private async provisionKafka(name: string, namespace: string, ownerRefs: OwnerReference[]): Promise<void> {
     const svcName = `${name}-kafka`;
     await this.applier.apply(kafkaConfigMap(name, namespace, ownerRefs));
     await this.applier.apply(kafkaStatefulSet(name, namespace, ownerRefs));
@@ -172,7 +172,7 @@ function headlessService(
   namespace: string,
   selector: string,
   port: number,
-  ownerRefs: object[],
+  ownerRefs: OwnerReference[],
 ): K8sObject {
   return {
     apiVersion: 'v1',
@@ -191,7 +191,7 @@ function headlessService(
   };
 }
 
-function redisStatefulSet(name: string, namespace: string, ownerRefs: object[]): K8sObject {
+function redisStatefulSet(name: string, namespace: string, ownerRefs: OwnerReference[]): K8sObject {
   const appName = `${name}-redis`;
   return {
     apiVersion: 'apps/v1',
@@ -218,7 +218,7 @@ function redisStatefulSet(name: string, namespace: string, ownerRefs: object[]):
   };
 }
 
-function postgresStatefulSet(name: string, namespace: string, ownerRefs: object[]): K8sObject {
+function postgresStatefulSet(name: string, namespace: string, ownerRefs: OwnerReference[]): K8sObject {
   const appName = `${name}-postgres`;
   return {
     apiVersion: 'apps/v1',
@@ -250,7 +250,7 @@ function postgresStatefulSet(name: string, namespace: string, ownerRefs: object[
   };
 }
 
-function sqsStatefulSet(name: string, namespace: string, ownerRefs: object[]): K8sObject {
+function sqsStatefulSet(name: string, namespace: string, ownerRefs: OwnerReference[]): K8sObject {
   const appName = `${name}-sqs`;
   return {
     apiVersion: 'apps/v1',
@@ -275,7 +275,7 @@ function sqsStatefulSet(name: string, namespace: string, ownerRefs: object[]): K
   };
 }
 
-function kafkaConfigMap(name: string, namespace: string, ownerRefs: object[]): K8sObject {
+function kafkaConfigMap(name: string, namespace: string, ownerRefs: OwnerReference[]): K8sObject {
   const appName = `${name}-kafka`;
   return {
     apiVersion: 'v1',
@@ -290,10 +290,10 @@ function kafkaConfigMap(name: string, namespace: string, ownerRefs: object[]): K
       'KAFKA_CFG_NODE_ID': '0',
       'KAFKA_CFG_CONTROLLER_QUORUM_VOTERS': `0@${appName}-0.${appName}.${namespace}.svc.cluster.local:9093`,
     },
-  };
+  } as unknown as K8sObject;
 }
 
-function kafkaStatefulSet(name: string, namespace: string, ownerRefs: object[]): K8sObject {
+function kafkaStatefulSet(name: string, namespace: string, ownerRefs: OwnerReference[]): K8sObject {
   const appName = `${name}-kafka`;
   return {
     apiVersion: 'apps/v1',
