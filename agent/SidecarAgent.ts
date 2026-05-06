@@ -128,7 +128,7 @@ export class SidecarAgent extends EventEmitter {
       name: this.config.name,
       project: this.config.project,
       version: this.config.version,
-      capabilities: this.config.capabilities ?? ['scale', 'restart', 'health-check', 'update-dependency'],
+      capabilities: this.config.capabilities ?? ['scale', 'restart', 'update-dependency'],
       startScript: this.config.startScript,
       processCount: this.processManager?.count ?? 0,
     };
@@ -196,9 +196,6 @@ export class SidecarAgent extends EventEmitter {
       case CONTROL_METHODS.RESTART:
         await this.handleRestart(req);
         break;
-      case CONTROL_METHODS.HEALTH_CHECK:
-        this.handleHealthCheck(req);
-        break;
       case CONTROL_METHODS.UPDATE_DEPENDENCY:
         await this.handleUpdateDependency(req);
         break;
@@ -250,17 +247,6 @@ export class SidecarAgent extends EventEmitter {
     this.send(makeResponse(req.id, {
       restarted: count,
       duration: Date.now() - start,
-    }));
-  }
-
-  private handleHealthCheck(req: JsonRpcRequest): void {
-    const memUsage = process.memoryUsage();
-    this.send(makeResponse(req.id, {
-      healthy: true,
-      uptime: process.uptime(),
-      memoryUsage: memUsage.heapUsed / memUsage.heapTotal,
-      cpuUsage: 0,
-      activeConnections: this.processManager?.count ?? 0,
     }));
   }
 

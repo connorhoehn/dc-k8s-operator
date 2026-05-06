@@ -144,6 +144,8 @@ export interface K8sObject {
   metadata: ObjectMeta;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   spec?: any;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  status?: any;
 }
 
 /**
