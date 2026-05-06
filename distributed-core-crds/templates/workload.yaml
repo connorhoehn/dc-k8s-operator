@@ -143,6 +143,51 @@ spec:
                     limits:
                       type: object
                       x-kubernetes-preserve-unknown-fields: true
+                initContainers:
+                  type: array
+                  description: >
+                    Optional init containers that run and complete before the main
+                    application container starts. Use for bootstrap tasks such as
+                    cluster-join handshakes, seed node resolution, schema migrations,
+                    or config file generation. Each init container must exit 0 for
+                    the Pod to proceed.
+                  items:
+                    type: object
+                    required:
+                      - name
+                      - image
+                    properties:
+                      name:
+                        type: string
+                        description: Init container name; must be unique within the pod.
+                      image:
+                        type: string
+                        description: Container image (e.g. "distributed-core-bootstrap:latest").
+                      command:
+                        type: array
+                        items:
+                          type: string
+                        description: Overrides the image ENTRYPOINT.
+                      args:
+                        type: array
+                        items:
+                          type: string
+                        description: Arguments to the command / entrypoint.
+                      env:
+                        type: array
+                        items:
+                          type: object
+                          x-kubernetes-preserve-unknown-fields: true
+                        description: Environment variables for the init container.
+                      volumeMounts:
+                        type: array
+                        items:
+                          type: object
+                          x-kubernetes-preserve-unknown-fields: true
+                        description: Volumes to mount in the init container.
+                      resources:
+                        type: object
+                        x-kubernetes-preserve-unknown-fields: true
               x-kubernetes-preserve-unknown-fields: true
             status:
               type: object
