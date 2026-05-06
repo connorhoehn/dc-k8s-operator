@@ -81,107 +81,68 @@ spec:
                   items:
                     type: object
                     required: [type, name]
-                    # oneOf constrains which additional fields are allowed per step type.
-                    oneOf:
-                      - properties:
-                          type:
-                            type: string
-                            enum: [Wait]
-                          name:
-                            type: string
-                          description:
-                            type: string
-                          durationSeconds:
-                            type: integer
-                            minimum: 1
-                        required: [type, name, durationSeconds]
-                      - properties:
-                          type:
-                            type: string
-                            enum: [Scale]
-                          name:
-                            type: string
-                          description:
-                            type: string
-                          targetRef:
-                            type: object
-                            required: [kind, name]
-                            properties:
-                              kind:
-                                type: string
-                              name:
-                                type: string
-                              namespace:
-                                type: string
-                          replicas:
-                            type: integer
-                            minimum: 0
-                        required: [type, name, targetRef, replicas]
-                      - properties:
-                          type:
-                            type: string
-                            enum: [HTTP]
-                          name:
-                            type: string
-                          description:
-                            type: string
-                          url:
-                            type: string
-                            format: uri
-                          method:
-                            type: string
-                            enum: [GET, POST, PUT, DELETE, PATCH]
-                            default: GET
-                          headers:
-                            type: object
-                            additionalProperties:
-                              type: string
-                          body:
-                            type: string
-                          expectedStatusCode:
-                            type: integer
-                            minimum: 100
-                            maximum: 599
-                        required: [type, name, url]
-                      - properties:
-                          type:
-                            type: string
-                            enum: [Kubectl]
-                          name:
-                            type: string
-                          description:
-                            type: string
-                          command:
-                            type: string
-                          namespace:
-                            type: string
-                          serviceAccountRef:
-                            type: string
-                        required: [type, name, command]
-                      - properties:
-                          type:
-                            type: string
-                            enum: [Conditional]
-                          name:
-                            type: string
-                          description:
-                            type: string
-                          condition:
-                            type: string
-                          ifTrue:
-                            type: array
-                            items:
-                              type: string
-                          ifFalse:
-                            type: array
-                            items:
-                              type: string
-                        required: [type, name, condition, ifTrue]
                     properties:
                       type:
                         type: string
+                        enum: [Wait, Scale, HTTP, Kubectl, Conditional]
                       name:
                         type: string
+                      description:
+                        type: string
+                      # Wait step fields
+                      durationSeconds:
+                        type: integer
+                        minimum: 1
+                      # Scale step fields
+                      targetRef:
+                        type: object
+                        required: [kind, name]
+                        properties:
+                          kind:
+                            type: string
+                          name:
+                            type: string
+                          namespace:
+                            type: string
+                      replicas:
+                        type: integer
+                        minimum: 0
+                      # HTTP step fields
+                      url:
+                        type: string
+                        format: uri
+                      method:
+                        type: string
+                        enum: [GET, POST, PUT, DELETE, PATCH]
+                        default: GET
+                      headers:
+                        type: object
+                        additionalProperties:
+                          type: string
+                      body:
+                        type: string
+                      expectedStatusCode:
+                        type: integer
+                        minimum: 100
+                        maximum: 599
+                      # Kubectl step fields
+                      command:
+                        type: string
+                      namespace:
+                        type: string
+                      serviceAccountRef:
+                        type: string
+                      # Conditional step fields
+                      condition:
+                        type: string
+                      ifTrue:
+                        type: array
+                        items:
+                          type: string
+                      ifFalse:
+                        type: array
+                        items:
+                          type: string
             status:
               type: object
               properties:
