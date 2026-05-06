@@ -4,21 +4,10 @@ export { ChaosController, ChaosInjectRequest, ChaosStatus } from './operations/C
 export { ConfigController, ConfigEntry, ConfigSnapshot } from './operations/ConfigController';
 export { RebalanceController, RebalanceEvent, RebalanceStatus } from './operations/RebalanceController';
 export { ScalingController, ScalingRecommendation, ScalingIntent } from './operations/ScalingController';
-export { ConsumerRegistry, ConsumerEntry } from './consumers/ConsumerRegistry';
-export { ConsumerAgent } from './consumers/ConsumerAgent';
-export {
-  AgentRegistration,
-  AgentStatus,
-  AgentHealthReport,
-  JsonRpcRequest,
-  JsonRpcResponse,
-  JsonRpcNotification,
-  AGENT_METHODS,
-  CONTROL_METHODS,
-} from './consumers/AgentProtocol';
+// consumers/** removed in v0.14.2 — use Workload CR + operator lifecycle
+// runbooks/** removed in v0.14.2 — use RunbookController creating K8s Jobs
 export { PolicyEngine, PolicyRule, PolicyCondition, PolicyAction, PolicyEvaluation } from './intelligence/PolicyEngine';
 export { AnomalyDetector, Anomaly, AnomalyDetectorConfig } from './intelligence/AnomalyDetector';
 export { AutoScaler, AutoScaleEvent, AutoScalerConfig } from './intelligence/AutoScaler';
-export { RunbookEngine, RunbookDefinition, RunbookStep, RunbookExecution, StepResult } from './runbooks/RunbookEngine';
 export { AlertPipeline, AlertRule, AlertRouting, AlertEvent } from './alerting/AlertPipeline';
 export { WebhookSender, WebhookPayload, WebhookResult, WebhookSenderConfig } from './alerting/WebhookSender';

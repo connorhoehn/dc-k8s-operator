@@ -1,8 +1,12 @@
 import { EventEmitter } from 'events';
 import { PolicyEngine, PolicyRule, PolicyAction } from './PolicyEngine';
 import { ScalingController, ScalingIntent } from '../operations/ScalingController';
-import { ConsumerRegistry } from '../consumers/ConsumerRegistry';
-import { ConsumerAgent } from '../consumers/ConsumerAgent';
+
+/** @deprecated since v0.14.2 — stubs retained while AutoScaler awaits deletion */
+interface ConsumerRegistry {}
+interface ConsumerAgent {
+  sendCommand(method: string, params?: Record<string, unknown>): Promise<unknown>;
+}
 
 export interface AutoScaleEvent {
   type: 'scale-up' | 'scale-down';
