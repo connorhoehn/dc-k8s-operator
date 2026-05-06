@@ -45,6 +45,23 @@ resources:
     cpu: "200m"
     memory: "256Mi"
 
+autoscaling:
+  enabled: false
+  minReplicas: 1
+  maxReplicas: 3
+  targetCPUUtilizationPercentage: 80
+  # targetMemoryUtilizationPercentage: 80
+
+grafana:
+  enabled: false
+
+tls:
+  enabled: false
+  # certManagerEnabled: true
+  # issuerRef:
+  #   name: letsencrypt-prod
+  #   kind: ClusterIssuer
+
 # Runtime configuration mounted at /app/config/runtime.json inside the pod.
 # Changing these values triggers a rolling restart (ConfigMap hash annotation
 # pattern not yet wired — restart manually or add a checksum annotation if needed).
