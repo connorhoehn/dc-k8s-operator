@@ -1,6 +1,4 @@
 import { NodeOptions, TlsConfig } from '../frontdoor/types';
-import { ManagedServicesConfig } from './services/ManagedServiceOrchestrator';
-
 export interface ControlPlaneConfig {
   port?: number;
   host?: string;
@@ -11,7 +9,6 @@ export interface ControlPlaneConfig {
   corsOrigins?: string[];
   node?: Partial<NodeOptions>;
   dashboardRefreshMs?: number;
-  managedServices?: ManagedServicesConfig;
   limits?: {
     anomalyDetector?: {
       zScoreThreshold?: number;
@@ -61,7 +58,6 @@ export interface ResolvedControlPlaneConfig {
   corsOrigins: string[];
   node: Partial<NodeOptions>;
   dashboardRefreshMs: number;
-  managedServices?: ManagedServicesConfig;
   limits: {
     anomalyDetector: {
       zScoreThreshold: number;

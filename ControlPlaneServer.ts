@@ -32,8 +32,6 @@ import { ScalingController } from './operations/ScalingController';
 import { ConsumerRegistry } from './consumers/ConsumerRegistry';
 import { ConsumerAgent } from './consumers/ConsumerAgent';
 import { registerConsumerRoutes } from './api/routes/consumers';
-import { ManagedServiceOrchestrator } from './services/ManagedServiceOrchestrator';
-import { registerServiceRoutes } from './api/routes/services';
 import { PolicyEngine } from './intelligence/PolicyEngine';
 import { AnomalyDetector } from './intelligence/AnomalyDetector';
 import { AutoScaler } from './intelligence/AutoScaler';
@@ -84,7 +82,6 @@ export class ControlPlaneServer implements LifecycleAware {
   private readonly rebalanceController: RebalanceController;
   private readonly scalingController: ScalingController;
   private readonly consumerRegistry: ConsumerRegistry;
-  private readonly serviceOrchestrator: ManagedServiceOrchestrator;
   private readonly policyEngine: PolicyEngine;
   private readonly anomalyDetector: AnomalyDetector;
   private readonly autoScaler: AutoScaler;
@@ -131,7 +128,6 @@ export class ControlPlaneServer implements LifecycleAware {
     this.rebalanceController = new RebalanceController();
     this.scalingController = new ScalingController();
     this.consumerRegistry = new ConsumerRegistry(this.config.limits.consumerRegistry.heartbeatTimeout);
-    this.serviceOrchestrator = new ManagedServiceOrchestrator(this.config.managedServices);
     this.policyEngine = new PolicyEngine();
     this.anomalyDetector = new AnomalyDetector({
       zScoreThreshold: this.config.limits.anomalyDetector.zScoreThreshold,
@@ -182,7 +178,6 @@ export class ControlPlaneServer implements LifecycleAware {
     registerChaosRoutes(ctx, this.chaosController);
     registerConfigRoutes(ctx, this.configController);
     registerConsumerRoutes(ctx, this.consumerRegistry, (name) => this.getAgentByName(name));
-    registerServiceRoutes(ctx, this.serviceOrchestrator);
     registerPolicyRoutes(ctx, this.policyEngine, this.autoScaler);
     registerRunbookRoutes(ctx, this.runbookEngine);
     registerAlertingRoutes(ctx, this.alertPipeline, this.anomalyDetector);
@@ -223,10 +218,6 @@ export class ControlPlaneServer implements LifecycleAware {
 
   getConsumerRegistry(): ConsumerRegistry {
     return this.consumerRegistry;
-  }
-
-  getServiceOrchestrator(): ManagedServiceOrchestrator {
-    return this.serviceOrchestrator;
   }
 
   getPolicyEngine(): PolicyEngine {
@@ -308,10 +299,6 @@ export class ControlPlaneServer implements LifecycleAware {
       });
     });
 
-    if (this.config.managedServices) {
-      await this.serviceOrchestrator.start();
-    }
-
     this.policyEngine.start();
     this.anomalyDetector.start();
     this.autoScaler.start();
@@ -331,7 +318,6 @@ export class ControlPlaneServer implements LifecycleAware {
     this.policyEngine.stop();
     this.anomalyDetector.stop();
     this.autoScaler.stop();
-    await this.serviceOrchestrator.stop();
     if (this.wss) {
       this.wss.close();
       this.wss = null;
