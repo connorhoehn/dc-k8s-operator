@@ -18,6 +18,7 @@ import type {
   Workload,
   WorkloadStatus,
 } from './types';
+import { buildPodSpec } from './PodSpecBuilder';
 
 const WORKLOAD_API_VERSION = 'core.distributed.dev/v1alpha1';
 const FIELD_MANAGER = 'distributed-core-operator';
@@ -156,32 +157,14 @@ export class WorkloadReconciler {
     };
   }
 
-  /**
-   * Builds the pod template spec. Full implementation delegated to
-   * PodSpecBuilder (hub#1528); this stub is a valid minimal placeholder.
-   */
+  /** Builds the pod template spec via PodSpecBuilder (hub#1528). */
   private buildPodTemplate(workload: Workload): K8sObject['spec'] {
     const { name } = workload.metadata;
     return {
       metadata: {
         labels: { 'core.distributed.dev/workload': name },
       },
-      spec: {
-        terminationGracePeriodSeconds: workload.spec.terminationGracePeriodSeconds ?? 30,
-        containers: [
-          {
-            name,
-            image: workload.spec.image,
-            command: workload.spec.command,
-            args: workload.spec.args,
-            env: workload.spec.env ?? [],
-            envFrom: workload.spec.envFrom ?? [],
-            resources: workload.spec.resources ?? {},
-            // Probes injected by probe builder (hub#1529)
-          },
-        ],
-        // Security context injected by hub#1530
-      },
+      spec: buildPodSpec(name, workload.spec),
     };
   }
 
