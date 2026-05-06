@@ -93,6 +93,34 @@ export interface StorageSpec {
   volumeClaimTemplates?: VolumeClaimTemplate[];
 }
 
+export interface AvailabilitySpec {
+  /**
+   * Minimum number of Pods that must remain available during voluntary
+   * disruptions. Mutually exclusive with maxUnavailable.
+   * Supports integer or percent string, e.g. "50%".
+   */
+  minAvailable?: number | string;
+  /**
+   * Maximum number of Pods that may be unavailable during voluntary
+   * disruptions. Mutually exclusive with minAvailable.
+   * Supports integer or percent string, e.g. "25%".
+   */
+  maxUnavailable?: number | string;
+}
+
+export interface PlacementSpec {
+  /**
+   * When true, adds a topologySpreadConstraint to spread Pods across
+   * topology.kubernetes.io/zone.
+   */
+  zoneSpread?: boolean;
+  /**
+   * Configures pod anti-affinity so no two Pods of this Workload land on
+   * the same node. 'hard' = requiredDuringScheduling; 'soft' = preferred.
+   */
+  antiAffinity?: 'hard' | 'soft';
+}
+
 export interface WorkloadSpec {
   /** Container image, e.g. "my-app:1.2.3". */
   image: string;
@@ -108,6 +136,10 @@ export interface WorkloadSpec {
   /** When true, generates a StatefulSet; otherwise a Deployment. */
   stateful?: boolean;
   replicas?: number;
+  /** PodDisruptionBudget configuration for voluntary disruptions. */
+  availability?: AvailabilitySpec;
+  /** Pod scheduling preferences (affinity, zone spreading). */
+  placement?: PlacementSpec;
 }
 
 // ---------------------------------------------------------------------------
