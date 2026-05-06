@@ -1,14 +1,27 @@
 import * as crypto from 'node:crypto';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { warnOnceDeprecated } from '../../utils/warnOnceDeprecated';
 
 export type TokenScope = 'admin' | 'read';
 
+/** K8s in-cluster SA token path — preferred over .dcore-token when present. */
+const K8S_SA_TOKEN_PATH = '/var/run/secrets/kubernetes.io/serviceaccount/token';
+
+/**
+ * @deprecated Use K8s RBAC + ServiceAccount tokens (TokenReview API) instead.
+ * TokenManager will be removed in the next minor release after K8s RBAC is
+ * wired (hub#1666).
+ */
 export class TokenManager {
   private readonly secret: string;
   private readonly readOnlyTokens: Set<string>;
 
   constructor(secret: string, readOnlyTokens: string[] = []) {
+    warnOnceDeprecated(
+      'TokenManager',
+      'Use K8s RBAC + ServiceAccount tokens (TokenReview API, hub#1666).',
+    );
     this.secret = secret;
     this.readOnlyTokens = new Set(readOnlyTokens);
   }
@@ -17,7 +30,21 @@ export class TokenManager {
     return crypto.randomBytes(32).toString('hex');
   }
 
+  /**
+   * @deprecated `.dcore-token` file management is replaced by K8s ServiceAccount
+   * tokens mounted at the in-cluster path. Migration shim: if the K8s SA token
+   * path exists at runtime, it takes precedence and `.dcore-token` is ignored.
+   * Will be removed with TokenManager (hub#1666).
+   */
   static loadOrCreate(tokenFile: string): string {
+    // Migration shim: prefer K8s ServiceAccount token when running in-cluster.
+    try {
+      const saToken = fs.readFileSync(K8S_SA_TOKEN_PATH, 'utf8').trim();
+      if (saToken.length >= 32) return saToken;
+    } catch {
+      // Not running in K8s — fall through to file-based token.
+    }
+
     const resolved = path.resolve(tokenFile);
     try {
       const existing = fs.readFileSync(resolved, 'utf8').trim();
