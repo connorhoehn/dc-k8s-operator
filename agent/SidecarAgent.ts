@@ -1,5 +1,6 @@
 import WebSocket = require('ws');
 import { EventEmitter } from 'events';
+import { warnOnceDeprecated } from '../../utils/warnOnceDeprecated';
 import {
   JsonRpcMessage,
   JsonRpcRequest,
@@ -16,6 +17,10 @@ import {
 import { ProcessManager } from './ProcessManager';
 import { DependencyManager } from './DependencyManager';
 
+/**
+ * @deprecated Use the K8s sidecar container + init container pattern instead.
+ * SidecarAgent will be removed after dcore-control-plane ships (hub#1639).
+ */
 export interface SidecarConfig {
   controlPlaneUrl: string;
   token: string;
@@ -31,6 +36,12 @@ export interface SidecarConfig {
   maxReconnectAttempts?: number;
 }
 
+/**
+ * @deprecated Use the K8s sidecar container + init container pattern instead.
+ * Register workloads as Workload CRs managed by the WorkloadController; the
+ * kubelet handles process lifecycle and health checking. SidecarAgent will be
+ * removed after dcore-control-plane ships (hub#1639).
+ */
 export class SidecarAgent extends EventEmitter {
   private readonly config: SidecarConfig;
   private readonly processManager: ProcessManager | null;
@@ -45,6 +56,10 @@ export class SidecarAgent extends EventEmitter {
 
   constructor(config: SidecarConfig) {
     super();
+    warnOnceDeprecated(
+      'SidecarAgent',
+      'Use K8s sidecar/init containers + Workload CR (hub#1639).',
+    );
     this.config = config;
 
     const cwd = config.cwd ?? process.cwd();
