@@ -1,10 +1,9 @@
 apiVersion: v2
 name: distributed-core-crds
-<<<<<<< HEAD
-description: CustomResourceDefinition manifests for distributed-core
+description: CustomResourceDefinitions for the distributed-core platform
 type: application
 version: 0.1.0
-appVersion: "0.1.0"
+appVersion: "v1alpha1"
 keywords:
   - distributed-core
   - crds
@@ -16,11 +15,5 @@ maintainers:
 annotations:
   # CRDs are kept on chart uninstall — Helm only deletes them if explicitly told to.
   helm.sh/resource-policy: keep
-=======
-description: CustomResourceDefinitions for the distributed-core platform
-version: 0.1.0
-appVersion: "v1alpha1"
-type: application
 # CRD charts should be installed before the operator chart.
 # helm install dcore-crds ./helm/distributed-core-crds
->>>>>>> distributed-core-2
