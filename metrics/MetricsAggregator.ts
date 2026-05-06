@@ -1,11 +1,21 @@
+import { warnOnceDeprecated } from '../../utils/warnOnceDeprecated';
 import { MetricsTimeSeriesStore, MetricSeries } from './MetricsTimeSeriesStore';
 
+/**
+ * @deprecated Use MetricsRegistry.formatPrometheus() with a Prometheus TSDB instead.
+ * This type will be removed after the R6 Prometheus subchart ships.
+ * See docs/migration/parallel-infra-removal.md for the timeline.
+ */
 export interface NodeMetricsSummary {
   nodeId: string;
   metrics: Record<string, number>;
   timestamp: number;
 }
 
+/**
+ * @deprecated Use MetricsRegistry.formatPrometheus() with a Prometheus TSDB instead.
+ * See docs/migration/parallel-infra-removal.md for the timeline.
+ */
 export interface ClusterMetricsSummary {
   totalMetrics: number;
   counters: number;
@@ -15,6 +25,10 @@ export interface ClusterMetricsSummary {
   timestamp: number;
 }
 
+/**
+ * @deprecated Use Prometheus recording rules for rollup aggregation instead.
+ * See docs/migration/parallel-infra-removal.md for the timeline.
+ */
 export interface MetricRollup {
   name: string;
   min: number;
@@ -25,10 +39,20 @@ export interface MetricRollup {
   latest: number;
 }
 
+/**
+ * @deprecated Use MetricsRegistry.formatPrometheus() + Prometheus recording rules instead.
+ * MetricsAggregator is an in-process rollup layer that duplicates what Prometheus provides
+ * natively. It will be removed after the R6 Prometheus subchart ships.
+ * See docs/migration/parallel-infra-removal.md for the timeline.
+ */
 export class MetricsAggregator {
   private readonly store: MetricsTimeSeriesStore;
 
   constructor(store: MetricsTimeSeriesStore) {
+    warnOnceDeprecated(
+      'MetricsAggregator',
+      'Use MetricsRegistry.formatPrometheus() + Prometheus recording rules instead.',
+    );
     this.store = store;
   }
 
