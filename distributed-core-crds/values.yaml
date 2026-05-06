@@ -1,3 +1,11 @@
 # Keep CRDs on chart uninstall. Set to false only in CI teardown.
 crds:
   keep: true
+
+hooks:
+  preUpgradeValidation:
+    enabled: true
+    # kubectl image for the validation Job.
+    image: "bitnami/kubectl:latest"
+    # Seconds before the Job is killed.
+    timeoutSeconds: 60
