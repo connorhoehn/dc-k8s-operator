@@ -12,10 +12,10 @@ serviceAccount:
 
 service:
   type: ClusterIP
-  port: 9000
+  port: 9741
 
 dashboard:
-  port: 9000
+  port: 9741
   transport: in-memory
   seedNodes: ""
   logging: true
@@ -116,7 +116,7 @@ serviceMonitor:
   enabled: false
   interval: 30s
   path: /metrics
-  port: http  # matches service.port 9000
+  port: http  # matches service.port 9741
 
 # Same-origin Ingress: routes /api/, /apis/, /openapi/ to the K8s API server
 # and / to the dashboard pod — all under one hostname, no CORS required.
