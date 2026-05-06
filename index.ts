@@ -32,8 +32,6 @@ export {
   AGENT_METHODS,
   CONTROL_METHODS,
 } from './consumers/AgentProtocol';
-export { ProcessManager } from './agent/ProcessManager';
-export { DependencyManager } from './agent/DependencyManager';
 export { ManagedServiceOrchestrator, ManagedServicesConfig, ServiceInfo } from './services/ManagedServiceOrchestrator';
 export { RedisServer, RedisServerConfig } from './services/redis/RedisServer';
 export { SqsHttpServer, SqsServerConfig } from './services/sqs/SqsHttpServer';
