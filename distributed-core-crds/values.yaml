@@ -13,6 +13,14 @@ crds:
 # Disabled by default — enabling it requires a running webhook handler in the
 # operator binary and a valid TLS certificate. See templates/conversion-webhook.yaml
 # for the activation checklist.
+# Feature-gated CRDs: only install when the corresponding feature is confirmed
+# needed by a consumer. These CRDs are spec-complete but gated to avoid
+# installing unused API types in clusters.
+features:
+  # consumerGroup: install ConsumerGroup CRD for SQS-style consumer groups.
+  # Enable only when R7 (sqs-equivalent) confirms it needs partition assignment.
+  consumerGroup: false
+
 conversionWebhook:
   enabled: false
   # Port the operator binary listens on for POST /convert requests.
