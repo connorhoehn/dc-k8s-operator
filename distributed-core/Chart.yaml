@@ -37,14 +37,7 @@ dependencies:
     repository: "file://../distributed-core-dashboard"
     condition: dashboard.enabled
 
-  # ElasticMQ — optional SQS-compatible queue backend for dev environments.
-  - name: elasticmq
-    version: ">=1.0.0"
-    repository: "https://sqs.helm.charts.smartrecruiters.com"
-    condition: elasticmq.enabled
-
-  # Redis (bitnami) — optional ResourceClaim backend for dev environments.
-  - name: redis
-    version: ">=19.0.0 <21.0.0"
-    repository: "https://charts.bitnami.com/bitnami"
-    condition: redis.enabled
+  # Optional dev backends (not pulled by default — install separately):
+  #   helm repo add elasticmq https://sqs.helm.charts.smartrecruiters.com
+  #   helm repo add bitnami https://charts.bitnami.com/bitnami
+  #   helm install dcore ./helm/distributed-core --set elasticmq.enabled=true --set redis.enabled=true
