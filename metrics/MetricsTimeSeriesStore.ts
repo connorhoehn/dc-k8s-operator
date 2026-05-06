@@ -1,10 +1,20 @@
+import { warnOnceDeprecated } from '../../utils/warnOnceDeprecated';
 import { MetricsRegistry, RegistrySnapshot, MetricSample } from '../../monitoring/metrics/MetricsRegistry';
 
+/**
+ * @deprecated Use Prometheus TSDB instead. R6 ships kube-prometheus-stack as a
+ * Helm subchart; query metrics via PromQL rather than in-process polling.
+ * See docs/migration/parallel-infra-removal.md for the migration timeline.
+ */
 export interface TimeSeriesPoint {
   timestamp: number;
   value: number;
 }
 
+/**
+ * @deprecated Use Prometheus TSDB instead.
+ * See docs/migration/parallel-infra-removal.md for the migration timeline.
+ */
 export interface MetricSeries {
   name: string;
   labels: Record<string, string>;
@@ -12,6 +22,10 @@ export interface MetricSeries {
   points: TimeSeriesPoint[];
 }
 
+/**
+ * @deprecated Use PromQL via the Prometheus HTTP API instead.
+ * See docs/migration/parallel-infra-removal.md for the migration timeline.
+ */
 export interface MetricsQuery {
   name?: string;
   namePattern?: RegExp;
@@ -21,6 +35,12 @@ export interface MetricsQuery {
   limit?: number;
 }
 
+/**
+ * @deprecated Use Prometheus TSDB directly via the kube-prometheus-stack Helm subchart.
+ * This in-process time-series store duplicates what Prometheus provides natively.
+ * It will be removed after the R6 Prometheus subchart is verified in production.
+ * See docs/migration/parallel-infra-removal.md for the migration timeline.
+ */
 export class MetricsTimeSeriesStore {
   private readonly series = new Map<string, MetricSeries>();
   private readonly maxPoints: number;
@@ -29,6 +49,10 @@ export class MetricsTimeSeriesStore {
   private pollTimer: ReturnType<typeof setInterval> | null = null;
 
   constructor(options?: { maxPoints?: number; pollIntervalMs?: number }) {
+    warnOnceDeprecated(
+      'MetricsTimeSeriesStore',
+      'Use Prometheus TSDB via the kube-prometheus-stack subchart instead.',
+    );
     this.maxPoints = options?.maxPoints ?? 360;
     this.pollIntervalMs = options?.pollIntervalMs ?? 10_000;
   }
