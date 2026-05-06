@@ -22,6 +22,7 @@
 
 import { Workqueue } from './Workqueue';
 import type { ObjectApplier } from '../workload/types';
+import type { MetricsRegistry } from '../../../monitoring/metrics/MetricsRegistry';
 
 export interface ReconcileRequest {
   namespace: string;
@@ -48,6 +49,13 @@ export interface ControllerOptions {
   kind: string;
   /** How many reconcile workers run in parallel. Default: 1. */
   workers?: number;
+  /**
+   * Optional MetricsRegistry. When provided, emits:
+   *   dcore_reconcile_total{controller, result}
+   *   dcore_reconcile_duration_seconds{controller}
+   *   dcore_workqueue_depth{controller}  (gauge, sampled on each reconcile)
+   */
+  metrics?: MetricsRegistry;
 }
 
 export interface ControllerMetrics {
@@ -66,6 +74,7 @@ export abstract class Controller {
 
   private readonly queue: Workqueue;
   private readonly workers: number;
+  private readonly prom: MetricsRegistry | null;
   private running = false;
   private _reconcileTotal = 0;
   private _reconcileErrors = 0;
@@ -77,6 +86,7 @@ export abstract class Controller {
     this.apiVersion = opts.apiVersion;
     this.kind = opts.kind;
     this.workers = opts.workers ?? 1;
+    this.prom = opts.metrics ?? null;
     this.queue = new Workqueue({ name: opts.name });
   }
 
@@ -127,11 +137,19 @@ export abstract class Controller {
       const req: ReconcileRequest = { namespace, name, apiVersion: this.apiVersion, kind: this.kind };
 
       this._reconcileTotal++;
+      this.prom?.gauge('dcore_workqueue_depth', { controller: this.name },
+        'Current number of items waiting in the controller workqueue').set(this.queue.length);
       const t0 = Date.now();
       try {
         const outcome = await this.reconcile(req);
-        this._durationSamples.push((Date.now() - t0) / 1000);
+        const durationSec = (Date.now() - t0) / 1000;
+        this._durationSamples.push(durationSec);
         this.queue.done(key);
+
+        this.prom?.counter('dcore_reconcile_total', { controller: this.name, result: 'ok' },
+          'Total reconcile attempts by controller and result').inc();
+        this.prom?.histogram('dcore_reconcile_duration_seconds', { controller: this.name }, 1000,
+          'Reconcile handler duration in seconds').observe(durationSec);
 
         if (outcome.requeueAfterMs && outcome.requeueAfterMs > 0) {
           this.queue.addAfter(key, outcome.requeueAfterMs);
@@ -139,9 +157,15 @@ export abstract class Controller {
           this.queue.add(key);
         }
       } catch {
-        this._durationSamples.push((Date.now() - t0) / 1000);
+        const durationSec = (Date.now() - t0) / 1000;
+        this._durationSamples.push(durationSec);
         this._reconcileErrors++;
         this.queue.fail(key);
+
+        this.prom?.counter('dcore_reconcile_total', { controller: this.name, result: 'error' },
+          'Total reconcile attempts by controller and result').inc();
+        this.prom?.histogram('dcore_reconcile_duration_seconds', { controller: this.name }, 1000,
+          'Reconcile handler duration in seconds').observe(durationSec);
       }
     }
   }
