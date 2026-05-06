@@ -69,6 +69,12 @@ spec:
           volumeMounts:
             - name: tmp
               mountPath: /tmp
+            - name: runtime-config
+              mountPath: /app/config
+              readOnly: true
       volumes:
         - name: tmp
           emptyDir: {}
+        - name: runtime-config
+          configMap:
+            name: {{ include "distributed-core-dashboard.fullname" . }}-runtime

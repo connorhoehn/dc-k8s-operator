@@ -24,6 +24,25 @@ resources:
     cpu: "200m"
     memory: "256Mi"
 
+# Runtime configuration mounted at /app/config/runtime.json inside the pod.
+# Changing these values triggers a rolling restart (ConfigMap hash annotation
+# pattern not yet wired — restart manually or add a checksum annotation if needed).
+runtime:
+  # Operator REST API endpoint; leave empty to use in-cluster SA token path.
+  operatorEndpoint: ""
+  # Auth mode: "sa-token" (default, uses the pod's mounted ServiceAccount token)
+  # or "static" (uses dashboard.tokenSecret env var).
+  authMode: "sa-token"
+  features:
+    chaos: true
+    scaling: true
+    runbooks: true
+    metrics: true
+    alerts: true
+  ui:
+    refreshIntervalMs: 5000
+    maxLogLines: 500
+
 # NetworkPolicy: restricts ingress to the Ingress controller and egress to
 # DNS + kube-apiserver + operator. Set enabled=false in dev clusters.
 networkPolicy:
