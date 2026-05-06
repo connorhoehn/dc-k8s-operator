@@ -1,5 +1,14 @@
 # distributed-core-dashboard
 
+> **Preferred install path:** Use the umbrella chart `helm/distributed-core/` which
+> installs CRDs, operator, and dashboard in the correct order in a single command:
+> ```
+> helm install dcore ./helm/distributed-core
+> ```
+> Install this chart individually only when you need to manage dashboard upgrades
+> independently of the operator, or when using the OCI install path:
+> `helm install dcore-dashboard oci://ghcr.io/distributed-core/distributed-core-dashboard --version X.Y.Z`
+
 Helm chart for the distributed-core web dashboard.
 
 The dashboard connects to the Kubernetes API server (via a same-origin Ingress or
