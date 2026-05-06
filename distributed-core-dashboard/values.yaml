@@ -35,3 +35,16 @@ serviceMonitor:
   interval: 30s
   path: /metrics
   port: http  # matches service.port 9000
+
+# cert-manager Certificate for dashboard ingress TLS.
+# Requires cert-manager installed in the cluster (dev-up.sh installs it automatically).
+tls:
+  enabled: false
+  # DNS names the certificate should cover — must match your ingress hostname.
+  dnsNames:
+    - dashboard.distributed-core.local
+  # cert-manager Issuer reference.
+  issuerName: selfsigned-cluster-issuer
+  issuerKind: ClusterIssuer   # or Issuer for namespace-scoped
+  duration: 2160h              # 90 days
+  renewBefore: 360h            # renew 15 days before expiry
