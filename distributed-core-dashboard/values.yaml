@@ -1,9 +1,17 @@
+nameOverride: ""
+fullnameOverride: ""
+
 replicaCount: 1
 
 image:
-  repository: distributed-core-dashboard
-  tag: latest
+  repository: ghcr.io/distributed-core/dashboard
+  tag: ""  # Defaults to .Chart.AppVersion
   pullPolicy: IfNotPresent
+
+serviceAccount:
+  create: true
+  name: dcore-dashboard
+  annotations: {}
 
 service:
   type: ClusterIP
@@ -11,10 +19,29 @@ service:
 
 dashboard:
   port: 9000
-  tokenSecret: ""
-  transport: in-memory
-  seedNodes: ""
+  # Operator gRPC/HTTP endpoint — dashboard routes mutating K8s actions through it.
+  operatorEndpoint: "http://distributed-core-operator.dcore-system.svc.cluster.local:8080"
+  # Override K8s API server URL (leave empty to use in-cluster default).
+  kubeApiServer: ""
+  # Mount a projected SA token for TokenReview calls.
+  saTokenMount: true
   logging: true
+
+ingress:
+  enabled: false
+  ingressClassName: ""
+  annotations: {}
+    # cert-manager.io/cluster-issuer: selfsigned-cluster-issuer
+    # nginx.ingress.kubernetes.io/ssl-redirect: "true"
+  hosts:
+    - host: dashboard.distributed-core.local
+      paths:
+        - path: /
+          pathType: Prefix
+  tls: []
+  # - secretName: dashboard-tls
+  #   hosts:
+  #     - dashboard.distributed-core.local
 
 resources:
   requests:
