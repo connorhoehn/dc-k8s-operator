@@ -1,12 +1,21 @@
 import { ChildProcess, spawn } from 'node:child_process';
 import { EventEmitter } from 'events';
+import { warnOnceDeprecated } from '../../utils/warnOnceDeprecated';
 
+/**
+ * @deprecated Use K8s Pod lifecycle (postStart/preStop hooks + init containers)
+ * instead. Will be removed with SidecarAgent (hub#1641).
+ */
 export interface ManagedProcess {
   pid: number;
   child: ChildProcess;
   startedAt: number;
 }
 
+/**
+ * @deprecated Use K8s Pod lifecycle (postStart/preStop hooks + init containers)
+ * instead. Will be removed with SidecarAgent (hub#1641).
+ */
 export class ProcessManager extends EventEmitter {
   private readonly command: string;
   private readonly args: string[];
@@ -15,6 +24,10 @@ export class ProcessManager extends EventEmitter {
 
   constructor(startScript: string, cwd: string) {
     super();
+    warnOnceDeprecated(
+      'ProcessManager',
+      'Use K8s Pod lifecycle (postStart/preStop hooks + init containers, hub#1641).',
+    );
     const parts = startScript.split(/\s+/);
     this.command = parts[0];
     this.args = parts.slice(1);
