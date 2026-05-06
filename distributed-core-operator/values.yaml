@@ -51,6 +51,21 @@ crds:
   # the CRD sub-chart and operator sub-chart are installed simultaneously.
   waitForCrds: true
 
+# affinity: override the entire affinity block. When empty (default),
+# a soft pod anti-affinity across nodes is generated automatically.
+affinity: {}
+
+topologySpreadConstraints: []
+# Example — spread operator replicas across zones:
+# - maxSkew: 1
+#   topologyKey: topology.kubernetes.io/zone
+#   whenUnsatisfiable: ScheduleAnyway
+#   labelSelector:
+#     matchLabels: {}  # filled at render time
+
+nodeSelector: {}
+tolerations: []
+
 monitoring:
   serviceMonitor:
     # enabled: set to true to create a Prometheus Operator ServiceMonitor.

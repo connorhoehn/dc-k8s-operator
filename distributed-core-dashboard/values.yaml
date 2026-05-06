@@ -70,6 +70,13 @@ serviceMonitor:
 grafana:
   enabled: false
 
+autoscaling:
+  enabled: false
+  minReplicas: 1
+  maxReplicas: 5
+  targetCPUUtilizationPercentage: 80
+  targetMemoryUtilizationPercentage: ""
+
 # cert-manager Certificate for dashboard ingress TLS.
 # Requires cert-manager installed in the cluster (dev-up.sh installs it automatically).
 tls:
