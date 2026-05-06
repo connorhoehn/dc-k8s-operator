@@ -38,6 +38,14 @@ export interface ScalingPolicySpec {
   metrics?: MetricSpec[];
   scaleUp?: ScalingDirection;
   scaleDown?: ScalingDirection;
+  /**
+   * Scaling mode:
+   *   'manual' — replicas are set directly on the target Workload.spec.replicas.
+   *   'hpa'    — an autoscaling/v2.HPA is created/managed (default).
+   */
+  mode?: 'manual' | 'hpa';
+  /** Target replica count for mode=manual. Defaults to minReplicas ?? 1. */
+  replicas?: number;
 }
 
 export interface ScalingPolicyStatus {

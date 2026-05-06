@@ -22,7 +22,7 @@ export type FinalizerName = (typeof FINALIZER)[keyof typeof FINALIZER];
 
 /** Returns true if the object has the given finalizer in its metadata. */
 export function hasFinalizer(obj: K8sObject, finalizer: string): boolean {
-  const fins = (obj.metadata as FinalizersMetadata).finalizers;
+  const fins = obj.metadata.finalizers;
   return Array.isArray(fins) && fins.includes(finalizer);
 }
 
@@ -31,7 +31,7 @@ export function hasFinalizer(obj: K8sObject, finalizer: string): boolean {
  * No-op if already present.
  */
 export function addFinalizer(obj: K8sObject, finalizer: string): string[] {
-  const fins: string[] = Array.from((obj.metadata as FinalizersMetadata).finalizers ?? []);
+  const fins: string[] = Array.from(obj.metadata.finalizers ?? []);
   if (!fins.includes(finalizer)) fins.push(finalizer);
   return fins;
 }
@@ -41,7 +41,7 @@ export function addFinalizer(obj: K8sObject, finalizer: string): string[] {
  * No-op if not present.
  */
 export function removeFinalizer(obj: K8sObject, finalizer: string): string[] {
-  const fins: string[] = Array.from((obj.metadata as FinalizersMetadata).finalizers ?? []);
+  const fins: string[] = Array.from(obj.metadata.finalizers ?? []);
   return fins.filter((f) => f !== finalizer);
 }
 
@@ -50,13 +50,6 @@ export function removeFinalizer(obj: K8sObject, finalizer: string): string[] {
  * garbage collection and finalizers should now run their cleanup logic.
  */
 export function isDeletionPending(obj: K8sObject): boolean {
-  const ts = (obj.metadata as FinalizersMetadata).deletionTimestamp;
+  const ts = obj.metadata.deletionTimestamp;
   return ts != null && ts !== '';
-}
-
-// ── Internal extension to ObjectMeta used only in this file ──────────────────
-
-interface FinalizersMetadata {
-  finalizers?: string[];
-  deletionTimestamp?: string | null;
 }

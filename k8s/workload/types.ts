@@ -17,6 +17,8 @@ export interface ObjectMeta {
   labels?: Record<string, string>;
   annotations?: Record<string, string>;
   ownerReferences?: OwnerReference[];
+  finalizers?: string[];
+  deletionTimestamp?: string | null;
 }
 
 export interface OwnerReference {
