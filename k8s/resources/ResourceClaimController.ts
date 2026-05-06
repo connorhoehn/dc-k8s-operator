@@ -14,7 +14,7 @@
 // Connection strings are written back to ResourceClaim.status.connectionString
 // so consumers can read them without knowing the Service name.
 
-import type { ObjectApplier, ReconcileResult, K8sObject } from '../workload/types';
+import type { ObjectApplier, ReconcileResult, K8sObject, OwnerReference } from '../workload/types';
 
 export type ResourceClaimType = 'redis' | 'sqs' | 'postgres' | 'kafka';
 export type ResourceClaimPhase = 'Pending' | 'Bound' | 'Lost' | 'Released';
