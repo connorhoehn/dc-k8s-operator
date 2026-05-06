@@ -4,7 +4,9 @@ export {
   ResolvedControlPlaneConfig,
   resolveControlPlaneConfig,
 } from './ControlPlaneConfig';
-export { TokenManager } from './auth/TokenManager';
+// TokenManager is deprecated — use Kubernetes ServiceAccount token projection or OIDC.
+// The class is kept for one minor release. Export removed as of v0.14.x (hub#1469).
+// @deprecated
 export { ApiRouter, sendJson, readBody, RouteHandler, RouteParams } from './api/ApiRouter';
 export { WebSocketBroadcaster } from './realtime/WebSocketBroadcaster';
 export {
