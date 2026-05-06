@@ -20,6 +20,35 @@ dashboard charts.
 helm install dcore-crds ./helm/distributed-core-crds
 ```
 
+## Why `templates/` instead of the Helm-native `crds/` directory?
+
+Helm has two ways to ship CRDs:
+
+| Approach | Upgrade behavior | Deletion behavior | Ownership |
+|---|---|---|---|
+| `crds/` directory (Helm-native) | Helm installs on first `helm install` only — **never upgrades CRDs**, even on `helm upgrade` | Not deleted on `helm uninstall` (always kept) | Helm does **not** track these in its release secret |
+| `templates/` directory (this chart) | Helm upgrades CRDs on every `helm upgrade`, like any other resource | Controlled by `helm.sh/resource-policy` annotation | Helm **tracks** ownership; `helm status` reports them |
+
+We place CRDs in `templates/` because:
+
+1. **Schema upgrades work automatically.** When a CRD gets a new field or a
+   validation change, `helm upgrade dcore-crds ./helm/distributed-core-crds`
+   applies the new schema. With `crds/`, operators would need to manually
+   `kubectl apply` every schema change.
+
+2. **`helm status` shows CRDs.** Platform operators can verify which CRDs are
+   installed and at what version without grepping `kubectl get crd`.
+
+3. **`helm.sh/resource-policy: keep` gives the same deletion safety.** The
+   annotation prevents `helm uninstall` from deleting the CRDs (and all CR
+   instances), so we get the retention guarantee that `crds/` provides by
+   default — without losing upgrade tracking.
+
+The `helm.sh/resource-policy: keep` annotation is **hard-coded** in every CRD
+template. It is not toggled by `values.yaml` — this is intentional. Accidentally
+setting a values flag to `false` and deleting all production CRs would be a
+catastrophic data-loss event.
+
 ## Why a separate CRD chart?
 
 CRDs are cluster-scoped and must exist before any CR instances are created.

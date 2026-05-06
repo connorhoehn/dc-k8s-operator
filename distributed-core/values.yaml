@@ -1,0 +1,36 @@
+# Umbrella chart values — controls which subcharts are installed.
+# Override subchart values by nesting them under their chart name key.
+#
+# Example — disable dashboard, pass custom operator image:
+#   helm install dcore ./helm/distributed-core \
+#     --set dashboard.enabled=false \
+#     --set distributed-core-operator.image.tag=v1.2.3
+
+# Subchart enable/disable flags (matched by `condition:` in Chart.yaml).
+crds:
+  enabled: true
+
+operator:
+  enabled: true
+
+dashboard:
+  enabled: true
+
+# Subchart value overrides.
+# Keys must match the chart name (hyphens allowed in YAML keys).
+# See each subchart's values.yaml for the full option set.
+#
+# distributed-core-crds: {}
+#
+# distributed-core-operator:
+#   replicaCount: 1
+#   image:
+#     tag: latest
+#
+# distributed-core-dashboard:
+#   service:
+#     type: ClusterIP
+#   dashboard:
+#     tokenSecret: ""
+#   prometheus:
+#     enabled: false
