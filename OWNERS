@@ -1,0 +1,18 @@
+# CRD authoring rules
+#
+# Source of truth: crds/ directory contains Zod schemas (TS) + generated YAML.
+# Build pipeline: `npm run gen:crds` → walks crds/**/*_types.ts, emits
+# helm/distributed-core-crds/templates/*.yaml via zod-to-json-schema.
+#
+# Until the crd-gen pipeline lands (hub#1294), CRD YAML is hand-authored here
+# alongside the Zod types. Keep both in sync.
+#
+# Layout convention:
+#   crds/<kind-lowercase>/       — one directory per CRD kind
+#     types.ts                   — Zod schema + exported TS types
+#     README.md                  — spec reference (optional)
+#   crds/_shared/               — shared Zod fragments (conditions, metadata, etc.)
+#
+# API group: distributed-core.dev
+# Scope: see individual CRD — Application and ResourceClass are cluster-scoped;
+#        Workload, ResourceClaim, AlertRule, Runbook are namespaced.
