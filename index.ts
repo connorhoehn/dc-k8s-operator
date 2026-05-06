@@ -13,7 +13,6 @@ export {
   MetricSeries,
   MetricsQuery,
 } from './metrics/MetricsTimeSeriesStore';
-export { MetricsAggregator, MetricRollup, ClusterMetricsSummary } from './metrics/MetricsAggregator';
 export { AlertHistory, Alert, AlertSeverity, AlertCategory } from './metrics/AlertHistory';
 export {
   TopologySnapshot,

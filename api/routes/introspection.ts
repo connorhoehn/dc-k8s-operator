@@ -2,12 +2,10 @@ import { ServerResponse } from 'node:http';
 import { sendJson, RouteParams } from '../ApiRouter';
 import { ControlPlaneContext } from '../../ControlPlaneServer';
 import { MetricsTimeSeriesStore } from '../../metrics/MetricsTimeSeriesStore';
-import { MetricsAggregator } from '../../metrics/MetricsAggregator';
 
 export function registerIntrospectionRoutes(
   ctx: ControlPlaneContext,
   store: MetricsTimeSeriesStore,
-  aggregator: MetricsAggregator,
 ): void {
   ctx.router.get('/api/introspection', (_req, res: ServerResponse) => {
     if (!ctx.node?.isRunning()) {
@@ -48,17 +46,8 @@ export function registerIntrospectionRoutes(
     });
   });
 
-  ctx.router.get('/api/introspection/performance', (_req, res: ServerResponse, params: RouteParams) => {
-    const windowMs = params.query['window'] ? parseInt(params.query['window'], 10) : 60_000;
-
-    const rates: Record<string, number> = {};
-    const names = store.getNames();
-    for (const name of names) {
-      if (name.includes('count') || name.includes('total')) {
-        rates[name] = aggregator.getRate(name, windowMs);
-      }
-    }
-
-    sendJson(res, 200, { rates, windowMs, timestamp: Date.now() });
+  ctx.router.get('/api/introspection/performance', (_req, res: ServerResponse, _params: RouteParams) => {
+    // Rate computation via MetricsAggregator removed — use Prometheus rate() function instead.
+    sendJson(res, 410, { error: 'Rate computation removed. Use Prometheus rate() on dc_* metrics instead.', timestamp: Date.now() });
   });
 }

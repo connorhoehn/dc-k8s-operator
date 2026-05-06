@@ -24,7 +24,6 @@ import { registerOperationsRoutes } from './api/routes/operations';
 import { registerChaosRoutes } from './api/routes/chaos';
 import { registerConfigRoutes } from './api/routes/config';
 import { MetricsTimeSeriesStore } from './metrics/MetricsTimeSeriesStore';
-import { MetricsAggregator } from './metrics/MetricsAggregator';
 import { AlertHistory } from './metrics/AlertHistory';
 import { TopologySnapshot } from './topology/TopologySnapshot';
 import { TopologyDiff } from './topology/TopologyDiff';
@@ -81,7 +80,6 @@ export class ControlPlaneServer implements LifecycleAware {
   private readonly broadcaster: WebSocketBroadcaster;
   private readonly tokenManager: TokenManager;
   private readonly metricsStore: MetricsTimeSeriesStore;
-  private readonly metricsAggregator: MetricsAggregator;
   private readonly alertHistory: AlertHistory;
   private readonly topologySnapshot: TopologySnapshot;
   private readonly topologyDiff: TopologyDiff;
@@ -133,7 +131,6 @@ export class ControlPlaneServer implements LifecycleAware {
     this.metricsStore = new MetricsTimeSeriesStore({
       pollIntervalMs: this.config.dashboardRefreshMs,
     });
-    this.metricsAggregator = new MetricsAggregator(this.metricsStore);
     this.alertHistory = new AlertHistory();
     this.topologySnapshot = new TopologySnapshot();
     this.topologyDiff = new TopologyDiff();
@@ -187,10 +184,10 @@ export class ControlPlaneServer implements LifecycleAware {
     registerHealthRoutes(ctx);
     registerClusterRoutes(ctx);
     registerNodeRoutes(ctx);
-    registerMetricsRoutes(ctx, this.metricsStore, this.metricsAggregator);
+    registerMetricsRoutes(ctx, this.metricsStore);
     registerTopologyRoutes(ctx, this.topologySnapshot, this.topologyDiff);
     registerAlertRoutes(ctx, this.alertHistory);
-    registerIntrospectionRoutes(ctx, this.metricsStore, this.metricsAggregator);
+    registerIntrospectionRoutes(ctx, this.metricsStore);
     registerOperationsRoutes(ctx, this.rebalanceController, this.scalingController);
     registerChaosRoutes(ctx, this.chaosController);
     registerConfigRoutes(ctx, this.configController);

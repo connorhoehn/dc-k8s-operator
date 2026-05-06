@@ -2,19 +2,14 @@ import { IncomingMessage, ServerResponse } from 'node:http';
 import { sendJson, RouteParams } from '../ApiRouter';
 import { ControlPlaneContext } from '../../ControlPlaneServer';
 import { MetricsTimeSeriesStore } from '../../metrics/MetricsTimeSeriesStore';
-import { MetricsAggregator } from '../../metrics/MetricsAggregator';
 
 export function registerMetricsRoutes(
   ctx: ControlPlaneContext,
   store: MetricsTimeSeriesStore,
-  aggregator: MetricsAggregator,
 ): void {
-  ctx.router.get('/api/metrics', (_req: IncomingMessage, res: ServerResponse, params: RouteParams) => {
-    const windowMs = params.query['window'] ? parseInt(params.query['window'], 10) : undefined;
-    const rollups = aggregator.rollupAll(windowMs);
-    const summary = aggregator.getClusterSummary();
-
-    sendJson(res, 200, { summary, rollups, timestamp: Date.now() });
+  ctx.router.get('/api/metrics', (_req: IncomingMessage, res: ServerResponse, _params: RouteParams) => {
+    // MetricsAggregator removed — use Prometheus recording rules for rollup aggregation.
+    sendJson(res, 410, { error: 'Aggregated rollup removed. Use Prometheus /metrics endpoint instead.', timestamp: Date.now() });
   });
 
   ctx.router.get('/api/metrics/names', (_req: IncomingMessage, res: ServerResponse) => {
@@ -32,24 +27,19 @@ export function registerMetricsRoutes(
     sendJson(res, 200, { series, total: series.length, timestamp: Date.now() });
   });
 
-  ctx.router.get('/api/metrics/top', (_req: IncomingMessage, res: ServerResponse, params: RouteParams) => {
-    const n = params.query['n'] ? parseInt(params.query['n'], 10) : 10;
-    const sortBy = params.query['sort'] === 'rate' ? 'rate' : 'value';
-    const top = aggregator.getTopMetrics(n, sortBy);
-    sendJson(res, 200, { metrics: top, timestamp: Date.now() });
+  ctx.router.get('/api/metrics/top', (_req: IncomingMessage, res: ServerResponse, _params: RouteParams) => {
+    sendJson(res, 410, { error: 'Top-N rollup removed. Use Prometheus topk() instead.', timestamp: Date.now() });
   });
 
   ctx.router.get('/api/metrics/:name', (_req: IncomingMessage, res: ServerResponse, params: RouteParams) => {
     const metricName = decodeURIComponent(params.segments[0]);
-    const windowMs = params.query['window'] ? parseInt(params.query['window'], 10) : undefined;
 
-    const rollup = aggregator.rollup(metricName, windowMs);
-    if (!rollup) {
+    const series = store.query({ name: metricName });
+    if (!series.length) {
       sendJson(res, 404, { error: `Metric ${metricName} not found` });
       return;
     }
 
-    const series = store.query({ name: metricName });
-    sendJson(res, 200, { rollup, series, timestamp: Date.now() });
+    sendJson(res, 200, { series, timestamp: Date.now() });
   });
 }
