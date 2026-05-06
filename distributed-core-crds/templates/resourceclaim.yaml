@@ -16,6 +16,7 @@ spec:
     shortNames:
       - rc
       - dcrc
+    categories: [distributed-core]
   scope: Namespaced
   versions:
     - name: v1alpha1

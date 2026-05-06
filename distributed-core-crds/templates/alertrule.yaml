@@ -16,6 +16,7 @@ spec:
     shortNames:
       - ar
       - dcar
+    categories: [distributed-core, dcore-ops]
   scope: Namespaced
   versions:
     - name: v1alpha1

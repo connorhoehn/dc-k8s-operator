@@ -16,6 +16,7 @@ spec:
     shortNames:
       - pex
       - dcpex
+    categories: [distributed-core, dcore-ops]
   scope: Namespaced
   versions:
     - name: v1alpha1

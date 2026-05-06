@@ -16,6 +16,7 @@ spec:
     shortNames:
       - app
       - dcapp
+    categories: [distributed-core]
   scope: Cluster
   versions:
     - name: v1alpha1
