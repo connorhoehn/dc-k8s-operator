@@ -1,6 +1,9 @@
 import { EventEmitter } from 'events';
 import { PolicyEngine, PolicyRule, PolicyAction } from './PolicyEngine';
-import { ScalingController, ScalingIntent } from '../operations/ScalingController';
+
+// Inlined from operations/ScalingController (removed in hub#1645)
+interface ScalingIntent { action: 'scale-up' | 'scale-down'; count: number; targetNodes?: string[] }
+interface ScalingController { recordIntent(i: ScalingIntent): number; markApplied(idx: number): void }
 
 /** @deprecated since v0.14.2 — stubs retained while AutoScaler awaits deletion */
 interface ConsumerRegistry {}
