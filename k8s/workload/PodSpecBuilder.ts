@@ -4,6 +4,7 @@
 // No side effects, fully testable without a k8s cluster.
 
 import type { WorkloadSpec } from './types';
+import { buildProbes } from './ProbeBuilder';
 
 // ---------------------------------------------------------------------------
 // Output types (mirrors corev1.PodSpec subset)
@@ -91,5 +92,6 @@ function buildContainer(name: string, spec: WorkloadSpec): K8sContainer {
       limits: spec.resources?.limits,
     },
     terminationMessagePolicy: 'FallbackToLogsOnError',
+    ...buildProbes(spec.probes),
   };
 }
