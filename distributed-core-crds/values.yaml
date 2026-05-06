@@ -8,3 +8,15 @@
 # in the cluster will be gone).
 crds:
   keep: true
+
+# conversionWebhook: scaffolding for a CRD version conversion webhook.
+# Disabled by default — enabling it requires a running webhook handler in the
+# operator binary and a valid TLS certificate. See templates/conversion-webhook.yaml
+# for the activation checklist.
+conversionWebhook:
+  enabled: false
+  # Port the operator binary listens on for POST /convert requests.
+  port: 9443
+  # Set to true when cert-manager is installed and you want it to inject the
+  # caBundle into each CRD's spec.conversion.webhook.clientConfig automatically.
+  certManagerEnabled: false
