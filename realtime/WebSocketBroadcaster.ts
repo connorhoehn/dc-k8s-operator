@@ -1,12 +1,30 @@
 import WebSocket = require('ws');
+import { warnOnceDeprecated } from '../../utils/warnOnceDeprecated';
 
+/**
+ * @deprecated Use K8s watch streams (kubectl --watch) or an SSE proxy via the
+ * dashboard Helm chart instead. WebSocketBroadcaster will be removed in the
+ * next minor release after dcore-control-plane ships (hub#1655).
+ */
 export interface Subscription {
   topics: Set<string>;
   ws: WebSocket;
 }
 
+/**
+ * @deprecated Use K8s watch streams (kubectl --watch) or an SSE proxy via the
+ * dashboard Helm chart instead. WebSocketBroadcaster will be removed in the
+ * next minor release after dcore-control-plane ships (hub#1655).
+ */
 export class WebSocketBroadcaster {
   private readonly clients = new Map<WebSocket, Subscription>();
+
+  constructor() {
+    warnOnceDeprecated(
+      'WebSocketBroadcaster',
+      'Use K8s watch streams or the dashboard SSE proxy (dcore-control-plane, hub#1655).',
+    );
+  }
 
   addClient(ws: WebSocket): void {
     this.clients.set(ws, { topics: new Set(['*']), ws });
