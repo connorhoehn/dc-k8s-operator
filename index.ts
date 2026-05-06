@@ -9,13 +9,7 @@ export {
 // @deprecated
 export { ApiRouter, sendJson, readBody, RouteHandler, RouteParams } from './api/ApiRouter';
 export { WebSocketBroadcaster } from './realtime/WebSocketBroadcaster';
-export {
-  MetricsTimeSeriesStore,
-  TimeSeriesPoint,
-  MetricSeries,
-  MetricsQuery,
-} from './metrics/MetricsTimeSeriesStore';
-export { MetricsAggregator, MetricRollup, ClusterMetricsSummary } from './metrics/MetricsAggregator';
+// MetricsTimeSeriesStore + MetricsAggregator removed — use Prometheus TSDB + PromQL recording rules.
 // AlertHistory removed in k8s-cleanup wave — use K8s Events + Alertmanager.
 export {
   TopologySnapshot,

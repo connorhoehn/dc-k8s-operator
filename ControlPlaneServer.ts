@@ -27,8 +27,6 @@ import { registerIntrospectionRoutes } from './api/routes/introspection';
 import { registerOperationsRoutes } from './api/routes/operations';
 import { registerChaosRoutes } from './api/routes/chaos';
 import { registerConfigRoutes } from './api/routes/config';
-import { MetricsTimeSeriesStore } from './metrics/MetricsTimeSeriesStore';
-import { MetricsAggregator } from './metrics/MetricsAggregator';
 import { TopologySnapshot } from './topology/TopologySnapshot';
 import { TopologyDiff } from './topology/TopologyDiff';
 import { ChaosController } from './operations/ChaosController';
@@ -69,8 +67,6 @@ export class ControlPlaneServer implements LifecycleAware {
   private readonly apiRouter: ApiRouter;
   private readonly broadcaster: WebSocketBroadcaster;
   private readonly tokenManager: TokenManager;
-  private readonly metricsStore: MetricsTimeSeriesStore;
-  private readonly metricsAggregator: MetricsAggregator;
   private readonly topologySnapshot: TopologySnapshot;
   private readonly topologyDiff: TopologyDiff;
   private readonly chaosController: ChaosController;
@@ -110,10 +106,6 @@ export class ControlPlaneServer implements LifecycleAware {
       res.end(body);
     });
 
-    this.metricsStore = new MetricsTimeSeriesStore({
-      pollIntervalMs: this.config.dashboardRefreshMs,
-    });
-    this.metricsAggregator = new MetricsAggregator(this.metricsStore);
     this.topologySnapshot = new TopologySnapshot();
     this.topologyDiff = new TopologyDiff();
     this.chaosController = new ChaosController();
@@ -141,10 +133,10 @@ export class ControlPlaneServer implements LifecycleAware {
     registerHealthRoutes(ctx);
     registerClusterRoutes(ctx);
     registerNodeRoutes(ctx);
-    registerMetricsRoutes(ctx, this.metricsStore, this.metricsAggregator);
+    registerMetricsRoutes(ctx);
     registerTopologyRoutes(ctx, this.topologySnapshot, this.topologyDiff);
     registerAlertRoutes(ctx);
-    registerIntrospectionRoutes(ctx, this.metricsStore, this.metricsAggregator);
+    registerIntrospectionRoutes(ctx);
     registerOperationsRoutes(ctx, this.rebalanceController, this.scalingController);
     registerChaosRoutes(ctx, this.chaosController);
     registerConfigRoutes(ctx, this.configController);
@@ -166,10 +158,6 @@ export class ControlPlaneServer implements LifecycleAware {
 
   get token(): string {
     return this.config.tokenSecret;
-  }
-
-  getMetricsStore(): MetricsTimeSeriesStore {
-    return this.metricsStore;
   }
 
   getChaosController(): ChaosController {
@@ -210,8 +198,6 @@ export class ControlPlaneServer implements LifecycleAware {
     });
 
     this._ctx.node = this.node;
-
-    this.metricsStore.start();
 
     const server = http.createServer((req, res) => this.handleRequest(req, res));
     this.server = server;
@@ -279,7 +265,6 @@ export class ControlPlaneServer implements LifecycleAware {
     }
 
     await this.serviceOrchestrator.stop();
-    this.metricsStore.stop();
     this.broadcaster.closeAll();
 
     if (this.wss) {
