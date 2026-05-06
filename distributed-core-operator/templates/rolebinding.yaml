@@ -1,4 +1,21 @@
 {{- if .Values.rbac.create -}}
+{{- if eq .Values.rbac.scope "namespace" }}
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ include "distributed-core-operator.fullname" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "distributed-core-operator.labels" . | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ include "distributed-core-operator.fullname" . }}
+subjects:
+  - kind: ServiceAccount
+    name: {{ include "distributed-core-operator.serviceAccountName" . }}
+    namespace: {{ .Release.Namespace }}
+{{- else }}
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding
 metadata:
@@ -13,4 +30,5 @@ subjects:
   - kind: ServiceAccount
     name: {{ include "distributed-core-operator.serviceAccountName" . }}
     namespace: {{ .Release.Namespace }}
+{{- end }}
 {{- end }}
