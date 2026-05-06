@@ -1,0 +1,50 @@
+{{- if .Values.rbac.create -}}
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ include "distributed-core-operator.fullname" . }}-role
+  labels:
+    {{- include "distributed-core-operator.labels" . | nindent 4 }}
+rules:
+  # Populated by R5 (operator-rbac task). See deploy/rbac/operator-clusterrole.yaml
+  # for the full least-privilege ruleset that should be merged here.
+  # TODO(hub#1449): copy rules from deploy/rbac/operator-clusterrole.yaml into this template.
+  - apiGroups: ["core.distributed.dev"]
+    resources:
+      - workloads
+      - workloads/status
+      - workloads/finalizers
+      - scalingpolicies
+      - scalingpolicies/status
+      - resourceclaims
+      - resourceclaims/status
+      - alertrules
+      - alertrules/status
+      - applications
+      - applications/status
+      - applications/finalizers
+      - runbooks
+      - runbooks/status
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+  - apiGroups: ["apps"]
+    resources: ["deployments", "statefulsets", "deployments/status", "statefulsets/status"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+  - apiGroups: [""]
+    resources: ["services", "namespaces", "serviceaccounts", "pods"]
+    verbs: ["get", "list", "watch", "create", "update", "patch"]
+  - apiGroups: [""]
+    resources: ["events"]
+    verbs: ["create", "patch"]
+  - apiGroups: [""]
+    resources: ["secrets"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["autoscaling"]
+    resources: ["horizontalpodautoscalers"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+  - apiGroups: ["coordination.k8s.io"]
+    resources: ["leases"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+  - apiGroups: ["monitoring.coreos.com"]
+    resources: ["prometheusrules", "servicemonitors", "podmonitors"]
+    verbs: ["get", "list", "watch", "create", "update", "patch"]
+{{- end }}
