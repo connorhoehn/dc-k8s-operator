@@ -140,3 +140,7 @@ spec:
                         format: date-time
       subresources:
         status: {}
+        scale:
+          # Enables kubectl scale on ScalingPolicy.maxReplicas for manual override.
+          specReplicasPath: .spec.maxReplicas
+          statusReplicasPath: .status.desiredReplicas
