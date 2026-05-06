@@ -32,7 +32,6 @@ export {
   AGENT_METHODS,
   CONTROL_METHODS,
 } from './consumers/AgentProtocol';
-export { SidecarAgent, SidecarConfig } from './agent/SidecarAgent';
 export { ProcessManager } from './agent/ProcessManager';
 export { DependencyManager } from './agent/DependencyManager';
 export { ManagedServiceOrchestrator, ManagedServicesConfig, ServiceInfo } from './services/ManagedServiceOrchestrator';
