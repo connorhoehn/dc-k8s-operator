@@ -29,7 +29,6 @@ import { registerChaosRoutes } from './api/routes/chaos';
 import { registerConfigRoutes } from './api/routes/config';
 import { MetricsTimeSeriesStore } from './metrics/MetricsTimeSeriesStore';
 import { MetricsAggregator } from './metrics/MetricsAggregator';
-import { AlertHistory } from './metrics/AlertHistory';
 import { TopologySnapshot } from './topology/TopologySnapshot';
 import { TopologyDiff } from './topology/TopologyDiff';
 import { ChaosController } from './operations/ChaosController';
@@ -42,7 +41,6 @@ import { registerConsumerRoutes } from './api/routes/consumers';
 import { ManagedServiceOrchestrator } from './services/ManagedServiceOrchestrator';
 import { registerServiceRoutes } from './api/routes/services';
 import { RunbookEngine } from './runbooks/RunbookEngine';
-import { AlertPipeline } from './alerting/AlertPipeline';
 import { registerPolicyRoutes } from './api/routes/policies';
 import { registerRunbookRoutes } from './api/routes/runbooks';
 import { registerAlertingRoutes } from './api/routes/alerting';
@@ -73,7 +71,6 @@ export class ControlPlaneServer implements LifecycleAware {
   private readonly tokenManager: TokenManager;
   private readonly metricsStore: MetricsTimeSeriesStore;
   private readonly metricsAggregator: MetricsAggregator;
-  private readonly alertHistory: AlertHistory;
   private readonly topologySnapshot: TopologySnapshot;
   private readonly topologyDiff: TopologyDiff;
   private readonly chaosController: ChaosController;
@@ -83,7 +80,6 @@ export class ControlPlaneServer implements LifecycleAware {
   private readonly consumerRegistry: ConsumerRegistry;
   private readonly serviceOrchestrator: ManagedServiceOrchestrator;
   private readonly runbookEngine: RunbookEngine;
-  private readonly alertPipeline: AlertPipeline;
   private readonly resourceProvider: MockResourceProvider;
   private readonly agents = new Map<string, ConsumerAgent>();
 
@@ -118,7 +114,6 @@ export class ControlPlaneServer implements LifecycleAware {
       pollIntervalMs: this.config.dashboardRefreshMs,
     });
     this.metricsAggregator = new MetricsAggregator(this.metricsStore);
-    this.alertHistory = new AlertHistory();
     this.topologySnapshot = new TopologySnapshot();
     this.topologyDiff = new TopologyDiff();
     this.chaosController = new ChaosController();
@@ -128,10 +123,7 @@ export class ControlPlaneServer implements LifecycleAware {
     this.consumerRegistry = new ConsumerRegistry(this.config.limits.consumerRegistry.heartbeatTimeout);
     this.serviceOrchestrator = new ManagedServiceOrchestrator(this.config.managedServices);
     this.runbookEngine = new RunbookEngine();
-    this.alertPipeline = new AlertPipeline();
     this.resourceProvider = new MockResourceProvider();
-
-    this.alertPipeline.attach({ alertHistory: this.alertHistory });
 
     this.runbookEngine.registerExecutor('wait', waitStepExecutor);
     this.runbookEngine.registerExecutor('condition', conditionalStepExecutor);
@@ -151,7 +143,7 @@ export class ControlPlaneServer implements LifecycleAware {
     registerNodeRoutes(ctx);
     registerMetricsRoutes(ctx, this.metricsStore, this.metricsAggregator);
     registerTopologyRoutes(ctx, this.topologySnapshot, this.topologyDiff);
-    registerAlertRoutes(ctx, this.alertHistory);
+    registerAlertRoutes(ctx);
     registerIntrospectionRoutes(ctx, this.metricsStore, this.metricsAggregator);
     registerOperationsRoutes(ctx, this.rebalanceController, this.scalingController);
     registerChaosRoutes(ctx, this.chaosController);
@@ -160,7 +152,7 @@ export class ControlPlaneServer implements LifecycleAware {
     registerServiceRoutes(ctx, this.serviceOrchestrator);
     registerPolicyRoutes(ctx);
     registerRunbookRoutes(ctx, this.runbookEngine);
-    registerAlertingRoutes(ctx, this.alertPipeline);
+    registerAlertingRoutes(ctx);
     registerResourceRoutes(ctx, this.resourceProvider);
 
     this._ctx = ctx;
@@ -178,10 +170,6 @@ export class ControlPlaneServer implements LifecycleAware {
 
   getMetricsStore(): MetricsTimeSeriesStore {
     return this.metricsStore;
-  }
-
-  getAlertHistory(): AlertHistory {
-    return this.alertHistory;
   }
 
   getChaosController(): ChaosController {
@@ -210,10 +198,6 @@ export class ControlPlaneServer implements LifecycleAware {
 
   getRunbookEngine(): RunbookEngine {
     return this.runbookEngine;
-  }
-
-  getAlertPipeline(): AlertPipeline {
-    return this.alertPipeline;
   }
 
   async start(): Promise<void> {
@@ -401,17 +385,6 @@ export class ControlPlaneServer implements LifecycleAware {
       const changes = this.topologyDiff.computeDiff(graph);
       if (changes.length > 0) {
         this.broadcaster.broadcast('topology:changed', changes);
-        for (const change of changes) {
-          if (change.type === 'node-removed' || change.type === 'zone-health-changed') {
-            this.alertHistory.add(
-              change.type === 'zone-health-changed' ? 'warning' : 'info',
-              'health',
-              change.type === 'zone-health-changed'
-                ? `Zone ${change.zone} health changed: ${change.from} -> ${change.to}`
-                : `Node ${change.nodeId} removed from cluster`,
-            );
-          }
-        }
       }
 
       if (this.observability) {

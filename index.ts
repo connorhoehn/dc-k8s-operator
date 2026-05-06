@@ -16,7 +16,7 @@ export {
   MetricsQuery,
 } from './metrics/MetricsTimeSeriesStore';
 export { MetricsAggregator, MetricRollup, ClusterMetricsSummary } from './metrics/MetricsAggregator';
-export { AlertHistory, Alert, AlertSeverity, AlertCategory } from './metrics/AlertHistory';
+// AlertHistory removed in k8s-cleanup wave — use K8s Events + Alertmanager.
 export {
   TopologySnapshot,
   ClusterTopologyGraph,
@@ -51,5 +51,4 @@ export { SqsHttpServer, SqsServerConfig } from './services/sqs/SqsHttpServer';
 export { LockHttpServer, LockServerConfig } from './services/locks/LockHttpServer';
 // PolicyEngine, AnomalyDetector, AutoScaler removed in k8s-cleanup wave — use PrometheusRule + ScalingPolicy CRs.
 export { RunbookEngine, RunbookDefinition, RunbookStep, RunbookExecution, StepResult } from './runbooks/RunbookEngine';
-export { AlertPipeline, AlertRule, AlertRouting, AlertEvent } from './alerting/AlertPipeline';
-export { WebhookSender, WebhookPayload, WebhookResult, WebhookSenderConfig } from './alerting/WebhookSender';
+// AlertPipeline + WebhookSender removed in k8s-cleanup wave — use Alertmanager routes + receivers.
