@@ -1,6 +1,8 @@
 import * as http from 'node:http';
 import WebSocket = require('ws');
 import { LifecycleAware } from '../common/LifecycleAware';
+import { MetricsRegistry } from '../monitoring/metrics/MetricsRegistry';
+import { formatPrometheus } from '../monitoring/metrics/PrometheusExporter';
 import { NodeHandle } from '../frontdoor/NodeHandle';
 import { createNode } from '../frontdoor/createNode';
 import { ObservabilityManager } from '../cluster/observability/ObservabilityManager';
@@ -86,6 +88,7 @@ export class ControlPlaneServer implements LifecycleAware {
   private readonly resourceProvider: MockResourceProvider;
   private readonly agents = new Map<string, ConsumerAgent>();
 
+  private readonly dashboardMetrics: MetricsRegistry;
   private server: http.Server | null = null;
   private wss: WebSocket.Server | null = null;
   private node: NodeHandle | null = null;
@@ -103,6 +106,14 @@ export class ControlPlaneServer implements LifecycleAware {
 
     this.apiRouter = new ApiRouter();
     this.broadcaster = new WebSocketBroadcaster();
+    this.dashboardMetrics = new MetricsRegistry('dcore-dashboard', { namespace: 'dcore' });
+
+    // Prometheus scrape endpoint — picked up by ServiceMonitor targeting the dashboard Service.
+    this.apiRouter.get('/metrics', (_req, res) => {
+      const body = formatPrometheus(this.dashboardMetrics.getSnapshot());
+      res.writeHead(200, { 'Content-Type': 'text/plain; version=0.0.4; charset=utf-8' });
+      res.end(body);
+    });
 
     this.metricsStore = new MetricsTimeSeriesStore({
       pollIntervalMs: this.config.dashboardRefreshMs,
