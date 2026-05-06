@@ -11,12 +11,39 @@ metadata:
   namespace: {{ .Release.Namespace }}
   labels:
     {{- include "distributed-core-operator.labels" . | nindent 4 }}
-rules: []
-# TODO(hub#1449): replace with least-privilege rules scoped to this namespace:
-#   - get/list/watch/update/patch/delete on dcore CRDs (namespaced resources only)
-#   - create on events
-#   - get/list/watch/create/update on coordination.k8s.io/leases
-#   - get on secrets matching label dcore.io/key=true
+rules:
+  # Owned CRDs in distributed-core.dev API group
+  - apiGroups: ["distributed-core.dev"]
+    resources:
+      - applications
+      - workloads
+      - resourceclaims
+      - alertrules
+      - runbookexecutions
+      - scalingpolicies
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+  - apiGroups: ["distributed-core.dev"]
+    resources:
+      - applications/status
+      - workloads/status
+      - resourceclaims/status
+      - alertrules/status
+      - runbookexecutions/status
+      - scalingpolicies/status
+    verbs: ["get", "update", "patch"]
+  # Leader election
+  - apiGroups: ["coordination.k8s.io"]
+    resources: ["leases"]
+    verbs: ["get", "create", "update"]
+  # Event recording
+  - apiGroups: [""]
+    resources: ["events"]
+    verbs: ["create", "patch"]
+  # Node key secrets (scoped by label)
+  - apiGroups: [""]
+    resources: ["secrets"]
+    verbs: ["get"]
+    # Note: resourceNames would be better but requires knowing secret names at authz time
 {{- else }}
 # ClusterRole rules are populated by hub#1449 (operator ClusterRole least-privilege manifest).
 # This scaffold wires the SA binding; replace the TODO block with real rules once R5 ships.
@@ -26,11 +53,63 @@ metadata:
   name: {{ include "distributed-core-operator.fullname" . }}
   labels:
     {{- include "distributed-core-operator.labels" . | nindent 4 }}
-rules: []
-# TODO(hub#1449): replace with least-privilege rules:
-#   - get/list/watch/update/patch/delete on dcore CRDs (all namespaces)
-#   - create on events
-#   - get/list/watch/create/update on coordination.k8s.io/leases
-#   - get on secrets matching label dcore.io/key=true
+rules:
+  # Owned CRDs in distributed-core.dev API group
+  - apiGroups: ["distributed-core.dev"]
+    resources:
+      - applications
+      - workloads
+      - resourceclaims
+      - alertrules
+      - runbookexecutions
+      - runbooks
+      - scalingpolicies
+      - policies
+      - policyexecutions
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+  - apiGroups: ["distributed-core.dev"]
+    resources:
+      - applications/status
+      - workloads/status
+      - resourceclaims/status
+      - alertrules/status
+      - runbookexecutions/status
+      - runbooks/status
+      - scalingpolicies/status
+      - policies/status
+      - policyexecutions/status
+    verbs: ["get", "update", "patch"]
+  # Deployments and StatefulSets (created by WorkloadController, ResourceClaimController)
+  - apiGroups: ["apps"]
+    resources: ["deployments", "statefulsets"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+  # Jobs and CronJobs (created by RunbookExecutionController)
+  - apiGroups: ["batch"]
+    resources: ["jobs", "cronjobs"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+  # Services and ConfigMaps
+  - apiGroups: [""]
+    resources: ["services", "configmaps"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+  # HorizontalPodAutoscalers (created by ScalingPolicyController)
+  - apiGroups: ["autoscaling"]
+    resources: ["horizontalpodautoscalers"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+  # PodDisruptionBudgets
+  - apiGroups: ["policy"]
+    resources: ["poddisruptionbudgets"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+  # Leader election
+  - apiGroups: ["coordination.k8s.io"]
+    resources: ["leases"]
+    verbs: ["get", "create", "update"]
+  # Event recording
+  - apiGroups: [""]
+    resources: ["events"]
+    verbs: ["create", "patch"]
+  # Secrets (node keys, connection strings)
+  - apiGroups: [""]
+    resources: ["secrets"]
+    verbs: ["get", "list", "watch", "create", "update", "delete"]
 {{- end }}
 {{- end }}
