@@ -1,3 +1,7 @@
+/**
+ * @deprecated since v0.14.2 — use ClusterMember watch events from the K8s API
+ * instead. Will be removed with src/controlplane/topology/ (hub#1662).
+ */
 import { ClusterTopologyGraph, TopologyNode } from './TopologySnapshot';
 
 export type TopologyChangeType = 'node-added' | 'node-removed' | 'node-status-changed' | 'zone-health-changed';

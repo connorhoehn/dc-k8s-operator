@@ -1,5 +1,11 @@
+/**
+ * @deprecated since v0.14.2 — use `kubectl get clustermembers.distributed-core.dev`
+ * or the K8s watch API instead. Will be removed when src/controlplane/ is lifted
+ * out to the dcore-control-plane spin-off repo (hub#1672).
+ */
 import { MembershipEntry, NodeStatus } from '../../cluster/types';
 
+/** @deprecated See module-level deprecation notice. */
 export interface TopologyNode {
   id: string;
   status: NodeStatus;
