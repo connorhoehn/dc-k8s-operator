@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 {{- if .Values.ingress.enabled -}}
 apiVersion: networking.k8s.io/v1
 kind: Ingress
@@ -40,3 +41,146 @@ spec:
           {{- end }}
     {{- end }}
 {{- end }}
+=======
+{{- if .Values.ingress.enabled }}
+# ---------------------------------------------------------------------------
+# ExternalName service — gives nginx a resolvable DNS name for the K8s API
+# server so the Ingress backend can reference it by service name.
+# The ingress controller resolves "kubernetes.default.svc.cluster.local" at
+# runtime and proxies matching paths over HTTPS (port 443).
+# ---------------------------------------------------------------------------
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Release.Name }}-apiserver
+  labels:
+    app: {{ .Release.Name }}
+  annotations:
+    # Informational: this service is the K8s API proxy target for the Ingress.
+    core.distributed.dev/ingress-role: apiserver-proxy
+spec:
+  type: ExternalName
+  externalName: kubernetes.default.svc.cluster.local
+  ports:
+    - name: https
+      port: 443
+      targetPort: 443
+---
+# ---------------------------------------------------------------------------
+# Same-origin Ingress (nginx)
+#
+# Routing table (order matters — more-specific paths listed first):
+#   /api/      → K8s API server :443  (core API group: pods, services, …)
+#   /apis/     → K8s API server :443  (named API groups: CRDs, …)
+#   /openapi/  → K8s API server :443  (OpenAPI/Swagger schema)
+#   /          → dashboard pod  :{{ .Values.service.port }}  (SPA)
+#
+# All traffic appears same-origin to the browser — no CORS headers needed.
+# The K8s API's RBAC is the sole authorization layer.
+#
+# TLS: disabled by default (plain HTTP to cluster services).
+# Enable with ingress.tls in values and a cert-manager ClusterIssuer annotation.
+#
+# Authentication: the dashboard reads the projected ServiceAccount token at
+# /var/run/secrets/kubernetes.io/serviceaccount/token and forwards it as the
+# Authorization: Bearer header; nginx passes it through unchanged.
+# ---------------------------------------------------------------------------
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ .Release.Name }}-proxy
+  labels:
+    app: {{ .Release.Name }}
+  annotations:
+    # Proxy K8s API paths over HTTPS; dashboard path is plain HTTP.
+    nginx.ingress.kubernetes.io/backend-protocol: "HTTPS"
+    # Pass the Authorization header through for SA token / OIDC flows.
+    # Also disable upstream TLS cert verification (K8s API uses a self-signed
+    # CA by default; set ingress.apiserverTlsVerify=on for clusters with a
+    # publicly-trusted cert and mount the CA bundle separately).
+    nginx.ingress.kubernetes.io/configuration-snippet: |
+      proxy_ssl_verify {{ .Values.ingress.apiserverTlsVerify }};
+      proxy_set_header Authorization $http_authorization;
+      proxy_pass_request_headers on;
+    # Content-Security-Policy — same-origin only.
+    # 'unsafe-inline' in script-src / style-src is required during Vite dev;
+    # production builds should use nonce or hash directives instead.
+    nginx.ingress.kubernetes.io/server-snippet: |
+      add_header Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data:;" always;
+    {{- with .Values.ingress.annotations }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+spec:
+  {{- if .Values.ingress.className }}
+  ingressClassName: {{ .Values.ingress.className }}
+  {{- end }}
+  {{- with .Values.ingress.tls }}
+  tls:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  rules:
+    - host: {{ .Values.ingress.host }}
+      http:
+        paths:
+          - path: /api/
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ .Release.Name }}-apiserver
+                port:
+                  number: 443
+          - path: /apis/
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ .Release.Name }}-apiserver
+                port:
+                  number: 443
+          - path: /openapi/
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ .Release.Name }}-apiserver
+                port:
+                  number: 443
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ .Release.Name }}
+                port:
+                  number: {{ .Values.service.port }}
+{{- end }}
+
+# ---------------------------------------------------------------------------
+# Gateway API / HTTPRoute alternative (informational — not rendered by Helm)
+#
+# If your cluster uses the Gateway API (gateway.networking.k8s.io/v1) instead
+# of the nginx Ingress controller, adapt this pattern:
+#
+# apiVersion: gateway.networking.k8s.io/v1
+# kind: HTTPRoute
+# metadata:
+#   name: dcore-dashboard-proxy
+# spec:
+#   parentRefs:
+#     - name: <your-gateway>
+#   hostnames:
+#     - "dashboard.example.com"
+#   rules:
+#     - matches:
+#         - path: { type: PathPrefix, value: /api/ }
+#         - path: { type: PathPrefix, value: /apis/ }
+#         - path: { type: PathPrefix, value: /openapi/ }
+#       backendRefs:
+#         - kind: Service
+#           name: dcore-dashboard-apiserver   # the ExternalName svc above
+#           port: 443
+#     - matches:
+#         - path: { type: PathPrefix, value: / }
+#       backendRefs:
+#         - kind: Service
+#           name: dcore-dashboard
+#           port: 9000
+# ---------------------------------------------------------------------------
+>>>>>>> distributed-core-2

@@ -4,8 +4,11 @@ metadata:
   name: applications.distributed-core.dev
   annotations:
     "helm.sh/resource-policy": keep
+<<<<<<< HEAD
     # cert-manager injects caBundle here when conversion.strategy=Webhook is enabled.
     cert-manager.io/inject-ca-from: dcore-system/dcore-operator-serving-cert
+=======
+>>>>>>> distributed-core-2
 spec:
   group: distributed-core.dev
   names:
@@ -16,13 +19,18 @@ spec:
     shortNames:
       - app
       - dcapp
+<<<<<<< HEAD
     categories: [distributed-core]
   scope: Cluster
+=======
+  scope: Namespaced
+>>>>>>> distributed-core-2
   versions:
     - name: v1alpha1
       served: true
       storage: true
       additionalPrinterColumns:
+<<<<<<< HEAD
         - name: Environment
           type: string
           jsonPath: .spec.environment
@@ -35,14 +43,31 @@ spec:
         - name: Workloads
           type: integer
           jsonPath: .status.workloadCount
+=======
+        - name: Phase
+          type: string
+          jsonPath: .status.phase
+        - name: Replicas
+          type: integer
+          jsonPath: .spec.replicas
+        - name: Image
+          type: string
+          jsonPath: .spec.image
+        - name: Ready
+          type: string
+          jsonPath: .status.ready
+>>>>>>> distributed-core-2
         - name: Age
           type: date
           jsonPath: .metadata.creationTimestamp
       schema:
         openAPIV3Schema:
           type: object
+<<<<<<< HEAD
           required:
             - spec
+=======
+>>>>>>> distributed-core-2
           properties:
             apiVersion:
               type: string
@@ -53,6 +78,7 @@ spec:
             spec:
               type: object
               required:
+<<<<<<< HEAD
                 - environment
                 - owner
               properties:
@@ -105,10 +131,50 @@ spec:
                   type: integer
                   minimum: 0
                   description: Number of ResourceClaim CRs in this Application's namespaces.
+=======
+                - image
+              properties:
+                image:
+                  type: string
+                  description: Container image reference.
+                replicas:
+                  type: integer
+                  minimum: 0
+                  default: 1
+                  description: Desired replica count.
+                port:
+                  type: integer
+                  minimum: 1
+                  maximum: 65535
+                  description: Primary container port to expose.
+                env:
+                  type: array
+                  items:
+                    type: object
+                    x-kubernetes-preserve-unknown-fields: true
+                resources:
+                  type: object
+                  x-kubernetes-preserve-unknown-fields: true
+                selector:
+                  type: object
+                  x-kubernetes-preserve-unknown-fields: true
+              x-kubernetes-preserve-unknown-fields: true
+            status:
+              type: object
+              properties:
+                ready:
+                  type: string
+                  description: "Ready state: True, False, or Unknown."
+                readyReplicas:
+                  type: integer
+                observedGeneration:
+                  type: integer
+>>>>>>> distributed-core-2
                 conditions:
                   type: array
                   items:
                     type: object
+<<<<<<< HEAD
                     required: [type, status, reason, message, lastTransitionTime]
                     properties:
                       type:
@@ -131,3 +197,12 @@ spec:
   # To activate: change strategy to Webhook and add webhook.clientConfig.
   conversion:
     strategy: None
+=======
+                    x-kubernetes-preserve-unknown-fields: true
+              x-kubernetes-preserve-unknown-fields: true
+      subresources:
+        status: {}
+        scale:
+          specReplicasPath: .spec.replicas
+          statusReplicasPath: .status.readyReplicas
+>>>>>>> distributed-core-2

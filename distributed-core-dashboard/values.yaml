@@ -1,16 +1,13 @@
-nameOverride: ""
-fullnameOverride: ""
-
 replicaCount: 1
 
 image:
-  repository: ghcr.io/distributed-core/dashboard
-  tag: ""  # Defaults to .Chart.AppVersion
+  repository: distributed-core-dashboard
+  tag: latest
   pullPolicy: IfNotPresent
 
 serviceAccount:
   create: true
-  name: dcore-dashboard
+  name: ""         # defaults to distributed-core-dashboard
   annotations: {}
 
 service:
@@ -19,37 +16,78 @@ service:
 
 dashboard:
   port: 9000
-  # Operator gRPC/HTTP endpoint — dashboard routes mutating K8s actions through it.
-  operatorEndpoint: "http://distributed-core-operator.dcore-system.svc.cluster.local:8080"
-  # Override K8s API server URL (leave empty to use in-cluster default).
-  kubeApiServer: ""
-  # Mount a projected SA token for TokenReview calls.
-  saTokenMount: true
+  transport: in-memory
+  seedNodes: ""
   logging: true
 
-ingress:
-  enabled: false
-  ingressClassName: ""
-  annotations: {}
-    # cert-manager.io/cluster-issuer: selfsigned-cluster-issuer
-    # nginx.ingress.kubernetes.io/ssl-redirect: "true"
-  hosts:
-    - host: dashboard.distributed-core.local
-      paths:
-        - path: /
-          pathType: Prefix
-  tls: []
-  # - secretName: dashboard-tls
-  #   hosts:
-  #     - dashboard.distributed-core.local
+# Auth: choose ONE of the two options below.
+#
+# Option A — existingSecret (recommended for production):
+#   Store the token in a K8s Secret, reference it here.
+#   The Secret must have a key named "token-secret".
+#   Example: kubectl create secret generic dcore-dashboard-auth \
+#               --from-literal=token-secret=<your-secret>
+#
+# Option B — tokenSecret literal (dev / quick-start only):
+#   Inline the value directly. Do NOT commit a real secret to values.yaml.
+#   Use --set auth.tokenSecret=<value> at install time instead.
+#
+# If both are set, existingSecret takes precedence.
+auth:
+  existingSecret: ""      # name of an existing Secret in the release namespace
+  tokenSecret: ""         # inline literal; ignored when existingSecret is set
 
 resources:
   requests:
-    memory: "128Mi"
-    cpu: "100m"
+    cpu: "50m"
+    memory: "64Mi"
   limits:
-    memory: "512Mi"
-    cpu: "500m"
+    cpu: "200m"
+    memory: "256Mi"
+
+# Runtime configuration mounted at /app/config/runtime.json inside the pod.
+# Changing these values triggers a rolling restart (ConfigMap hash annotation
+# pattern not yet wired — restart manually or add a checksum annotation if needed).
+runtime:
+  # Operator REST API endpoint; leave empty to use in-cluster SA token path.
+  operatorEndpoint: ""
+  # Auth mode: "sa-token" (default, uses the pod's mounted ServiceAccount token)
+  # or "static" (uses dashboard.tokenSecret env var).
+  authMode: "sa-token"
+  features:
+    chaos: true
+    scaling: true
+    runbooks: true
+    metrics: true
+    alerts: true
+  ui:
+    refreshIntervalMs: 5000
+    maxLogLines: 500
+
+# NetworkPolicy: restricts ingress to the Ingress controller and egress to
+# DNS + kube-apiserver + operator. Set enabled=false in dev clusters.
+networkPolicy:
+  enabled: true
+  # Namespace of the nginx-ingress controller; leave empty to allow all sources.
+  ingressControllerNamespace: "ingress-nginx"
+  # Port the operator exposes (must match distributed-core-operator chart metrics.port).
+  operatorPort: 8080
+
+# PodSecurity-compliant defaults (K8s restricted profile).
+# Override podSecurityContext or securityContext to relax if needed.
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 1000
+  fsGroup: 1000
+  seccompProfile:
+    type: RuntimeDefault
+
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop:
+      - ALL
 
 # Set to true to install kube-prometheus-stack as a subchart dependency.
 # Leave false (default) when you already have Prometheus in the cluster.
@@ -63,35 +101,21 @@ serviceMonitor:
   path: /metrics
   port: http  # matches service.port 9000
 
-# Grafana sidecar dashboard injection.
-# Requires the Grafana sidecar with label selector `grafana_dashboard: "1"`.
-# Each enabled ConfigMap is picked up automatically and loaded into the
-# "distributed-core" folder in Grafana.
-grafana:
+# Same-origin Ingress: routes /api/, /apis/, /openapi/ to the K8s API server
+# and / to the dashboard pod — all under one hostname, no CORS required.
+# Requires the nginx ingress controller. Set enabled=true and configure host.
+#
+# For the Gateway API / HTTPRoute alternative, see the comments at the bottom
+# of templates/ingress.yaml.
+ingress:
   enabled: false
-  # Spin-off subsystem dashboards — opt-in per subsystem.
-  # Each flag adds a Grafana ConfigMap loaded into the "distributed-core" folder.
-  spinoff:
-    queue: false    # Queue depth, throughput, consumer lag
-    gateway: false  # WebSocket connections, message rate, backpressure
-    rbac: false     # Auth decisions, token validations, policy evaluations
-
-autoscaling:
-  enabled: false
-  minReplicas: 1
-  maxReplicas: 5
-  targetCPUUtilizationPercentage: 80
-  targetMemoryUtilizationPercentage: ""
-
-# cert-manager Certificate for dashboard ingress TLS.
-# Requires cert-manager installed in the cluster (dev-up.sh installs it automatically).
-tls:
-  enabled: false
-  # DNS names the certificate should cover — must match your ingress hostname.
-  dnsNames:
-    - dashboard.distributed-core.local
-  # cert-manager Issuer reference.
-  issuerName: selfsigned-cluster-issuer
-  issuerKind: ClusterIssuer   # or Issuer for namespace-scoped
-  duration: 2160h              # 90 days
-  renewBefore: 360h            # renew 15 days before expiry
+  className: nginx
+  host: dashboard.example.com
+  tls: []
+  # Extra annotations merged into the Ingress metadata. Useful for cert-manager,
+  # oauth2-proxy, or cluster-specific nginx tuning.
+  annotations: {}
+  # By default, proxy_ssl_verify is off so nginx can reach the K8s API server's
+  # self-signed cert. Set to "on" and supply a caBundle if your cluster uses a
+  # publicly-trusted CA.
+  apiserverTlsVerify: "off"

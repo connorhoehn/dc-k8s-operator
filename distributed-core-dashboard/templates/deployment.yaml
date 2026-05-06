@@ -1,30 +1,38 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: {{ include "distributed-core-dashboard.fullname" . }}
-  namespace: {{ .Release.Namespace }}
+  name: {{ .Release.Name }}
   labels:
-    {{- include "distributed-core-dashboard.labels" . | nindent 4 }}
+    app: {{ .Release.Name }}
 spec:
   replicas: {{ .Values.replicaCount }}
   selector:
     matchLabels:
-      {{- include "distributed-core-dashboard.selectorLabels" . | nindent 6 }}
+      app: {{ .Release.Name }}
   template:
     metadata:
       labels:
-        {{- include "distributed-core-dashboard.selectorLabels" . | nindent 8 }}
+        app: {{ .Release.Name }}
     spec:
-      {{- if .Values.serviceAccount.create }}
-      serviceAccountName: {{ include "distributed-core-dashboard.serviceAccountName" . }}
-      {{- end }}
+      # Pod-level security: run as non-root, restrict seccomp to RuntimeDefault.
       securityContext:
         runAsNonRoot: true
         runAsUser: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      serviceAccountName: {{ .Release.Name }}
       containers:
         - name: dashboard
-          image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
           imagePullPolicy: {{ .Values.image.pullPolicy }}
+          # Container-level security: restricted profile (K8s PodSecurity v1.25+).
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
           ports:
             - name: http
               containerPort: {{ .Values.dashboard.port }}
@@ -32,22 +40,28 @@ spec:
           env:
             - name: DCORE_DASHBOARD_PORT
               value: "{{ .Values.dashboard.port }}"
-            # Operator endpoint — dashboard proxies K8s API calls via the operator.
-            # Format: http(s)://<operator-service>.<namespace>.svc.cluster.local:<port>
-            - name: DCORE_OPERATOR_ENDPOINT
-              value: {{ .Values.dashboard.operatorEndpoint | quote }}
-            # K8s API server base URL — used for TokenReview + SubjectAccessReview.
-            # Defaults to the in-cluster API server when running as a Pod.
-            {{- if .Values.dashboard.kubeApiServer }}
-            - name: KUBE_API_SERVER
-              value: {{ .Values.dashboard.kubeApiServer | quote }}
+            {{- if .Values.auth.existingSecret }}
+            - name: DCORE_TOKEN_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.auth.existingSecret }}
+                  key: token-secret
+            {{- else }}
+            - name: DCORE_TOKEN_SECRET
+              value: {{ .Values.auth.tokenSecret | quote }}
+            {{- end }}
+            - name: DCORE_TRANSPORT
+              value: "{{ .Values.dashboard.transport }}"
+            {{- if .Values.dashboard.seedNodes }}
+            - name: DCORE_SEED_NODES
+              value: "{{ .Values.dashboard.seedNodes }}"
             {{- end }}
           livenessProbe:
             httpGet:
               path: /api/health
               port: {{ .Values.dashboard.port }}
             initialDelaySeconds: 5
-            periodSeconds: 10
+            periodSeconds: 5
             timeoutSeconds: 3
             failureThreshold: 3
           readinessProbe:
@@ -55,32 +69,20 @@ spec:
               path: /api/health
               port: {{ .Values.dashboard.port }}
             initialDelaySeconds: 3
-            periodSeconds: 5
+            periodSeconds: 3
             timeoutSeconds: 2
-            failureThreshold: 3
-          securityContext:
-            allowPrivilegeEscalation: false
-            readOnlyRootFilesystem: true
+            failureThreshold: 2
           resources:
             {{- toYaml .Values.resources | nindent 12 }}
           volumeMounts:
             - name: tmp
               mountPath: /tmp
-            {{- if .Values.dashboard.saTokenMount }}
-            # Projected SA token for K8s API authentication (short-lived, auto-rotated).
-            - name: sa-token
-              mountPath: /var/run/secrets/kubernetes.io/serviceaccount
+            - name: runtime-config
+              mountPath: /app/config
               readOnly: true
-            {{- end }}
       volumes:
         - name: tmp
           emptyDir: {}
-        {{- if .Values.dashboard.saTokenMount }}
-        - name: sa-token
-          projected:
-            sources:
-              - serviceAccountToken:
-                  path: token
-                  expirationSeconds: 3600
-                  audience: kubernetes
-        {{- end }}
+        - name: runtime-config
+          configMap:
+            name: {{ include "distributed-core-dashboard.fullname" . }}-runtime

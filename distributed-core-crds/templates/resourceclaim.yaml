@@ -4,8 +4,11 @@ metadata:
   name: resourceclaims.distributed-core.dev
   annotations:
     "helm.sh/resource-policy": keep
+<<<<<<< HEAD
     # cert-manager injects caBundle here when conversion.strategy=Webhook is enabled.
     cert-manager.io/inject-ca-from: dcore-system/dcore-operator-serving-cert
+=======
+>>>>>>> distributed-core-2
 spec:
   group: distributed-core.dev
   names:
@@ -16,13 +19,17 @@ spec:
     shortNames:
       - rc
       - dcrc
+<<<<<<< HEAD
     categories: [distributed-core]
+=======
+>>>>>>> distributed-core-2
   scope: Namespaced
   versions:
     - name: v1alpha1
       served: true
       storage: true
       additionalPrinterColumns:
+<<<<<<< HEAD
         - name: Kind
           type: string
           jsonPath: .spec.kind
@@ -32,14 +39,31 @@ spec:
         - name: Phase
           type: string
           jsonPath: .status.phase
+=======
+        - name: Phase
+          type: string
+          jsonPath: .status.phase
+        - name: Class
+          type: string
+          jsonPath: .spec.resourceClassName
+        - name: Size
+          type: string
+          jsonPath: .spec.size
+        - name: Bound
+          type: string
+          jsonPath: .status.connectionSecretRef.name
+>>>>>>> distributed-core-2
         - name: Age
           type: date
           jsonPath: .metadata.creationTimestamp
       schema:
         openAPIV3Schema:
           type: object
+<<<<<<< HEAD
           required:
             - spec
+=======
+>>>>>>> distributed-core-2
           properties:
             apiVersion:
               type: string
@@ -51,6 +75,7 @@ spec:
               type: object
               required:
                 - kind
+<<<<<<< HEAD
               # ── CEL validation rules ──────────────────────────────────────────
               x-kubernetes-validations:
                 # spec.kind is immutable after creation.
@@ -104,21 +129,125 @@ spec:
                 workload:
                   type: string
                   description: Name of the owning Workload CR (legacy field; prefer consumers[]).
+=======
+                - resourceClassName
+              properties:
+                kind:
+                  type: string
+                  description: >
+                    The kind of distributed-core resource being claimed (e.g.
+                    "KVStore", "Pipeline", "MessageQueue"). Must match a
+                    ResourceClass.spec.provisioner suffix.
+                size:
+                  type: string
+                  description: >
+                    Requested size tier from ResourceClass.spec.allowedSizes (e.g.
+                    "small", "medium", "large"). Optional when the ResourceClass
+                    has no allowedSizes restriction.
+                config:
+                  type: object
+                  description: >
+                    Provisioner-specific configuration passed verbatim to the
+                    ResourceClass provisioner. Keys and semantics defined by the
+                    provisioner.
+                  x-kubernetes-preserve-unknown-fields: true
+                resourceClassName:
+                  type: string
+                  description: >
+                    Name of the cluster-scoped ResourceClass that defines the
+                    provisioner and allowed configurations for this claim.
+                consumers:
+                  type: array
+                  description: >
+                    Workloads that consume this resource. The operator injects
+                    the connection details (from connectionSecretRef) into each
+                    consumer's pod environment.
+                  items:
+                    type: object
+                    required:
+                      - name
+                    properties:
+                      name:
+                        type: string
+                        description: Name of the consuming Workload CR (same namespace).
+                      mountAs:
+                        type: string
+                        description: >
+                          Optional local alias used when injecting environment
+                          variables. Defaults to the resource kind in lowercase.
+                accessMode:
+                  type: string
+                  description: How the provisioned resource will be accessed.
+                  enum:
+                    - ReadOnly
+                    - ReadWrite
+                    - Exclusive
+                  default: ReadWrite
+              x-kubernetes-preserve-unknown-fields: true
+>>>>>>> distributed-core-2
             status:
               type: object
               properties:
                 phase:
                   type: string
+<<<<<<< HEAD
                   enum: [Pending, Bound, Lost, Released]
                 connectionString:
                   type: string
                   description: Connection string written by the ResourceClaimController once provisioned.
                 observedGeneration:
                   type: integer
+=======
+                  description: "Lifecycle phase: Pending, Provisioning, Ready, Failed, Terminating."
+                  enum:
+                    - Pending
+                    - Provisioning
+                    - Ready
+                    - Failed
+                    - Terminating
+                    - Unknown
+                connectionSecretRef:
+                  type: object
+                  description: >
+                    Reference to the Secret containing connection details for the
+                    provisioned resource (URL, credentials, port, etc.). The Secret
+                    is owned by the operator and deleted when the ResourceClaim is
+                    deleted (unless reclaimPolicy=Retain on the ResourceClass).
+                  properties:
+                    name:
+                      type: string
+                    namespace:
+                      type: string
+                endpoints:
+                  type: array
+                  description: >
+                    Resolved endpoints for the provisioned resource. Provided for
+                    observability; consumers should read connection details from
+                    connectionSecretRef, not endpoints.
+                  items:
+                    type: object
+                    properties:
+                      address:
+                        type: string
+                        description: "host:port or URL."
+                      role:
+                        type: string
+                        description: "primary, replica, etc."
+                    x-kubernetes-preserve-unknown-fields: true
+                metrics:
+                  type: object
+                  description: Last-observed resource utilisation metrics (provider-defined).
+                  x-kubernetes-preserve-unknown-fields: true
+                observedGeneration:
+                  type: integer
+                message:
+                  type: string
+>>>>>>> distributed-core-2
                 conditions:
                   type: array
                   items:
                     type: object
+<<<<<<< HEAD
                     required: [type, status, reason, message, lastTransitionTime]
                     properties:
                       type:
@@ -138,3 +267,9 @@ spec:
   # Pre-wired for future webhook conversion (hub#1318).
   conversion:
     strategy: None
+=======
+                    x-kubernetes-preserve-unknown-fields: true
+              x-kubernetes-preserve-unknown-fields: true
+      subresources:
+        status: {}
+>>>>>>> distributed-core-2

@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -142,3 +143,7 @@ spec:
         # readOnlyRootFilesystem=true requires a writable /tmp for scratch files.
         - name: tmp
           emptyDir: {}
+=======
+# TODO: populate once operator entrypoint (dist/cli/index.js operator) exists (hub#1392).
+# Skeleton intentionally empty — prevents helm install from failing before the binary ships.
+>>>>>>> distributed-core-2
