@@ -295,3 +295,100 @@ spec:
             sum by (workload) (rate(dcore_pipeline_step_errors_total[5m]))
             /
             sum by (workload) (rate(dcore_pipeline_step_executions_total[5m]))
+
+    # ── SLO recording rules ────────────────────────────────────────────────
+    # SLO-1: Reconcile success rate ≥ 99.5% / 30d
+    #   Good event: reconcile completed without error
+    #   Total event: any reconcile attempt
+    - name: distributed-core.slo
+      interval: 30s
+      rules:
+        - record: slo:dcore_reconcile_success_rate:ratio_rate5m
+          expr: |
+            sum(rate(dcore_reconcile_total{result="success"}[5m]))
+            /
+            sum(rate(dcore_reconcile_total[5m]))
+
+        - record: slo:dcore_reconcile_success_rate:ratio_rate30d
+          expr: |
+            sum(rate(dcore_reconcile_total{result="success"}[30d]))
+            /
+            sum(rate(dcore_reconcile_total[30d]))
+
+        # SLO-2: Node /metrics scrape availability ≥ 99.9% / 30d
+        #   Good event: Prometheus scrape succeeded (up == 1)
+        #   Total event: any scrape attempt
+        - record: slo:dcore_node_scrape_availability:ratio_rate5m
+          expr: |
+            sum(up{job="dcore-node"})
+            /
+            count(up{job="dcore-node"})
+
+        - record: slo:dcore_node_scrape_availability:ratio_rate30d
+          expr: |
+            sum_over_time(up{job="dcore-node"}[30d])
+            /
+            count_over_time(up{job="dcore-node"}[30d])
+
+        # Error budget burn rate (fast-burn: 14.4× over 1h indicates 2% budget consumed in 1h)
+        - record: slo:dcore_reconcile_error_budget_burn:rate1h
+          expr: |
+            (1 - slo:dcore_reconcile_success_rate:ratio_rate5m) / (1 - 0.995)
+
+        - record: slo:dcore_reconcile_error_budget_burn:rate6h
+          expr: |
+            (
+              1 -
+              sum(rate(dcore_reconcile_total{result="success"}[6h]))
+              /
+              sum(rate(dcore_reconcile_total[6h]))
+            ) / (1 - 0.995)
+
+    # ── SLO alerts (multi-window, multi-burn-rate) ─────────────────────────
+    - name: distributed-core.slo-alerts
+      interval: 30s
+      rules:
+        - alert: DcoreReconcileSLOBudgetFastBurn
+          expr: |
+            slo:dcore_reconcile_error_budget_burn:rate1h > 14.4
+            and
+            slo:dcore_reconcile_error_budget_burn:rate6h > 6
+          for: 2m
+          labels:
+            severity: critical
+            category: slo
+            slo: reconcile-success-rate
+          annotations:
+            summary: "Reconcile SLO fast burn: error budget depleting rapidly"
+            description: >
+              Error budget burn rate is {{ $value | humanize }}× over 1h
+              (threshold 14.4×). At this rate the 30d budget will be exhausted
+              in under 1 hour.
+            runbook: "docs/runbooks/reconcile-slo-burn.md"
+
+        - alert: DcoreReconcileSLOBudgetSlowBurn
+          expr: |
+            slo:dcore_reconcile_error_budget_burn:rate6h > 3
+          for: 30m
+          labels:
+            severity: warning
+            category: slo
+            slo: reconcile-success-rate
+          annotations:
+            summary: "Reconcile SLO slow burn: error budget depleting"
+            description: >
+              Error budget burn rate is {{ $value | humanize }}× over 6h
+              (threshold 3×). Review recent reconcile failures.
+
+        - alert: DcoreNodeScrapeSLOBreached
+          expr: slo:dcore_node_scrape_availability:ratio_rate5m < 0.999
+          for: 5m
+          labels:
+            severity: warning
+            category: slo
+            slo: node-scrape-availability
+          annotations:
+            summary: "Node scrape availability below SLO (99.9%)"
+            description: >
+              Current scrape availability is {{ $value | humanizePercentage }}.
+              Check Prometheus targets and node /metrics endpoints.
