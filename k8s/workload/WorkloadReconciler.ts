@@ -19,6 +19,8 @@ import type {
 } from './types';
 import { buildDeployment } from './DeploymentGenerator';
 import { buildStatefulSet } from './StatefulSetGenerator';
+import { buildJob } from './JobGenerator';
+import { buildCronJob } from './CronJobGenerator';
 
 const WORKLOAD_API_VERSION = 'core.distributed.dev/v1alpha1';
 const FIELD_MANAGER = 'distributed-core-operator';
@@ -94,12 +96,21 @@ export class WorkloadReconciler {
 
   /**
    * Compute the desired child object from the Workload spec.
-   * Delegates to DeploymentGenerator (hub#1531) or StatefulSetGenerator (hub#1532).
+   * Delegates to the appropriate generator based on spec.kind (or legacy spec.stateful).
+   *
+   * Replica management (hub#1538):
+   *   - Static path (no ScalingPolicy): spec.replicas is written directly to the child
+   *     Deployment/StatefulSet's .spec.replicas. This is the default behaviour.
+   *   - HPA path (ScalingPolicy with mode=hpa): when the ScalingPolicyController creates
+   *     an HPA for this Workload, the reconciler should stop managing .spec.replicas so the
+   *     HPA can control it. That gate is added in hub#1353/1354 once the HPA reconciler lands.
    */
   buildDesiredChild(workload: Workload): K8sObject {
-    return workload.spec.stateful === true
-      ? buildStatefulSet(workload)
-      : buildDeployment(workload);
+    const kind = workload.spec.kind;
+    if (kind === 'oneShot') return buildJob(workload);
+    if (kind === 'cron') return buildCronJob(workload);
+    if (kind === 'statefulService' || workload.spec.stateful === true) return buildStatefulSet(workload);
+    return buildDeployment(workload);
   }
 
   /** Patches the Workload status sub-resource. Best-effort — never throws. */

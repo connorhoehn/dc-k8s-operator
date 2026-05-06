@@ -164,8 +164,8 @@ export interface WorkloadSpec {
 export interface WorkloadStatus {
   observedGeneration?: number;
   conditions?: Condition[];
-  /** Name of the child Deployment or StatefulSet. */
-  childRef?: { kind: 'Deployment' | 'StatefulSet'; name: string };
+  /** Name of the child workload object. */
+  childRef?: { kind: 'Deployment' | 'StatefulSet' | 'Job' | 'CronJob'; name: string };
 }
 
 // ---------------------------------------------------------------------------
