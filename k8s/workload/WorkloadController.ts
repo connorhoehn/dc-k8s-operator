@@ -10,7 +10,7 @@
 import { Controller, ControllerOptions, ReconcileRequest, ReconcileOutcome } from '../operator/Controller';
 import { buildDeployment } from './DeploymentGenerator';
 import { buildStatefulSet } from './StatefulSetGenerator';
-import type { K8sObject, Workload } from './types';
+import type { K8sObject, OwnerReference, Workload } from './types';
 
 const WORKLOAD_API_VERSION = 'core.distributed.dev/v1alpha1';
 const FIELD_MANAGER = 'distributed-core-operator';
@@ -38,8 +38,8 @@ export class WorkloadController extends Controller {
     // Build child compute object (Deployment or StatefulSet).
     const isStateful = !!workload.spec.stateful;
     const childObj: K8sObject = isStateful
-      ? buildStatefulSet(workload, FIELD_MANAGER)
-      : buildDeployment(workload, FIELD_MANAGER);
+      ? buildStatefulSet(workload)
+      : buildDeployment(workload);
 
     // Attach owner reference so deletion cascades.
     childObj.metadata = {
@@ -61,7 +61,7 @@ export class WorkloadController extends Controller {
     };
   }
 
-  private buildService(workload: Workload, namespace: string, ownerRefs: object[]): K8sObject {
+  private buildService(workload: Workload, namespace: string, ownerRefs: OwnerReference[]): K8sObject {
     const name = `${workload.metadata.name}-svc`;
     return {
       apiVersion: 'v1',
