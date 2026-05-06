@@ -1,14 +1,23 @@
 import * as crypto from 'node:crypto';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { warnOnceDeprecated } from '../../utils/warnOnceDeprecated';
 
 export type TokenScope = 'admin' | 'read';
 
+/**
+ * @deprecated Use Kubernetes ServiceAccount token projection or OIDC instead.
+ * TokenManager will be removed in a future release (k8s-cleanup R5).
+ */
 export class TokenManager {
   private readonly secret: string;
   private readonly readOnlyTokens: Set<string>;
 
   constructor(secret: string, readOnlyTokens: string[] = []) {
+    warnOnceDeprecated(
+      'TokenManager',
+      'Use Kubernetes ServiceAccount token projection or OIDC — see docs/dashboard/architecture.md.',
+    );
     this.secret = secret;
     this.readOnlyTokens = new Set(readOnlyTokens);
   }
