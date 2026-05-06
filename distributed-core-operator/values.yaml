@@ -39,6 +39,12 @@ nodeSelector: {}
 tolerations: []
 affinity: {}
 
+# PodDisruptionBudget: ensures at least one operator pod survives a voluntary
+# disruption (node drain, rolling update). Set enabled=false to skip in dev.
+pdb:
+  enabled: true
+  minAvailable: 1
+
 # PodSecurity-compliant defaults (K8s restricted profile).
 # Override podSecurityContext or securityContext to relax if needed.
 podSecurityContext:
