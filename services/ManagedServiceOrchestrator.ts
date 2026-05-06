@@ -1,15 +1,25 @@
 import { EventEmitter } from 'events';
 import { LifecycleAware } from '../../common/LifecycleAware';
+import { warnOnceDeprecated } from '../../utils/warnOnceDeprecated';
 import { RedisServer, RedisServerConfig } from './redis/RedisServer';
 import { SqsHttpServer, SqsServerConfig } from './sqs/SqsHttpServer';
 import { LockHttpServer, LockServerConfig } from './locks/LockHttpServer';
 
+/**
+ * @deprecated Use Helm subcharts for managed services + K8s operators instead
+ * (Redis Operator or Bitnami Helm chart for Redis; sqs-equivalent operator for
+ * SQS; K8s Lease API for distributed locks). Will be removed with
+ * src/controlplane/** (hub#1643).
+ */
 export interface ManagedServicesConfig {
   redis?: RedisServerConfig | false;
   sqs?: SqsServerConfig | false;
   locks?: LockServerConfig | false;
 }
 
+/**
+ * @deprecated See ManagedServicesConfig.
+ */
 export interface ServiceInfo {
   name: string;
   type: 'redis' | 'sqs' | 'locks';
@@ -19,6 +29,12 @@ export interface ServiceInfo {
   connectionString: string;
 }
 
+/**
+ * @deprecated Use Helm subcharts for managed services + K8s operators instead
+ * (Redis Operator or Bitnami Helm chart for Redis; sqs-equivalent operator for
+ * SQS; K8s Lease API for distributed locks). Will be removed with
+ * src/controlplane/** (hub#1643).
+ */
 export class ManagedServiceOrchestrator extends EventEmitter implements LifecycleAware {
   private readonly redisServer: RedisServer | null;
   private readonly sqsServer: SqsHttpServer | null;
@@ -27,6 +43,10 @@ export class ManagedServiceOrchestrator extends EventEmitter implements Lifecycl
 
   constructor(config?: ManagedServicesConfig) {
     super();
+    warnOnceDeprecated(
+      'ManagedServiceOrchestrator',
+      'Use Helm subcharts + K8s operators instead (hub#1643).',
+    );
     this.redisServer = config?.redis !== false ? new RedisServer(config?.redis || undefined) : null;
     this.sqsServer = config?.sqs !== false ? new SqsHttpServer(config?.sqs || undefined) : null;
     this.lockServer = config?.locks !== false ? new LockHttpServer(config?.locks || undefined) : null;
