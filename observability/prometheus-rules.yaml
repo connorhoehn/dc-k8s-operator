@@ -344,6 +344,82 @@ spec:
               sum(rate(dcore_reconcile_total[6h]))
             ) / (1 - 0.995)
 
+    # ── Per-node SLI rates ─────────────────────────────────────────────────
+    # Naming convention: dc:<metric_name>:<aggregation>
+    # These feed the internals dashboard (task 1495) and per-node alert rules.
+    - name: distributed-core.node-sli
+      interval: 30s
+      rules:
+        # Reconcile error rate per controller (ratio of error reconciles)
+        - record: dc:reconcile_error_rate:ratio_5m
+          expr: |
+            sum by (controller) (
+              rate(dcore_reconcile_total{result="error"}[5m])
+            )
+            /
+            sum by (controller) (
+              rate(dcore_reconcile_total[5m])
+            )
+
+        # Gossip message drop rate (messages dropped / messages received)
+        - record: dc:gossip_drop_rate:ratio_5m
+          expr: |
+            sum by (node_id) (
+              rate(dcore_gossip_messages_dropped_total[5m])
+            )
+            /
+            (
+              sum by (node_id) (rate(dcore_gossip_messages_received_total[5m]))
+              +
+              sum by (node_id) (rate(dcore_gossip_messages_dropped_total[5m]))
+            )
+
+        # Raft leader churn rate (leader elections / minute)
+        - record: dc:raft_leader_elections:rate5m
+          expr: |
+            sum(rate(dcore_raft_leader_elections_total[5m])) * 60
+
+        # Raft replication lag: p95 log append latency
+        - record: dc:raft_append_duration_seconds:p95
+          expr: |
+            histogram_quantile(0.95,
+              sum by (node_id, le) (
+                rate(dcore_raft_append_duration_seconds_bucket[5m])
+              )
+            )
+
+        # KVStore tombstone GC lag: entries pending cleanup
+        - record: dc:kvstore_tombstone_pending:sum
+          expr: |
+            sum by (node_id) (dcore_kvstore_tombstone_pending)
+
+        # KVStore read/write error ratio
+        - record: dc:kvstore_error_rate:ratio_5m
+          expr: |
+            sum by (node_id, op) (
+              rate(dcore_kvstore_errors_total[5m])
+            )
+            /
+            sum by (node_id, op) (
+              rate(dcore_kvstore_ops_total[5m])
+            )
+
+        # Pipeline step retry rate (retries / total executions)
+        - record: dc:pipeline_retry_rate:ratio_5m
+          expr: |
+            sum by (workload, step_type) (
+              rate(dcore_pipeline_step_retries_total[5m])
+            )
+            /
+            sum by (workload, step_type) (
+              rate(dcore_pipeline_step_executions_total[5m])
+            )
+
+        # Node peer connectivity (average connected peers across cluster)
+        - record: dc:node_peer_count:avg
+          expr: |
+            avg(dcore_node_connected_peers)
+
     # ── SLO alerts (multi-window, multi-burn-rate) ─────────────────────────
     - name: distributed-core.slo-alerts
       interval: 30s
