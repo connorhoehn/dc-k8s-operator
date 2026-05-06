@@ -38,3 +38,19 @@ health:
 nodeSelector: {}
 tolerations: []
 affinity: {}
+
+# PodSecurity-compliant defaults (K8s restricted profile).
+# Override podSecurityContext or securityContext to relax if needed.
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 1000
+  fsGroup: 1000
+  seccompProfile:
+    type: RuntimeDefault
+
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop:
+      - ALL
