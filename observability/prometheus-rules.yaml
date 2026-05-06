@@ -1,0 +1,297 @@
+# PrometheusRule — distributed-core alerting rules
+#
+# PromQL translations of the in-process AlertPipeline threshold logic
+# (src/controlplane/alerting/AlertPipeline.ts).
+#
+# Category mapping: performance | capacity | health | security | topology
+# Severity mapping: info → none, warning → warning, error → critical, critical → critical
+#
+# Apply:
+#   kubectl apply -f k8s/observability/prometheus-rules.yaml -n distributed-core
+#
+# Or install via kube-prometheus-stack Helm values:
+#   prometheusRule.enabled: true
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: distributed-core-alerts
+  namespace: distributed-core
+  labels:
+    release: dcore-prometheus          # matches kube-prometheus-stack selector
+    app.kubernetes.io/part-of: distributed-core
+spec:
+  groups:
+    # ── Performance ────────────────────────────────────────────────────────
+    - name: distributed-core.performance
+      interval: 30s
+      rules:
+        - alert: DcorePipelineHighLatency
+          expr: |
+            histogram_quantile(0.95,
+              sum by (workload, le) (
+                rate(dcore_pipeline_run_duration_seconds_bucket[5m])
+              )
+            ) > 10
+          for: 5m
+          labels:
+            severity: warning
+            category: performance
+          annotations:
+            summary: "p95 pipeline latency > 10s for {{ $labels.workload }}"
+            description: "p95 pipeline run duration is {{ $value | humanizeDuration }} (threshold: 10s)."
+            runbook: "docs/runbooks/pipeline-latency.md"
+
+        - alert: DcorePipelineHighLatencyCritical
+          expr: |
+            histogram_quantile(0.95,
+              sum by (workload, le) (
+                rate(dcore_pipeline_run_duration_seconds_bucket[5m])
+              )
+            ) > 60
+          for: 2m
+          labels:
+            severity: critical
+            category: performance
+          annotations:
+            summary: "p95 pipeline latency > 60s for {{ $labels.workload }}"
+            description: "p95 pipeline run duration is {{ $value | humanizeDuration }}. Possible LLM provider issue or resource starvation."
+            runbook: "docs/runbooks/pipeline-latency.md"
+
+        - alert: DcoreHighRequestLatency
+          expr: |
+            histogram_quantile(0.95,
+              sum by (workload, le) (
+                rate(dc_request_duration_seconds_bucket[5m])
+              )
+            ) > 2
+          for: 5m
+          labels:
+            severity: warning
+            category: performance
+          annotations:
+            summary: "p95 request latency > 2s for {{ $labels.workload }}"
+            description: "p95 request duration is {{ $value | humanizeDuration }}."
+
+    # ── Capacity ────────────────────────────────────────────────────────────
+    - name: distributed-core.capacity
+      interval: 30s
+      rules:
+        - alert: DcoreHighQueueDepth
+          expr: dcore_queue_depth > 1000
+          for: 5m
+          labels:
+            severity: warning
+            category: capacity
+          annotations:
+            summary: "Queue depth > 1000 for {{ $labels.workload }}"
+            description: "Queue depth is {{ $value }} items. Consider scaling up replicas."
+
+        - alert: DcoreQueueDepthCritical
+          expr: dcore_queue_depth > 5000
+          for: 2m
+          labels:
+            severity: critical
+            category: capacity
+          annotations:
+            summary: "Queue depth critically high for {{ $labels.workload }}"
+            description: "Queue depth is {{ $value }} items. Immediate scale-up required."
+
+        - alert: DcoreContainerHighMemory
+          expr: |
+            container_memory_working_set_bytes{
+              namespace="distributed-core",
+              container!=""
+            }
+            /
+            container_spec_memory_limit_bytes{
+              namespace="distributed-core",
+              container!=""
+            } > 0.85
+          for: 5m
+          labels:
+            severity: warning
+            category: capacity
+          annotations:
+            summary: "Container memory > 85% of limit: {{ $labels.pod }}/{{ $labels.container }}"
+            description: "Memory utilization is {{ $value | humanizePercentage }}."
+
+        - alert: DcoreContainerHighCpu
+          expr: |
+            sum by (pod, container) (
+              rate(container_cpu_usage_seconds_total{
+                namespace="distributed-core",
+                container!=""
+              }[5m])
+            )
+            /
+            sum by (pod, container) (
+              container_spec_cpu_quota{namespace="distributed-core", container!=""}
+              /
+              container_spec_cpu_period{namespace="distributed-core", container!=""}
+            ) > 0.90
+          for: 10m
+          labels:
+            severity: warning
+            category: capacity
+          annotations:
+            summary: "Container CPU throttled: {{ $labels.pod }}/{{ $labels.container }}"
+            description: "CPU utilization is {{ $value | humanizePercentage }} of limit."
+
+    # ── Health ──────────────────────────────────────────────────────────────
+    - name: distributed-core.health
+      interval: 30s
+      rules:
+        - alert: DcoreWorkloadDown
+          expr: |
+            absent(dc_up{namespace="distributed-core"} == 1)
+            or dc_up{namespace="distributed-core"} == 0
+          for: 1m
+          labels:
+            severity: critical
+            category: health
+          annotations:
+            summary: "Workload down: {{ $labels.workload }}"
+            description: "dc_up is 0 or absent for workload {{ $labels.workload }}."
+
+        - alert: DcorePodCrashLooping
+          expr: |
+            rate(kube_pod_container_status_restarts_total{
+              namespace="distributed-core"
+            }[15m]) * 60 > 1
+          for: 5m
+          labels:
+            severity: warning
+            category: health
+          annotations:
+            summary: "Pod crash-looping: {{ $labels.pod }}"
+            description: "Pod {{ $labels.pod }} is restarting > 1/min over the last 15m."
+
+        - alert: DcorePodNotReady
+          expr: |
+            kube_pod_status_ready{
+              namespace="distributed-core",
+              condition="true"
+            } == 0
+          for: 5m
+          labels:
+            severity: warning
+            category: health
+          annotations:
+            summary: "Pod not ready: {{ $labels.pod }}"
+            description: "Pod {{ $labels.pod }} has been unready for > 5 minutes."
+
+        - alert: DcoreDeploymentReplicasMismatch
+          expr: |
+            kube_deployment_spec_replicas{namespace="distributed-core"}
+            != kube_deployment_status_available_replicas{namespace="distributed-core"}
+          for: 10m
+          labels:
+            severity: warning
+            category: health
+          annotations:
+            summary: "Replica count mismatch: {{ $labels.deployment }}"
+            description: "Desired {{ $value }} replicas but available count differs for > 10 minutes."
+
+        - alert: DcorePipelineHighErrorRate
+          expr: |
+            sum by (workload) (
+              rate(dcore_pipeline_step_errors_total[5m])
+            )
+            /
+            sum by (workload) (
+              rate(dcore_pipeline_step_executions_total[5m])
+            ) > 0.05
+          for: 5m
+          labels:
+            severity: warning
+            category: health
+          annotations:
+            summary: "Pipeline error rate > 5% for {{ $labels.workload }}"
+            description: "Pipeline step error rate is {{ $value | humanizePercentage }}."
+
+    # ── Security ────────────────────────────────────────────────────────────
+    - name: distributed-core.security
+      interval: 60s
+      rules:
+        - alert: DcoreHighAuthFailureRate
+          expr: |
+            sum by (workload) (
+              rate(dcore_auth_failures_total[5m])
+            ) > 10
+          for: 5m
+          labels:
+            severity: warning
+            category: security
+          annotations:
+            summary: "High auth failure rate for {{ $labels.workload }}"
+            description: "{{ $value | humanize }} auth failures/sec over 5m — possible brute-force."
+            runbook: "docs/runbooks/auth-failures.md"
+
+        - alert: DcoreAuthFailureBurst
+          expr: |
+            increase(dcore_auth_failures_total[1m]) > 50
+          for: 0m
+          labels:
+            severity: critical
+            category: security
+          annotations:
+            summary: "Auth failure burst: {{ $labels.workload }}"
+            description: "{{ $value }} auth failures in the last minute."
+
+    # ── Topology ────────────────────────────────────────────────────────────
+    - name: distributed-core.topology
+      interval: 30s
+      rules:
+        - alert: DcoreNodeLowPeerCount
+          expr: dcore_node_connected_peers < 2
+          for: 2m
+          labels:
+            severity: warning
+            category: topology
+          annotations:
+            summary: "Cluster node has < 2 peers: {{ $labels.node_id }}"
+            description: "Node {{ $labels.node_id }} has {{ $value }} connected peers. Network partition possible."
+
+        - alert: DcoreNodeIsolated
+          expr: dcore_node_connected_peers == 0
+          for: 1m
+          labels:
+            severity: critical
+            category: topology
+          annotations:
+            summary: "Cluster node isolated: {{ $labels.node_id }}"
+            description: "Node {{ $labels.node_id }} has no connected peers — fully isolated."
+
+        - alert: DcoreRaftLeaderMissing
+          expr: |
+            sum(dcore_raft_is_leader{namespace="distributed-core"}) == 0
+          for: 30s
+          labels:
+            severity: critical
+            category: topology
+          annotations:
+            summary: "No Raft leader elected"
+            description: "No distributed-core node is reporting as Raft leader for > 30s. Cluster is unavailable."
+
+    # ── Recording rules (precomputed aggregates for dashboard) ─────────────
+    - name: distributed-core.recording
+      interval: 30s
+      rules:
+        - record: job:dcore_request_duration_seconds:p95
+          expr: |
+            histogram_quantile(0.95,
+              sum by (workload, le) (
+                rate(dc_request_duration_seconds_bucket[5m])
+              )
+            )
+        - record: job:dcore_request_rate:total
+          expr: |
+            sum by (workload, method, status) (
+              rate(dc_request_total[5m])
+            )
+        - record: job:dcore_pipeline_error_rate
+          expr: |
+            sum by (workload) (rate(dcore_pipeline_step_errors_total[5m]))
+            /
+            sum by (workload) (rate(dcore_pipeline_step_executions_total[5m]))
