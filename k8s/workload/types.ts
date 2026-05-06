@@ -133,13 +133,28 @@ export interface WorkloadSpec {
   probes?: ProbesSpec;
   /** Storage config — triggers StatefulSet generator when present. */
   storage?: StorageSpec;
-  /** When true, generates a StatefulSet; otherwise a Deployment. */
+  /**
+   * @deprecated Use `kind: 'statefulService'` instead. Kept for v1alpha1 back-compat.
+   */
+  // +deprecated
   stateful?: boolean;
   replicas?: number;
   /** PodDisruptionBudget configuration for voluntary disruptions. */
   availability?: AvailabilitySpec;
   /** Pod scheduling preferences (affinity, zone spreading). */
   placement?: PlacementSpec;
+  /**
+   * Workload execution kind:
+   *   'service'        — long-running Deployment (default)
+   *   'statefulService'— long-running StatefulSet
+   *   'oneShot'        — batch/v1.Job (runs to completion)
+   *   'cron'           — batch/v1.CronJob (scheduled job)
+   */
+  kind?: 'service' | 'statefulService' | 'oneShot' | 'cron';
+  /** Cron schedule expression, required when kind=cron. */
+  schedule?: string;
+  /** CronJob concurrency policy. Default: 'Forbid'. */
+  concurrencyPolicy?: 'Allow' | 'Forbid' | 'Replace';
 }
 
 // ---------------------------------------------------------------------------

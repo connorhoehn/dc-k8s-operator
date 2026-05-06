@@ -1,9 +1,9 @@
 // src/controlplane/k8s/workload/PodSpecBuilder.ts
 //
-// Pure function: converts WorkloadSpec → corev1.PodSpec shape (hub#1528, #1530).
+// Pure function: converts WorkloadSpec → corev1.PodSpec shape (hub#1528, #1530, #1534).
 // No side effects, fully testable without a k8s cluster.
 
-import type { WorkloadSpec } from './types';
+import type { PlacementSpec, WorkloadSpec } from './types';
 import { buildProbes } from './ProbeBuilder';
 
 // ---------------------------------------------------------------------------
@@ -76,11 +76,34 @@ export interface K8sContainer {
   securityContext: K8sContainerSecurityContext;
 }
 
+export interface K8sTopologySpreadConstraint {
+  maxSkew: number;
+  topologyKey: string;
+  whenUnsatisfiable: 'DoNotSchedule' | 'ScheduleAnyway';
+  labelSelector: { matchLabels: Record<string, string> };
+}
+
+export interface K8sPodAffinityTerm {
+  labelSelector: { matchExpressions: Array<{ key: string; operator: string; values: string[] }> };
+  topologyKey: string;
+}
+
+export interface K8sPodAntiAffinity {
+  requiredDuringSchedulingIgnoredDuringExecution?: K8sPodAffinityTerm[];
+  preferredDuringSchedulingIgnoredDuringExecution?: Array<{ weight: number; podAffinityTerm: K8sPodAffinityTerm }>;
+}
+
+export interface K8sAffinity {
+  podAntiAffinity?: K8sPodAntiAffinity;
+}
+
 export interface K8sPodSpec {
   terminationGracePeriodSeconds: number;
   containers: K8sContainer[];
   securityContext: K8sPodSecurityContext;
   restartPolicy: 'Always' | 'OnFailure' | 'Never';
+  topologySpreadConstraints?: K8sTopologySpreadConstraint[];
+  affinity?: K8sAffinity;
 }
 
 // ---------------------------------------------------------------------------
@@ -109,12 +132,72 @@ const POD_SECURITY_CONTEXT: K8sPodSecurityContext = {
  * Called from WorkloadReconciler.buildPodTemplate; also directly by tests.
  */
 export function buildPodSpec(workloadName: string, spec: WorkloadSpec): K8sPodSpec {
+  const placement = buildPlacement(workloadName, spec.placement);
   return {
     terminationGracePeriodSeconds: spec.terminationGracePeriodSeconds ?? 30,
     restartPolicy: 'Always',
     securityContext: POD_SECURITY_CONTEXT,
     containers: [buildContainer(workloadName, spec)],
+    ...placement,
   };
+}
+
+/**
+ * Derives topologySpreadConstraints and affinity from a PlacementSpec.
+ * Returns an empty object when placement is unset.
+ */
+export function buildPlacement(
+  workloadName: string,
+  placement?: PlacementSpec,
+): Pick<K8sPodSpec, 'topologySpreadConstraints' | 'affinity'> {
+  if (!placement) return {};
+
+  const matchLabels = { 'core.distributed.dev/workload': workloadName };
+  const result: Pick<K8sPodSpec, 'topologySpreadConstraints' | 'affinity'> = {};
+
+  if (placement.zoneSpread) {
+    result.topologySpreadConstraints = [
+      {
+        maxSkew: 1,
+        topologyKey: 'topology.kubernetes.io/zone',
+        whenUnsatisfiable: 'DoNotSchedule',
+        labelSelector: { matchLabels },
+      },
+    ];
+  }
+
+  if (placement.antiAffinity) {
+    const affinityTerm: K8sPodAffinityTerm = {
+      labelSelector: {
+        matchExpressions: [
+          {
+            key: 'core.distributed.dev/workload',
+            operator: 'In',
+            values: [workloadName],
+          },
+        ],
+      },
+      topologyKey: 'kubernetes.io/hostname',
+    };
+
+    if (placement.antiAffinity === 'hard') {
+      result.affinity = {
+        podAntiAffinity: {
+          requiredDuringSchedulingIgnoredDuringExecution: [affinityTerm],
+        },
+      };
+    } else {
+      result.affinity = {
+        podAntiAffinity: {
+          preferredDuringSchedulingIgnoredDuringExecution: [
+            { weight: 100, podAffinityTerm: affinityTerm },
+          ],
+        },
+      };
+    }
+  }
+
+  return result;
 }
 
 function buildContainer(name: string, spec: WorkloadSpec): K8sContainer {
