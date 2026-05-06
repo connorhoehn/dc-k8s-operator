@@ -133,6 +133,7 @@ export abstract class Controller {
   private async runWorker(): Promise<void> {
     while (this.running) {
       const key = await this.queue.get();
+      if (!this.running) break;
       const [namespace = '', name = ''] = key.split('/');
       const req: ReconcileRequest = { namespace, name, apiVersion: this.apiVersion, kind: this.kind };
 
