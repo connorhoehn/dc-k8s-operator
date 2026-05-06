@@ -67,6 +67,17 @@ spec:
                 topologyKey: kubernetes.io/hostname
 
       # ---------------------------------------------------------------------------
+      # terminationGracePeriodSeconds: how long Kubernetes waits after SIGTERM
+      # before sending SIGKILL. Set to 45s — enough for:
+      #   1. preStop hook to signal drain (up to 10s)
+      #   2. Raft leader to step down and elect a successor (~5-10s)
+      #   3. In-flight WAL writes to flush to disk
+      #   4. Active connections to be closed gracefully
+      # Increase to 60s for clusters with many in-flight operations.
+      # ---------------------------------------------------------------------------
+      terminationGracePeriodSeconds: 45
+
+      # ---------------------------------------------------------------------------
       # Init container: wait for all peer DNS entries to resolve before starting.
       #
       # WHY: When a StatefulSet rolls out, Pod collab-0 starts first. At this point
@@ -148,6 +159,33 @@ spec:
                 fieldRef:
                   fieldPath: status.podIP
 
+            # ---------------------------------------------------------------------------
+            # ANNOUNCE_ADDRESS: the stable DNS name this node advertises to peers.
+            #
+            # WHY this pattern: distributed-core nodes must announce a reachable address
+            # at startup — the address is stored in the ClusterManager membership table
+            # and forwarded to peers. Using the Pod IP (POD_IP above) works but breaks
+            # when a Pod is rescheduled (IP changes). Using the stable StatefulSet DNS
+            # hostname is always reachable via the headless Service and survives reschedules.
+            #
+            # Kubernetes supports env-var substitution with $(VAR_NAME) syntax.
+            # The two prerequisite vars (POD_NAME, NAMESPACE) must appear earlier in the
+            # env list. Note: POD_NAME == NODE_ID for StatefulSet Pods, but they're kept
+            # separate for clarity — NODE_ID is the distributed-core identity; POD_NAME
+            # is the Kubernetes metadata.name used in DNS construction.
+            # ---------------------------------------------------------------------------
+            - name: POD_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: NAMESPACE
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.namespace
+            # Result example: collab-0.distributed-core-svc.distributed-core-demo.svc.cluster.local
+            - name: ANNOUNCE_ADDRESS
+              value: "$(POD_NAME).distributed-core-svc.$(NAMESPACE).svc.cluster.local"
+
             # Remaining config loaded from ConfigMap to keep this file DRY.
             # ConfigMap values are referenced by key.
             - name: PORT
@@ -185,6 +223,36 @@ spec:
                 configMapKeyRef:
                   name: distributed-core-config
                   key: LOG_LEVEL
+
+          # ---------------------------------------------------------------------------
+          # lifecycle.preStop: called synchronously before SIGTERM is sent.
+          #
+          # WHY: Kubernetes sends SIGTERM to the container and simultaneously removes
+          # the Pod from Service endpoints — but there is a propagation delay (typically
+          # 1-5s) before kube-proxy updates iptables/ipvs across all nodes. Without a
+          # preStop hook, new requests can still arrive at the Pod while it is already
+          # shutting down, causing 5xx errors.
+          #
+          # The hook tries (in order):
+          #   1. node dist/preStop.js  — if a dedicated preStop entrypoint is compiled in.
+          #      This is the preferred path: it calls the Raft leaveCluster() API so the
+          #      node steps down gracefully before the process exits.
+          #   2. HTTP POST /admin/drain — REST fallback for images without the preStop JS.
+          #   3. sleep 5              — last-resort delay to let iptables propagate.
+          #
+          # Total preStop budget = terminationGracePeriodSeconds minus expected drain time.
+          # With gracePeriod=45s and a ~10s drain, the app still has 35s to flush WAL.
+          # ---------------------------------------------------------------------------
+          lifecycle:
+            preStop:
+              exec:
+                command:
+                  - /bin/sh
+                  - -c
+                  - |
+                    node dist/preStop.js 2>/dev/null \
+                      || wget -qO- http://localhost:8080/admin/drain 2>/dev/null \
+                      || sleep 5
 
           # ---------------------------------------------------------------------------
           # Liveness probe: if the container stops responding, Kubernetes restarts it.
