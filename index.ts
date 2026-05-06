@@ -49,9 +49,7 @@ export { ManagedServiceOrchestrator, ManagedServicesConfig, ServiceInfo } from '
 export { RedisServer, RedisServerConfig } from './services/redis/RedisServer';
 export { SqsHttpServer, SqsServerConfig } from './services/sqs/SqsHttpServer';
 export { LockHttpServer, LockServerConfig } from './services/locks/LockHttpServer';
-export { PolicyEngine, PolicyRule, PolicyCondition, PolicyAction, PolicyEvaluation } from './intelligence/PolicyEngine';
-export { AnomalyDetector, Anomaly, AnomalyDetectorConfig } from './intelligence/AnomalyDetector';
-export { AutoScaler, AutoScaleEvent, AutoScalerConfig } from './intelligence/AutoScaler';
+// PolicyEngine, AnomalyDetector, AutoScaler removed in k8s-cleanup wave — use PrometheusRule + ScalingPolicy CRs.
 export { RunbookEngine, RunbookDefinition, RunbookStep, RunbookExecution, StepResult } from './runbooks/RunbookEngine';
 export { AlertPipeline, AlertRule, AlertRouting, AlertEvent } from './alerting/AlertPipeline';
 export { WebhookSender, WebhookPayload, WebhookResult, WebhookSenderConfig } from './alerting/WebhookSender';

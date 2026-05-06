@@ -41,9 +41,6 @@ import { ConsumerAgent } from './consumers/ConsumerAgent';
 import { registerConsumerRoutes } from './api/routes/consumers';
 import { ManagedServiceOrchestrator } from './services/ManagedServiceOrchestrator';
 import { registerServiceRoutes } from './api/routes/services';
-import { PolicyEngine } from './intelligence/PolicyEngine';
-import { AnomalyDetector } from './intelligence/AnomalyDetector';
-import { AutoScaler } from './intelligence/AutoScaler';
 import { RunbookEngine } from './runbooks/RunbookEngine';
 import { AlertPipeline } from './alerting/AlertPipeline';
 import { registerPolicyRoutes } from './api/routes/policies';
@@ -85,9 +82,6 @@ export class ControlPlaneServer implements LifecycleAware {
   private readonly scalingController: ScalingController;
   private readonly consumerRegistry: ConsumerRegistry;
   private readonly serviceOrchestrator: ManagedServiceOrchestrator;
-  private readonly policyEngine: PolicyEngine;
-  private readonly anomalyDetector: AnomalyDetector;
-  private readonly autoScaler: AutoScaler;
   private readonly runbookEngine: RunbookEngine;
   private readonly alertPipeline: AlertPipeline;
   private readonly resourceProvider: MockResourceProvider;
@@ -133,33 +127,11 @@ export class ControlPlaneServer implements LifecycleAware {
     this.scalingController = new ScalingController();
     this.consumerRegistry = new ConsumerRegistry(this.config.limits.consumerRegistry.heartbeatTimeout);
     this.serviceOrchestrator = new ManagedServiceOrchestrator(this.config.managedServices);
-    this.policyEngine = new PolicyEngine();
-    this.anomalyDetector = new AnomalyDetector({
-      zScoreThreshold: this.config.limits.anomalyDetector.zScoreThreshold,
-      minDataPoints: this.config.limits.anomalyDetector.minDataPoints,
-      checkIntervalMs: this.config.limits.anomalyDetector.checkIntervalMs,
-    });
-    this.autoScaler = new AutoScaler({
-      maxScaleUpPerCycle: this.config.limits.autoScaler.maxScaleUpPerCycle,
-      maxScaleDownPerCycle: this.config.limits.autoScaler.maxScaleDownPerCycle,
-    });
     this.runbookEngine = new RunbookEngine();
     this.alertPipeline = new AlertPipeline();
     this.resourceProvider = new MockResourceProvider();
 
-    this.policyEngine.attach(this.metricsStore);
-    this.anomalyDetector.attach(this.metricsStore);
-    this.autoScaler.attach({
-      policyEngine: this.policyEngine,
-      scalingController: this.scalingController,
-      consumerRegistry: this.consumerRegistry,
-      getAgent: (name) => this.getAgentByName(name),
-    });
-    this.alertPipeline.attach({
-      alertHistory: this.alertHistory,
-      anomalyDetector: this.anomalyDetector,
-      policyEngine: this.policyEngine,
-    });
+    this.alertPipeline.attach({ alertHistory: this.alertHistory });
 
     this.runbookEngine.registerExecutor('wait', waitStepExecutor);
     this.runbookEngine.registerExecutor('condition', conditionalStepExecutor);
@@ -186,9 +158,9 @@ export class ControlPlaneServer implements LifecycleAware {
     registerConfigRoutes(ctx, this.configController);
     registerConsumerRoutes(ctx, this.consumerRegistry, (name) => this.getAgentByName(name));
     registerServiceRoutes(ctx, this.serviceOrchestrator);
-    registerPolicyRoutes(ctx, this.policyEngine, this.autoScaler);
+    registerPolicyRoutes(ctx);
     registerRunbookRoutes(ctx, this.runbookEngine);
-    registerAlertingRoutes(ctx, this.alertPipeline, this.anomalyDetector);
+    registerAlertingRoutes(ctx, this.alertPipeline);
     registerResourceRoutes(ctx, this.resourceProvider);
 
     this._ctx = ctx;
@@ -234,18 +206,6 @@ export class ControlPlaneServer implements LifecycleAware {
 
   getServiceOrchestrator(): ManagedServiceOrchestrator {
     return this.serviceOrchestrator;
-  }
-
-  getPolicyEngine(): PolicyEngine {
-    return this.policyEngine;
-  }
-
-  getAnomalyDetector(): AnomalyDetector {
-    return this.anomalyDetector;
-  }
-
-  getAutoScaler(): AutoScaler {
-    return this.autoScaler;
   }
 
   getRunbookEngine(): RunbookEngine {
@@ -322,10 +282,6 @@ export class ControlPlaneServer implements LifecycleAware {
       await this.serviceOrchestrator.start();
     }
 
-    this.policyEngine.start();
-    this.anomalyDetector.start();
-    this.autoScaler.start();
-
     this.startDashboardBroadcast();
     this._started = true;
   }
@@ -338,9 +294,6 @@ export class ControlPlaneServer implements LifecycleAware {
       this.dashboardInterval = null;
     }
 
-    this.policyEngine.stop();
-    this.anomalyDetector.stop();
-    this.autoScaler.stop();
     await this.serviceOrchestrator.stop();
     this.metricsStore.stop();
     this.broadcaster.closeAll();

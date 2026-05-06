@@ -25,6 +25,10 @@ export interface WebhookSenderConfig {
   maxConcurrent?: number;
 }
 
+/**
+ * @deprecated Replaced by Alertmanager webhook receivers (K8s-native alerting).
+ * Will be removed in a future release.
+ */
 export class WebhookSender extends EventEmitter {
   private readonly config: Required<WebhookSenderConfig>;
   private readonly history: WebhookResult[] = [];

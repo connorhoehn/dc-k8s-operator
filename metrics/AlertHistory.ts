@@ -13,12 +13,20 @@ export interface Alert {
   metadata?: Record<string, unknown>;
 }
 
+/**
+ * @deprecated Superseded by K8s Events (EventRecorder) + Alertmanager.
+ * Use EventRecorder for in-cluster alert history and Alertmanager for routing. Will be removed in a future release.
+ */
 export class AlertHistory {
   private readonly alerts: Alert[] = [];
   private readonly maxAlerts: number;
   private nextId = 1;
 
   constructor(maxAlerts = 1000) {
+    console.warn(
+      '[AlertHistory] DEPRECATED: AlertHistory is superseded by K8s Events + Alertmanager. ' +
+      'Will be removed in a future release.',
+    );
     this.maxAlerts = maxAlerts;
   }
 

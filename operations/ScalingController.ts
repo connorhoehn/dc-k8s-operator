@@ -15,9 +15,25 @@ export interface ScalingIntent {
   targetNodes?: string[];
 }
 
+let _scaleWarnOnce = false;
+
+/**
+ * @deprecated Superseded by the ScalingPolicy CRD + HPA integration.
+ * Create a ScalingPolicy CR and let the operator reconcile replica counts. Will be removed in a future release.
+ */
 export class ScalingController {
   private observability: ObservabilityManager | null = null;
   private readonly intentHistory: Array<{ intent: ScalingIntent; timestamp: number; applied: boolean }> = [];
+
+  constructor() {
+    if (!_scaleWarnOnce) {
+      _scaleWarnOnce = true;
+      console.warn(
+        '[ScalingController] DEPRECATED: ScalingController is superseded by the ScalingPolicy CRD. ' +
+        'Will be removed in a future release.',
+      );
+    }
+  }
 
   attach(observability: ObservabilityManager): void {
     this.observability = observability;

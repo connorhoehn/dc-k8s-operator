@@ -2,12 +2,10 @@ import { IncomingMessage, ServerResponse } from 'node:http';
 import { sendJson, readBody, RouteParams } from '../ApiRouter';
 import { ControlPlaneContext } from '../../ControlPlaneServer';
 import { AlertPipeline, AlertRule } from '../../alerting/AlertPipeline';
-import { AnomalyDetector } from '../../intelligence/AnomalyDetector';
 
 export function registerAlertingRoutes(
   ctx: ControlPlaneContext,
   alertPipeline: AlertPipeline,
-  anomalyDetector: AnomalyDetector,
 ): void {
   ctx.router.get('/api/alerting/rules', (_req: IncomingMessage, res: ServerResponse) => {
     sendJson(res, 200, { rules: alertPipeline.getRules(), total: alertPipeline.getRules().length });
@@ -44,11 +42,13 @@ export function registerAlertingRoutes(
     sendJson(res, 200, { events: alertPipeline.getEvents() });
   });
 
+  // /api/anomalies removed — AnomalyDetector was deleted in the k8s-cleanup wave.
+  // Use Prometheus stddev_over_time / avg_over_time rules via PrometheusRule CR instead.
   ctx.router.get('/api/anomalies', (_req: IncomingMessage, res: ServerResponse) => {
-    sendJson(res, 200, { anomalies: anomalyDetector.getAnomalies() });
+    sendJson(res, 410, { error: 'AnomalyDetector removed. Use PrometheusRule CR with stddev_over_time.' });
   });
 
   ctx.router.get('/api/anomalies/active', (_req: IncomingMessage, res: ServerResponse) => {
-    sendJson(res, 200, { anomalies: anomalyDetector.getActiveAnomalies() });
+    sendJson(res, 410, { error: 'AnomalyDetector removed. Use PrometheusRule CR with stddev_over_time.' });
   });
 }

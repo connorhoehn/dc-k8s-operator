@@ -1,7 +1,5 @@
 import { EventEmitter } from 'events';
 import { AlertHistory, AlertSeverity, AlertCategory } from '../metrics/AlertHistory';
-import { AnomalyDetector, Anomaly } from '../intelligence/AnomalyDetector';
-import { PolicyEngine } from '../intelligence/PolicyEngine';
 import { WebhookSender } from './WebhookSender';
 
 export interface AlertRule {
@@ -34,40 +32,28 @@ export interface AlertEvent {
   routed: string[];
 }
 
+/**
+ * @deprecated Replaced by Alertmanager routes + receivers (K8s-native alerting).
+ * Wire PrometheusRule → Alertmanager webhook receiver instead. Will be removed in a future release.
+ */
 export class AlertPipeline extends EventEmitter {
   private readonly rules = new Map<string, AlertRule>();
   private readonly events: AlertEvent[] = [];
   private readonly maxEvents = 500;
   private readonly webhookSender: WebhookSender;
   private alertHistory: AlertHistory | null = null;
-  private anomalyDetector: AnomalyDetector | null = null;
-  private policyEngine: PolicyEngine | null = null;
 
   constructor() {
     super();
+    console.warn(
+      '[AlertPipeline] DEPRECATED: AlertPipeline is superseded by Alertmanager routes + receivers. ' +
+      'See docs/decisions/anomaly-detector-kill.md for the migration path.',
+    );
     this.webhookSender = new WebhookSender();
   }
 
-  attach(deps: {
-    alertHistory: AlertHistory;
-    anomalyDetector?: AnomalyDetector;
-    policyEngine?: PolicyEngine;
-  }): void {
+  attach(deps: { alertHistory: AlertHistory }): void {
     this.alertHistory = deps.alertHistory;
-    this.anomalyDetector = deps.anomalyDetector ?? null;
-    this.policyEngine = deps.policyEngine ?? null;
-
-    if (this.anomalyDetector) {
-      this.anomalyDetector.on('anomaly', (anomaly: Anomaly) => this.handleAnomaly(anomaly));
-    }
-
-    if (this.policyEngine) {
-      this.policyEngine.on('policy:triggered', ({ rule }) => {
-        if (rule.action.type === 'alert') {
-          this.handlePolicyAlert(rule);
-        }
-      });
-    }
   }
 
   addRule(rule: AlertRule): void {
@@ -112,33 +98,6 @@ export class AlertPipeline extends EventEmitter {
     for (const rule of matchingRules) {
       this.routeAlert(rule, message);
     }
-  }
-
-  private handleAnomaly(anomaly: Anomaly): void {
-    this.rules.forEach((rule) => {
-      if (!rule.enabled || rule.source !== 'anomaly') return;
-
-      if (rule.condition?.metric && rule.condition.metric !== anomaly.metric) return;
-      if (rule.condition?.minZScore && anomaly.zScore < rule.condition.minZScore) return;
-
-      const message = `Anomaly detected: ${anomaly.metric} = ${anomaly.value.toFixed(2)} (z-score: ${anomaly.zScore.toFixed(2)})`;
-      this.routeAlert(rule, message);
-    });
-  }
-
-  private handlePolicyAlert(policyRule: { id: string; name: string; action: { params: Record<string, unknown> } }): void {
-    const message = (policyRule.action.params.message as string) || `Policy alert: ${policyRule.name}`;
-    const severity = (policyRule.action.params.severity as AlertSeverity) || 'warning';
-    const category = (policyRule.action.params.category as AlertCategory) || 'health';
-
-    if (this.alertHistory) {
-      this.alertHistory.add(severity, category, message);
-    }
-
-    this.rules.forEach((rule) => {
-      if (!rule.enabled || rule.source !== 'policy') return;
-      this.routeAlert(rule, message);
-    });
   }
 
   private routeAlert(rule: AlertRule, message: string): void {
