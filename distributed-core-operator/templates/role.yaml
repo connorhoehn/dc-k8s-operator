@@ -1,0 +1,16 @@
+# ClusterRole rules are populated by hub#1449 (operator ClusterRole least-privilege manifest).
+# This scaffold wires the SA binding; replace the TODO block with real rules once R5 ships.
+{{- if .Values.rbac.create -}}
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ include "distributed-core-operator.fullname" . }}
+  labels:
+    {{- include "distributed-core-operator.labels" . | nindent 4 }}
+rules: []
+# TODO(hub#1449): replace with least-privilege rules:
+#   - get/list/watch/update/patch/delete on dcore CRDs
+#   - create on events
+#   - get/list/watch/create/update on coordination.k8s.io/leases
+#   - get on secrets matching label dcore.io/key=true
+{{- end }}

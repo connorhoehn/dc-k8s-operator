@@ -1,0 +1,40 @@
+replicaCount: 1
+
+image:
+  repository: distributed-core-operator
+  tag: latest
+  pullPolicy: IfNotPresent
+
+# leaderElection: when true, only one operator replica is active at a time.
+# Required when replicaCount > 1.
+leaderElection:
+  enabled: true
+  namespace: ""   # defaults to release namespace
+
+logLevel: info    # debug | info | warn | error
+
+serviceAccount:
+  create: true
+  name: ""         # defaults to distributed-core-operator
+
+rbac:
+  create: true
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 64Mi
+  limits:
+    cpu: 500m
+    memory: 256Mi
+
+# Metrics + health ports
+metrics:
+  port: 8080
+
+health:
+  port: 8081
+
+nodeSelector: {}
+tolerations: []
+affinity: {}

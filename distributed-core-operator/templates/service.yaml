@@ -1,0 +1,2 @@
+# TODO: populate once operator Deployment exists (hub#1371).
+# Skeleton: ClusterIP Service exposing port 8080 (metrics) + 8081 (health).
