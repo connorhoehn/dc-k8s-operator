@@ -25,13 +25,13 @@ spec:
           jsonPath: .status.phase
         - name: Class
           type: string
-          jsonPath: .spec.resourceKind
+          jsonPath: .spec.resourceClassName
         - name: Size
           type: string
-          jsonPath: .spec.capacity.size
+          jsonPath: .spec.size
         - name: Bound
           type: string
-          jsonPath: .status.boundRef.name
+          jsonPath: .status.connectionSecretRef.name
         - name: Age
           type: date
           jsonPath: .metadata.creationTimestamp
@@ -48,60 +48,110 @@ spec:
             spec:
               type: object
               required:
-                - resourceKind
+                - kind
+                - resourceClassName
               properties:
-                resourceKind:
+                kind:
                   type: string
-                  description: The kind of distributed-core resource being claimed (e.g. KVStore, Pipeline).
-                resourceName:
+                  description: >
+                    The kind of distributed-core resource being claimed (e.g.
+                    "KVStore", "Pipeline", "MessageQueue"). Must match a
+                    ResourceClass.spec.provisioner suffix.
+                size:
                   type: string
-                  description: Optional explicit name of an existing resource to bind to.
-                capacity:
+                  description: >
+                    Requested size tier from ResourceClass.spec.allowedSizes (e.g.
+                    "small", "medium", "large"). Optional when the ResourceClass
+                    has no allowedSizes restriction.
+                config:
                   type: object
-                  description: Requested capacity hints (provider-defined keys).
+                  description: >
+                    Provisioner-specific configuration passed verbatim to the
+                    ResourceClass provisioner. Keys and semantics defined by the
+                    provisioner.
                   x-kubernetes-preserve-unknown-fields: true
+                resourceClassName:
+                  type: string
+                  description: >
+                    Name of the cluster-scoped ResourceClass that defines the
+                    provisioner and allowed configurations for this claim.
+                consumers:
+                  type: array
+                  description: >
+                    Workloads that consume this resource. The operator injects
+                    the connection details (from connectionSecretRef) into each
+                    consumer's pod environment.
+                  items:
+                    type: object
+                    required:
+                      - name
+                    properties:
+                      name:
+                        type: string
+                        description: Name of the consuming Workload CR (same namespace).
+                      mountAs:
+                        type: string
+                        description: >
+                          Optional local alias used when injecting environment
+                          variables. Defaults to the resource kind in lowercase.
                 accessMode:
                   type: string
-                  description: How the resource will be accessed.
+                  description: How the provisioned resource will be accessed.
                   enum:
                     - ReadOnly
                     - ReadWrite
                     - Exclusive
                   default: ReadWrite
-                claimRef:
-                  type: object
-                  description: Back-reference to the workload that owns this claim.
-                  properties:
-                    name:
-                      type: string
-                    namespace:
-                      type: string
-                  x-kubernetes-preserve-unknown-fields: true
               x-kubernetes-preserve-unknown-fields: true
             status:
               type: object
               properties:
                 phase:
                   type: string
-                  description: "Binding phase: Pending, Bound, Lost."
+                  description: "Lifecycle phase: Pending, Provisioning, Ready, Failed, Terminating."
                   enum:
                     - Pending
-                    - Bound
-                    - Lost
+                    - Provisioning
+                    - Ready
+                    - Failed
+                    - Terminating
                     - Unknown
-                boundRef:
+                connectionSecretRef:
                   type: object
-                  description: Reference to the bound resource object.
+                  description: >
+                    Reference to the Secret containing connection details for the
+                    provisioned resource (URL, credentials, port, etc.). The Secret
+                    is owned by the operator and deleted when the ResourceClaim is
+                    deleted (unless reclaimPolicy=Retain on the ResourceClass).
                   properties:
-                    apiVersion:
-                      type: string
-                    kind:
-                      type: string
                     name:
                       type: string
                     namespace:
                       type: string
+                endpoints:
+                  type: array
+                  description: >
+                    Resolved endpoints for the provisioned resource. Provided for
+                    observability; consumers should read connection details from
+                    connectionSecretRef, not endpoints.
+                  items:
+                    type: object
+                    properties:
+                      address:
+                        type: string
+                        description: "host:port or URL."
+                      role:
+                        type: string
+                        description: "primary, replica, etc."
+                    x-kubernetes-preserve-unknown-fields: true
+                metrics:
+                  type: object
+                  description: Last-observed resource utilisation metrics (provider-defined).
                   x-kubernetes-preserve-unknown-fields: true
+                observedGeneration:
+                  type: integer
+                message:
+                  type: string
                 conditions:
                   type: array
                   items:
