@@ -1,4 +1,4 @@
-import { MetricsRegistry } from '../monitoring/metrics/MetricsRegistry';
+import { MetricsRegistry, Counter, Gauge, Histogram } from '../monitoring/metrics/MetricsRegistry';
 import { PrometheusHttpExporter } from '../monitoring/metrics/PrometheusExporter';
 import type { ControllerMetrics } from '../controlplane/k8s/operator/Controller';
 
@@ -14,6 +14,15 @@ export interface ControllerMetricSource {
   metrics(): ControllerMetrics;
 }
 
+interface ControllerHandles {
+  reconcileTotal: Counter;
+  reconcileErrors: Counter;
+  queueDepth: Gauge;
+  reconcileDuration: Histogram;
+  lastTotal: number;
+  lastErrors: number;
+}
+
 /**
  * Metrics server for the distributed-core operator.
  *
@@ -26,8 +35,7 @@ export interface ControllerMetricSource {
  * Usage:
  *   const ms = new OperatorMetricsServer({ port: 8081 });
  *   await ms.start();
- *   // register reconciler metrics
- *   ms.getRegistry().gauge('workload_reconcile_errors', { controller: 'WorkloadController' }, 0);
+ *   ms.registerController(myController);
  *   // ... on shutdown:
  *   await ms.stop();
  */
@@ -35,6 +43,7 @@ export class OperatorMetricsServer {
   private readonly registry: MetricsRegistry;
   private readonly exporter: PrometheusHttpExporter;
   private readonly controllers: ControllerMetricSource[] = [];
+  private readonly controllerHandles = new Map<string, ControllerHandles>();
   private scrapeInterval: ReturnType<typeof setInterval> | null = null;
 
   constructor(options: OperatorMetricsServerOptions = {}) {
@@ -44,8 +53,7 @@ export class OperatorMetricsServer {
       host: options.host ?? '0.0.0.0',
       path: '/metrics',
     });
-    // Leader status gauge — set to 1 when this instance holds the leader lease.
-    this.registry.gauge('leader_status', {}, 0, 'Whether this operator instance is the current leader (1=leader)');
+    this.registry.gauge('leader_status', {}, 'Whether this operator instance is the current leader (1=leader)').set(0);
   }
 
   /** Register a controller whose metrics will be scraped on each /metrics request. */
@@ -55,12 +63,11 @@ export class OperatorMetricsServer {
 
   /** Set leader status (1 = leader, 0 = follower). */
   setLeader(isLeader: boolean): void {
-    this.registry.gauge('leader_status', {}, isLeader ? 1 : 0);
+    this.registry.gauge('leader_status', {}).set(isLeader ? 1 : 0);
   }
 
   /** Start the HTTP listener. Safe to call once. */
   async start(): Promise<void> {
-    // Scrape controller metrics every 5 s to keep the registry current.
     this.scrapeInterval = setInterval(() => this.scrapeControllers(), 5_000);
     await this.exporter.start();
   }
@@ -84,13 +91,51 @@ export class OperatorMetricsServer {
     return this.registry;
   }
 
+  private getHandles(name: string): ControllerHandles {
+    const existing = this.controllerHandles.get(name);
+    if (existing) return existing;
+    const labels = { controller: name };
+    const handles: ControllerHandles = {
+      reconcileTotal: this.registry.counter(
+        'reconcile_total', labels,
+        'Total reconcile attempts per controller',
+      ),
+      reconcileErrors: this.registry.counter(
+        'reconcile_errors_total', labels,
+        'Total failed reconciles per controller',
+      ),
+      queueDepth: this.registry.gauge(
+        'workqueue_depth', labels,
+        'Current workqueue depth per controller',
+      ),
+      reconcileDuration: this.registry.histogram(
+        'reconcile_duration_seconds', labels, 1000,
+        'Reconcile loop duration in seconds per controller',
+      ),
+      lastTotal: 0,
+      lastErrors: 0,
+    };
+    this.controllerHandles.set(name, handles);
+    return handles;
+  }
+
   private scrapeControllers(): void {
     for (const src of this.controllers) {
       const m = src.metrics();
-      const labels = { controller: src.name };
-      this.registry.counter('reconcile_total', labels, m.reconcileTotal, 'Total reconcile attempts per controller');
-      this.registry.counter('reconcile_errors_total', labels, m.reconcileErrors, 'Total failed reconciles per controller');
-      this.registry.gauge('workqueue_depth', labels, m.queueDepth, 'Current workqueue depth per controller');
+      const h = this.getHandles(src.name);
+
+      const deltaTotal = m.reconcileTotal - h.lastTotal;
+      const deltaErrors = m.reconcileErrors - h.lastErrors;
+      if (deltaTotal > 0) h.reconcileTotal.inc(deltaTotal);
+      if (deltaErrors > 0) h.reconcileErrors.inc(deltaErrors);
+      h.lastTotal = m.reconcileTotal;
+      h.lastErrors = m.reconcileErrors;
+
+      h.queueDepth.set(m.queueDepth);
+
+      for (const d of m.durationSamples) {
+        h.reconcileDuration.observe(d);
+      }
     }
   }
 }
