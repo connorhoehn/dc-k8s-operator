@@ -1,4 +1,3 @@
-<<<<<<< HEAD
 nameOverride: ""
 fullnameOverride: ""
 
@@ -29,37 +28,6 @@ serviceAccount:
 
 rbac:
   create: true
-
-resources:
-  requests:
-    cpu: 100m
-    memory: 128Mi
-  limits:
-    cpu: 500m
-    memory: 256Mi
-
-=======
-replicaCount: 1
-
-image:
-  repository: distributed-core-operator
-  tag: latest
-  pullPolicy: IfNotPresent
-
-# leaderElection: when true, only one operator replica is active at a time.
-# Required when replicaCount > 1.
-leaderElection:
-  enabled: true
-  namespace: ""   # defaults to release namespace
-
-logLevel: info    # debug | info | warn | error
-
-serviceAccount:
-  create: true
-  name: ""         # defaults to distributed-core-operator
-
-rbac:
-  create: true
   # scope controls whether a ClusterRole (default) or namespaced Role is created.
   # Use "namespace" on clusters that prohibit ClusterRole creation (e.g. shared
   # multi-tenant clusters). Note: namespace scope limits the operator to
@@ -68,21 +36,18 @@ rbac:
 
 resources:
   requests:
-    cpu: "100m"
-    memory: "128Mi"
+    cpu: 100m
+    memory: 128Mi
   limits:
-    cpu: "500m"
-    memory: "512Mi"
+    cpu: 500m
+    memory: 512Mi
 
-# Metrics + health ports
->>>>>>> distributed-core-2
 metrics:
   port: 8080
 
 health:
   port: 8081
 
-<<<<<<< HEAD
 crds:
   install: true
   # waitForCrds: when true, adds an initContainer to the operator Deployment
@@ -105,27 +70,6 @@ topologySpreadConstraints: []
 
 nodeSelector: {}
 tolerations: []
-
-monitoring:
-  serviceMonitor:
-    # enabled: set to true to create a Prometheus Operator ServiceMonitor.
-    # Requires monitoring.coreos.com/v1 CRDs to be installed.
-    enabled: false
-    # namespace: override the namespace where the ServiceMonitor is created.
-    # Defaults to .Release.Namespace.
-    namespace: ""
-    # interval: Prometheus scrape interval.
-    interval: "30s"
-    # scrapeTimeout: per-scrape timeout. Must be <= interval.
-    scrapeTimeout: "10s"
-    # additionalLabels: extra labels added to the ServiceMonitor metadata.
-    # Use to match Prometheus Operator's serviceMonitorSelector.
-    additionalLabels: {}
-    #  release: kube-prometheus-stack
-=======
-nodeSelector: {}
-tolerations: []
-affinity: {}
 
 # PodDisruptionBudget: ensures at least one operator pod survives a voluntary
 # disruption (node drain, rolling update). Set enabled=false to skip in dev.
@@ -156,4 +100,20 @@ securityContext:
   capabilities:
     drop:
       - ALL
->>>>>>> distributed-core-2
+
+monitoring:
+  serviceMonitor:
+    # enabled: set to true to create a Prometheus Operator ServiceMonitor.
+    # Requires monitoring.coreos.com/v1 CRDs to be installed.
+    enabled: false
+    # namespace: override the namespace where the ServiceMonitor is created.
+    # Defaults to .Release.Namespace.
+    namespace: ""
+    # interval: Prometheus scrape interval.
+    interval: "30s"
+    # scrapeTimeout: per-scrape timeout. Must be <= interval.
+    scrapeTimeout: "10s"
+    # additionalLabels: extra labels added to the ServiceMonitor metadata.
+    # Use to match Prometheus Operator's serviceMonitorSelector.
+    additionalLabels: {}
+    #  release: kube-prometheus-stack

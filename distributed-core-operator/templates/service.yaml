@@ -1,4 +1,3 @@
-<<<<<<< HEAD
 apiVersion: v1
 kind: Service
 metadata:
@@ -24,7 +23,3 @@ spec:
       port: {{ .Values.health.port }}
       targetPort: health
       protocol: TCP
-=======
-# TODO: populate once operator Deployment exists (hub#1371).
-# Skeleton: ClusterIP Service exposing port 8080 (metrics) + 8081 (health).
->>>>>>> distributed-core-2
