@@ -4,11 +4,8 @@ metadata:
   name: alertrules.distributed-core.dev
   annotations:
     "helm.sh/resource-policy": keep
-<<<<<<< HEAD
     # cert-manager injects caBundle here when conversion.strategy=Webhook is enabled.
     cert-manager.io/inject-ca-from: dcore-system/dcore-operator-serving-cert
-=======
->>>>>>> distributed-core-2
 spec:
   group: distributed-core.dev
   names:
@@ -19,30 +16,13 @@ spec:
     shortNames:
       - ar
       - dcar
-<<<<<<< HEAD
     categories: [distributed-core, dcore-ops]
-=======
->>>>>>> distributed-core-2
   scope: Namespaced
   versions:
     - name: v1alpha1
       served: true
       storage: true
       additionalPrinterColumns:
-<<<<<<< HEAD
-        - name: Metric
-          type: string
-          jsonPath: .spec.metric
-        - name: Threshold
-          type: number
-          jsonPath: .spec.threshold
-        - name: Severity
-          type: string
-          jsonPath: .spec.severity
-        - name: State
-          type: string
-          jsonPath: .status.state
-=======
         - name: Severity
           type: string
           jsonPath: .spec.severity
@@ -55,18 +35,14 @@ spec:
         - name: LastEvaluated
           type: date
           jsonPath: .status.lastEvaluated
->>>>>>> distributed-core-2
         - name: Age
           type: date
           jsonPath: .metadata.creationTimestamp
       schema:
         openAPIV3Schema:
           type: object
-<<<<<<< HEAD
           required:
             - spec
-=======
->>>>>>> distributed-core-2
           properties:
             apiVersion:
               type: string
@@ -77,54 +53,6 @@ spec:
             spec:
               type: object
               required:
-<<<<<<< HEAD
-                - metric
-                - operator
-                - threshold
-              properties:
-                metric:
-                  type: string
-                  description: Prometheus metric name or PromQL expression to evaluate.
-                operator:
-                  type: string
-                  enum: [">", ">=", "<", "<=", "==", "!="]
-                  description: Comparison operator applied to the metric value vs threshold.
-                threshold:
-                  type: number
-                  description: Numeric threshold value for the comparison.
-                duration:
-                  type: string
-                  description: "How long the condition must be true before firing, e.g. '5m'. Default: immediate."
-                  default: "0s"
-                severity:
-                  type: string
-                  enum: [info, warning, critical]
-                  default: warning
-                  description: Alert severity label propagated to fired Alert objects.
-                summary:
-                  type: string
-                  description: Human-readable summary of what the alert means.
-                runbookRef:
-                  type: object
-                  description: Optional Runbook to execute automatically when the alert fires.
-                  properties:
-                    name:
-                      type: string
-                    namespace:
-                      type: string
-            status:
-              type: object
-              properties:
-                state:
-                  type: string
-                  enum: [Inactive, Pending, Firing, Unknown]
-                lastEvaluatedAt:
-                  type: string
-                  format: date-time
-                lastFiredAt:
-                  type: string
-                  format: date-time
-=======
                 - severity
                 - category
                 - source
@@ -271,14 +199,12 @@ spec:
                 message:
                   type: string
                   description: Human-readable summary of the current evaluation result.
->>>>>>> distributed-core-2
                 observedGeneration:
                   type: integer
                 conditions:
                   type: array
                   items:
                     type: object
-<<<<<<< HEAD
                     required: [type, status, reason, message, lastTransitionTime]
                     properties:
                       type:
@@ -298,9 +224,3 @@ spec:
   # Pre-wired for future webhook conversion (hub#1318).
   conversion:
     strategy: None
-=======
-                    x-kubernetes-preserve-unknown-fields: true
-              x-kubernetes-preserve-unknown-fields: true
-      subresources:
-        status: {}
->>>>>>> distributed-core-2

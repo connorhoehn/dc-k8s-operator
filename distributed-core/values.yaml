@@ -1,8 +1,3 @@
-<<<<<<< HEAD
-# Umbrella values — override subchart values by prefixing with the subchart name.
-# Example: distributed-core-operator.image.tag=v1.2.3
-
-=======
 # Umbrella chart values — controls which subcharts are installed.
 # Override subchart values by nesting them under their chart name key.
 #
@@ -12,7 +7,6 @@
 #     --set distributed-core-operator.image.tag=v1.2.3
 
 # Subchart enable/disable flags (matched by `condition:` in Chart.yaml).
->>>>>>> distributed-core-2
 crds:
   enabled: true
 
@@ -21,56 +15,24 @@ operator:
 
 dashboard:
   enabled: true
-<<<<<<< HEAD
-=======
 
 # ElasticMQ — optional SQS-compatible in-cluster queue for dev/test.
-# Disabled by default (use AWS SQS in production).
-# When enabled, set AWS_ENDPOINT_URL=http://<release>-elasticmq:9324 in
-# consumer Pods to redirect SQS SDK calls to the in-cluster queue.
 elasticmq:
   enabled: false
-  # elasticmq chart values — see chart docs for full option list.
-  # Default: single queue named "default", no auth, port 9324.
   service:
     port: 9324
   persistence:
     enabled: false
 
 # Redis — optional in-cluster Redis for dev/test ResourceClaims.
-# Disabled by default (bring-your-own Redis in production).
-# When enabled, the operator's ResourceClaim provisioner will resolve
-# claims with resourceClassName=redis-bitnami to this Redis instance.
 redis:
   enabled: false
-  # bitnami/redis values (nested under "redis" key because of the chart name).
-  # Full option list: https://github.com/bitnami/charts/tree/main/bitnami/redis
   auth:
-    enabled: false       # disable auth for local dev; always enable in prod
+    enabled: false
   architecture: standalone
   master:
     persistence:
-      enabled: false     # in-memory for dev; set true + storageClass for prod
+      enabled: false
     resources:
       requests: { cpu: "100m", memory: "128Mi" }
       limits:   { cpu: "500m", memory: "256Mi" }
-
-# Subchart value overrides.
-# Keys must match the chart name (hyphens allowed in YAML keys).
-# See each subchart's values.yaml for the full option set.
-#
-# distributed-core-crds: {}
-#
-# distributed-core-operator:
-#   replicaCount: 1
-#   image:
-#     tag: latest
-#
-# distributed-core-dashboard:
-#   service:
-#     type: ClusterIP
-#   dashboard:
-#     tokenSecret: ""
-#   prometheus:
-#     enabled: false
->>>>>>> distributed-core-2

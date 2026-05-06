@@ -1,21 +1,13 @@
 apiVersion: apiextensions.k8s.io/v1
 kind: CustomResourceDefinition
 metadata:
-<<<<<<< HEAD
-  name: workloads.core.distributed.dev
+  name: workloads.distributed-core.dev
   annotations:
     "helm.sh/resource-policy": keep
     # cert-manager injects caBundle here when conversion.strategy=Webhook is enabled.
     cert-manager.io/inject-ca-from: dcore-system/dcore-operator-serving-cert
 spec:
-  group: core.distributed.dev
-=======
-  name: workloads.distributed-core.dev
-  annotations:
-    "helm.sh/resource-policy": keep
-spec:
   group: distributed-core.dev
->>>>>>> distributed-core-2
   names:
     kind: Workload
     listKind: WorkloadList
@@ -24,30 +16,13 @@ spec:
     shortNames:
       - wl
       - dcwl
-<<<<<<< HEAD
     categories: [distributed-core]
-=======
->>>>>>> distributed-core-2
   scope: Namespaced
   versions:
     - name: v1alpha1
       served: true
       storage: true
       additionalPrinterColumns:
-<<<<<<< HEAD
-        - name: Image
-          type: string
-          jsonPath: .spec.image
-        - name: Kind
-          type: string
-          jsonPath: .spec.kind
-        - name: Replicas
-          type: integer
-          jsonPath: .spec.replicas
-        - name: Ready
-          type: string
-          jsonPath: .status.conditions[?(@.type=="Ready")].status
-=======
         - name: Phase
           type: string
           jsonPath: .status.phase
@@ -60,18 +35,17 @@ spec:
         - name: Application
           type: string
           jsonPath: .spec.applicationRef.name
->>>>>>> distributed-core-2
+        - name: Kind
+          type: string
+          jsonPath: .spec.kind
         - name: Age
           type: date
           jsonPath: .metadata.creationTimestamp
       schema:
         openAPIV3Schema:
           type: object
-<<<<<<< HEAD
           required:
             - spec
-=======
->>>>>>> distributed-core-2
           properties:
             apiVersion:
               type: string
@@ -86,46 +60,11 @@ spec:
               properties:
                 image:
                   type: string
-<<<<<<< HEAD
-                  description: Container image reference, e.g. "my-app:1.2.3".
-                command:
-                  type: array
-                  items:
-                    type: string
-                args:
-                  type: array
-                  items:
-                    type: string
-=======
                   description: Container image reference (e.g. "my-app:1.0.0").
->>>>>>> distributed-core-2
                 replicas:
                   type: integer
                   minimum: 0
                   default: 1
-<<<<<<< HEAD
-                kind:
-                  type: string
-                  enum: [service, statefulService, oneShot, cron]
-                  default: service
-                  description: "Workload execution kind: service (Deployment), statefulService (StatefulSet), oneShot (Job), cron (CronJob)."
-                schedule:
-                  type: string
-                  description: Cron schedule expression. Required when kind=cron.
-                concurrencyPolicy:
-                  type: string
-                  enum: [Allow, Forbid, Replace]
-                  default: Forbid
-                  description: CronJob concurrency policy. Only applicable when kind=cron.
-                stateful:
-                  type: boolean
-                  description: "[DEPRECATED] Use kind=statefulService instead. Kept for v1alpha1 back-compat."
-                env:
-                  type: array
-                  items:
-                    type: object
-                    required: [name]
-=======
                   description: Desired number of replica pods.
                 resources:
                   type: array
@@ -158,7 +97,6 @@ spec:
                     type: object
                     required:
                       - name
->>>>>>> distributed-core-2
                     properties:
                       name:
                         type: string
@@ -167,66 +105,6 @@ spec:
                       valueFrom:
                         type: object
                         x-kubernetes-preserve-unknown-fields: true
-<<<<<<< HEAD
-                envFrom:
-                  type: array
-                  items:
-                    type: object
-                    x-kubernetes-preserve-unknown-fields: true
-                resources:
-                  type: object
-                  properties:
-                    requests:
-                      type: object
-                      properties:
-                        cpu:
-                          type: string
-                        memory:
-                          type: string
-                    limits:
-                      type: object
-                      properties:
-                        cpu:
-                          type: string
-                        memory:
-                          type: string
-                terminationGracePeriodSeconds:
-                  type: integer
-                  minimum: 0
-                probes:
-                  type: object
-                  x-kubernetes-preserve-unknown-fields: true
-                storage:
-                  type: object
-                  x-kubernetes-preserve-unknown-fields: true
-                availability:
-                  type: object
-                  description: PodDisruptionBudget configuration.
-                  properties:
-                    minAvailable:
-                      x-kubernetes-int-or-string: true
-                    maxUnavailable:
-                      x-kubernetes-int-or-string: true
-                placement:
-                  type: object
-                  description: Pod scheduling preferences.
-                  properties:
-                    zoneSpread:
-                      type: boolean
-                      description: Spread Pods across topology.kubernetes.io/zone.
-                    antiAffinity:
-                      type: string
-                      enum: [hard, soft]
-                      description: Pod anti-affinity mode. hard=requiredDuringScheduling, soft=preferred.
-            status:
-              type: object
-              properties:
-                observedGeneration:
-                  type: integer
-                childRef:
-                  type: object
-                  properties:
-=======
                 ports:
                   type: array
                   description: Container ports to expose via the managed Service.
@@ -341,13 +219,10 @@ spec:
                   properties:
                     apiVersion:
                       type: string
->>>>>>> distributed-core-2
                     kind:
                       type: string
                     name:
                       type: string
-<<<<<<< HEAD
-=======
                     namespace:
                       type: string
                   x-kubernetes-preserve-unknown-fields: true
@@ -363,12 +238,10 @@ spec:
                   type: integer
                 message:
                   type: string
->>>>>>> distributed-core-2
                 conditions:
                   type: array
                   items:
                     type: object
-<<<<<<< HEAD
                     required: [type, status, reason, message, lastTransitionTime]
                     properties:
                       type:
@@ -383,22 +256,14 @@ spec:
                       lastTransitionTime:
                         type: string
                         format: date-time
+              x-kubernetes-preserve-unknown-fields: true
       subresources:
         status: {}
         scale:
           # Enables `kubectl scale workload/<name>` and HPA integration.
           specReplicasPath: .spec.replicas
-          statusReplicasPath: .status.replicas
+          statusReplicasPath: .status.readyReplicas
   # Pre-wired for future webhook conversion (hub#1318).
   # To activate: change strategy to Webhook and add webhook.clientConfig.
   conversion:
     strategy: None
-=======
-                    x-kubernetes-preserve-unknown-fields: true
-              x-kubernetes-preserve-unknown-fields: true
-      subresources:
-        status: {}
-        scale:
-          specReplicasPath: .spec.replicas
-          statusReplicasPath: .status.readyReplicas
->>>>>>> distributed-core-2

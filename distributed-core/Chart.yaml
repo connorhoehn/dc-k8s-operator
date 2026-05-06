@@ -1,10 +1,12 @@
 apiVersion: v2
 name: distributed-core
-<<<<<<< HEAD
-description: Umbrella chart — installs CRDs, operator, and dashboard together
+description: >
+  Umbrella chart for the distributed-core platform. Installs CRDs, the operator,
+  and the dashboard in dependency order. Individual subcharts can be enabled or
+  disabled via condition flags in values.yaml.
 type: application
 version: 0.1.0
-appVersion: "0.1.0"
+appVersion: "0.14.2"
 keywords:
   - distributed-core
 home: https://github.com/distributed-core/distributed-core
@@ -12,27 +14,6 @@ sources:
   - https://github.com/distributed-core/distributed-core
 maintainers:
   - name: distributed-core
-dependencies:
-  - name: distributed-core-crds
-    version: ">=0.1.0"
-    repository: "file://../distributed-core-crds"
-    condition: crds.enabled
-  - name: distributed-core-operator
-    version: ">=0.1.0"
-    repository: "file://../distributed-core-operator"
-    condition: operator.enabled
-  - name: distributed-core-dashboard
-    version: ">=0.1.0"
-    repository: "file://../distributed-core-dashboard"
-    condition: dashboard.enabled
-=======
-description: >
-  Umbrella chart for the distributed-core platform. Installs CRDs, the operator,
-  and the dashboard in dependency order. Individual subcharts can be enabled or
-  disabled via condition flags in values.yaml.
-version: 0.1.0
-appVersion: "0.14.2"
-type: application
 
 dependencies:
   # CRDs must be installed before the operator starts, so the controller can
@@ -57,20 +38,13 @@ dependencies:
     condition: dashboard.enabled
 
   # ElasticMQ — optional SQS-compatible queue backend for dev environments.
-  # Disabled by default; replace the in-process SQS mock with this for
-  # realistic local testing. Not suitable for production.
-  # Requires: helm dep update ./helm/distributed-core
   - name: elasticmq
     version: ">=1.0.0"
     repository: "https://sqs.helm.charts.smartrecruiters.com"
     condition: elasticmq.enabled
 
   # Redis (bitnami) — optional ResourceClaim backend for dev environments.
-  # Disabled by default; bring-your-own Redis is preferred in production
-  # (set redis.enabled=false and point ResourceClaims at a managed service).
-  # Requires: helm dep update ./helm/distributed-core
   - name: redis
     version: ">=19.0.0 <21.0.0"
     repository: "https://charts.bitnami.com/bitnami"
     condition: redis.enabled
->>>>>>> distributed-core-2
