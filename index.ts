@@ -1,19 +1,13 @@
-// ControlPlaneServer removed — use K8s operator + Helm charts.
-// DependencyManager is deprecated — use Helm resource_deps / K8s init containers.
-export { DependencyManager } from './agent/DependencyManager';
-
-// K8s-native operator — exposed via src/controlplane/operator/index.ts
-export * from './operator/index';
-
-// Removed in k8s-cleanup wave — K8s-native replacements:
-// ControlPlaneConfig / ApiRouter / WebSocketBroadcaster / TokenManager  → K8s API server + ServiceAccount tokens
-// MetricsTimeSeriesStore / MetricsAggregator                            → Prometheus TSDB + recording rules
-// AlertHistory / AlertPipeline / WebhookSender                         → K8s Events + Alertmanager
-// PolicyEngine / AnomalyDetector / AutoScaler                          → PrometheusRule + ScalingPolicy CRs
-// TopologySnapshot / TopologyDiff                                       → kubectl get clustermembers.distributed-core.dev
-// ChaosController / ConfigController / RebalanceController              → ChaosPolicy CR / ConfigMap / rollout restart
-// ScalingController                                                     → kubectl scale / HPA / ScalingPolicy CR
-// ConsumerRegistry / ConsumerAgent / AgentProtocol / SidecarAgent       → Workload CR + operator lifecycle
-// ProcessManager                                                        → K8s Pod lifecycle
-// ManagedServiceOrchestrator / RedisServer / SqsHttpServer              → K8s StatefulSets + Helm subcharts
-// RunbookEngine                                                         → RunbookController creating K8s Jobs
+export { AlertHistory, Alert, AlertSeverity, AlertCategory } from './metrics/AlertHistory';
+// TopologySnapshot and TopologyDiff were removed in v0.14.2 — use kubectl get clustermembers.distributed-core.dev
+// ChaosController removed in v0.14.2 hub#1645 — use ChaosPolicy CR + operator reconciler
+// ConfigController removed in v0.14.2 hub#1645 — use ConfigMap/Secret K8s resources
+// RebalanceController removed in v0.14.2 hub#1645 — use kubectl rollout restart / ScalingPolicy CR
+// ScalingController removed in v0.14.2 hub#1645 — use kubectl scale / HPA / ScalingPolicy CR
+// consumers/** removed in v0.14.2 — use Workload CR + operator lifecycle
+// runbooks/** removed in v0.14.2 — use RunbookController creating K8s Jobs
+export { PolicyEngine, PolicyRule, PolicyCondition, PolicyAction, PolicyEvaluation } from './intelligence/PolicyEngine';
+export { AnomalyDetector, Anomaly, AnomalyDetectorConfig } from './intelligence/AnomalyDetector';
+export { AutoScaler, AutoScaleEvent, AutoScalerConfig } from './intelligence/AutoScaler';
+export { AlertPipeline, AlertRule, AlertRouting, AlertEvent } from './alerting/AlertPipeline';
+export { WebhookSender, WebhookPayload, WebhookResult, WebhookSenderConfig } from './alerting/WebhookSender';
