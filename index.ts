@@ -1,13 +1,5 @@
 export { AlertHistory, Alert, AlertSeverity, AlertCategory } from './metrics/AlertHistory';
-export {
-  TopologySnapshot,
-  ClusterTopologyGraph,
-  TopologyNode,
-  TopologyEdge,
-  TopologyZone,
-  TopologyRegion,
-} from './topology/TopologySnapshot';
-export { TopologyDiff, TopologyChange, TopologyChangeType } from './topology/TopologyDiff';
+// TopologySnapshot and TopologyDiff were removed in v0.14.2 — use kubectl get clustermembers.distributed-core.dev
 export { ChaosController, ChaosInjectRequest, ChaosStatus } from './operations/ChaosController';
 export { ConfigController, ConfigEntry, ConfigSnapshot } from './operations/ConfigController';
 export { RebalanceController, RebalanceEvent, RebalanceStatus } from './operations/RebalanceController';
