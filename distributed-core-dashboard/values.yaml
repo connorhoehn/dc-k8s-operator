@@ -18,11 +18,11 @@ dashboard:
 
 resources:
   requests:
-    memory: "128Mi"
-    cpu: "100m"
+    cpu: "50m"
+    memory: "64Mi"
   limits:
-    memory: "512Mi"
-    cpu: "500m"
+    cpu: "200m"
+    memory: "256Mi"
 
 # PodSecurity-compliant defaults (K8s restricted profile).
 # Override podSecurityContext or securityContext to relax if needed.
