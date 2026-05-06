@@ -1,6 +1,6 @@
 // src/controlplane/k8s/workload/PodSpecBuilder.ts
 //
-// Pure function: converts WorkloadSpec → corev1.PodSpec shape (hub#1528).
+// Pure function: converts WorkloadSpec → corev1.PodSpec shape (hub#1528, #1530).
 // No side effects, fully testable without a k8s cluster.
 
 import type { WorkloadSpec } from './types';
@@ -30,6 +30,37 @@ export interface K8sEnvFromSource {
   prefix?: string;
 }
 
+// ---------------------------------------------------------------------------
+// Security context types (hub#1530)
+// ---------------------------------------------------------------------------
+
+export interface K8sSeccompProfile {
+  type: 'RuntimeDefault' | 'Localhost' | 'Unconfined';
+  localhostProfile?: string;
+}
+
+export interface K8sCapabilities {
+  drop?: string[];
+  add?: string[];
+}
+
+export interface K8sContainerSecurityContext {
+  runAsNonRoot: true;
+  readOnlyRootFilesystem: true;
+  allowPrivilegeEscalation: false;
+  capabilities: K8sCapabilities;
+  seccompProfile: K8sSeccompProfile;
+}
+
+export interface K8sPodSecurityContext {
+  runAsNonRoot: true;
+  seccompProfile: K8sSeccompProfile;
+}
+
+// ---------------------------------------------------------------------------
+// Container / PodSpec types
+// ---------------------------------------------------------------------------
+
 export interface K8sContainer {
   name: string;
   image: string;
@@ -39,21 +70,35 @@ export interface K8sContainer {
   envFrom?: K8sEnvFromSource[];
   resources: K8sResourceRequirements;
   terminationMessagePolicy: 'File' | 'FallbackToLogsOnError';
-  // Probes injected by ProbeBuider (hub#1529)
   livenessProbe?: unknown;
   readinessProbe?: unknown;
   startupProbe?: unknown;
-  // Security context injected by hub#1530
-  securityContext?: unknown;
+  securityContext: K8sContainerSecurityContext;
 }
 
 export interface K8sPodSpec {
   terminationGracePeriodSeconds: number;
   containers: K8sContainer[];
-  // Security context injected by hub#1530
-  securityContext?: unknown;
+  securityContext: K8sPodSecurityContext;
   restartPolicy: 'Always' | 'OnFailure' | 'Never';
 }
+
+// ---------------------------------------------------------------------------
+// Default security contexts (hub#1530)
+// ---------------------------------------------------------------------------
+
+const CONTAINER_SECURITY_CONTEXT: K8sContainerSecurityContext = {
+  runAsNonRoot: true,
+  readOnlyRootFilesystem: true,
+  allowPrivilegeEscalation: false,
+  capabilities: { drop: ['ALL'] },
+  seccompProfile: { type: 'RuntimeDefault' },
+};
+
+const POD_SECURITY_CONTEXT: K8sPodSecurityContext = {
+  runAsNonRoot: true,
+  seccompProfile: { type: 'RuntimeDefault' },
+};
 
 // ---------------------------------------------------------------------------
 // Builder
@@ -67,6 +112,7 @@ export function buildPodSpec(workloadName: string, spec: WorkloadSpec): K8sPodSp
   return {
     terminationGracePeriodSeconds: spec.terminationGracePeriodSeconds ?? 30,
     restartPolicy: 'Always',
+    securityContext: POD_SECURITY_CONTEXT,
     containers: [buildContainer(workloadName, spec)],
   };
 }
@@ -92,6 +138,7 @@ function buildContainer(name: string, spec: WorkloadSpec): K8sContainer {
       limits: spec.resources?.limits,
     },
     terminationMessagePolicy: 'FallbackToLogsOnError',
+    securityContext: CONTAINER_SECURITY_CONTEXT,
     ...buildProbes(spec.probes),
   };
 }

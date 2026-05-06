@@ -79,4 +79,41 @@ describe('buildPodSpec (hub#1528)', () => {
     const pod = buildPodSpec('app', baseSpec());
     expect(pod.containers[0].terminationMessagePolicy).toBe('FallbackToLogsOnError');
   });
+
+  describe('security context defaults (hub#1530)', () => {
+    test('pod securityContext runAsNonRoot=true', () => {
+      const pod = buildPodSpec('app', baseSpec());
+      expect(pod.securityContext.runAsNonRoot).toBe(true);
+    });
+
+    test('pod securityContext seccompProfile=RuntimeDefault', () => {
+      const pod = buildPodSpec('app', baseSpec());
+      expect(pod.securityContext.seccompProfile.type).toBe('RuntimeDefault');
+    });
+
+    test('container securityContext runAsNonRoot=true', () => {
+      const pod = buildPodSpec('app', baseSpec());
+      expect(pod.containers[0].securityContext.runAsNonRoot).toBe(true);
+    });
+
+    test('container securityContext readOnlyRootFilesystem=true', () => {
+      const pod = buildPodSpec('app', baseSpec());
+      expect(pod.containers[0].securityContext.readOnlyRootFilesystem).toBe(true);
+    });
+
+    test('container securityContext allowPrivilegeEscalation=false', () => {
+      const pod = buildPodSpec('app', baseSpec());
+      expect(pod.containers[0].securityContext.allowPrivilegeEscalation).toBe(false);
+    });
+
+    test('container securityContext capabilities.drop=ALL', () => {
+      const pod = buildPodSpec('app', baseSpec());
+      expect(pod.containers[0].securityContext.capabilities.drop).toContain('ALL');
+    });
+
+    test('container securityContext seccompProfile=RuntimeDefault', () => {
+      const pod = buildPodSpec('app', baseSpec());
+      expect(pod.containers[0].securityContext.seccompProfile.type).toBe('RuntimeDefault');
+    });
+  });
 });
