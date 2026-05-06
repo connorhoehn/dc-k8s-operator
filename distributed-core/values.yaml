@@ -16,6 +16,19 @@ operator:
 dashboard:
   enabled: true
 
+# ElasticMQ — optional SQS-compatible in-cluster queue for dev/test.
+# Disabled by default (use AWS SQS in production).
+# When enabled, set AWS_ENDPOINT_URL=http://<release>-elasticmq:9324 in
+# consumer Pods to redirect SQS SDK calls to the in-cluster queue.
+elasticmq:
+  enabled: false
+  # elasticmq chart values — see chart docs for full option list.
+  # Default: single queue named "default", no auth, port 9324.
+  service:
+    port: 9324
+  persistence:
+    enabled: false
+
 # Redis — optional in-cluster Redis for dev/test ResourceClaims.
 # Disabled by default (bring-your-own Redis in production).
 # When enabled, the operator's ResourceClaim provisioner will resolve
