@@ -1,3 +1,9 @@
+/**
+ * @deprecated since v0.14.2 — RunbookEngine and the step library (ScaleStep,
+ * RebalanceStep, WaitStep, ConditionalStep) are replaced by the RunbookController
+ * which creates K8s Jobs from Runbook CRs (hub#R2 + R7). Files will be removed
+ * in hub#1647.
+ */
 import { EventEmitter } from 'events';
 
 export interface RunbookDefinition {

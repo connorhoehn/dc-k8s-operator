@@ -1,3 +1,9 @@
+/**
+ * @deprecated since v0.14.2 — MockResourceProvider and ResourceCatalog are
+ * replaced by the ResourceClaim CR + ResourceClass CR provisioner pattern
+ * (distributed-core.dev/v1alpha1). Provision real resources via the operator.
+ * Files will be removed in hub#1651.
+ */
 import { ResourceInstance, ResourceStatus, Application, ResourceSize } from './types';
 import { RESOURCE_CATALOG } from './ResourceCatalog';
 import { randomBytes } from 'node:crypto';

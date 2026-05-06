@@ -1,3 +1,4 @@
+/** @deprecated since v0.14.2 — see MockResourceProvider.ts for the removal note. */
 import { ResourceTypeDefinition } from './types';
 
 export const RESOURCE_CATALOG: ResourceTypeDefinition[] = [

@@ -1,3 +1,9 @@
+/**
+ * @deprecated since v0.14.2 — ConsumerRegistry, ConsumerAgent, and AgentProtocol
+ * are replaced by K8s-native workload lifecycle via the Workload CR and operator.
+ * If a ConsumerGroup CR is needed for grouped consumer management, file a follow-up.
+ * Files will be removed in hub#1649.
+ */
 import { EventEmitter } from 'events';
 import { AgentStatus, AgentRegistration } from './AgentProtocol';
 

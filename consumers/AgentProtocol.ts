@@ -1,3 +1,4 @@
+/** @deprecated since v0.14.2 — see ConsumerRegistry.ts for the removal note. */
 export interface JsonRpcRequest {
   jsonrpc: '2.0';
   id: string | number;
