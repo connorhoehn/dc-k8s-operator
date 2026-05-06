@@ -1,0 +1,110 @@
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: workloads.distributed-core.dev
+  annotations:
+    "helm.sh/resource-policy": keep
+spec:
+  group: distributed-core.dev
+  names:
+    kind: Workload
+    listKind: WorkloadList
+    plural: workloads
+    singular: workload
+    shortNames:
+      - dcwl
+  scope: Namespaced
+  versions:
+    - name: v1alpha1
+      served: true
+      storage: true
+      additionalPrinterColumns:
+        - name: Phase
+          type: string
+          jsonPath: .status.phase
+        - name: Pipeline
+          type: string
+          jsonPath: .spec.pipelineRef.name
+        - name: Cluster
+          type: string
+          jsonPath: .spec.clusterRef.name
+        - name: Age
+          type: date
+          jsonPath: .metadata.creationTimestamp
+      schema:
+        openAPIV3Schema:
+          type: object
+          properties:
+            apiVersion:
+              type: string
+            kind:
+              type: string
+            metadata:
+              type: object
+            spec:
+              type: object
+              properties:
+                pipelineRef:
+                  type: object
+                  properties:
+                    name:
+                      type: string
+                  required:
+                    - name
+                clusterRef:
+                  type: object
+                  properties:
+                    name:
+                      type: string
+                  required:
+                    - name
+                concurrency:
+                  type: integer
+                  minimum: 1
+                  default: 1
+                  description: Max concurrent pipeline executions for this workload.
+                retryPolicy:
+                  type: object
+                  properties:
+                    maxAttempts:
+                      type: integer
+                      minimum: 1
+                      maximum: 10
+                    backoffSeconds:
+                      type: integer
+                      minimum: 0
+                  x-kubernetes-preserve-unknown-fields: true
+                params:
+                  type: object
+                  x-kubernetes-preserve-unknown-fields: true
+              x-kubernetes-preserve-unknown-fields: true
+            status:
+              type: object
+              properties:
+                phase:
+                  type: string
+                  description: "Current phase: Pending, Running, Succeeded, Failed."
+                  enum:
+                    - Pending
+                    - Running
+                    - Succeeded
+                    - Failed
+                    - Unknown
+                startTime:
+                  type: string
+                  format: date-time
+                completionTime:
+                  type: string
+                  format: date-time
+                attempts:
+                  type: integer
+                message:
+                  type: string
+                conditions:
+                  type: array
+                  items:
+                    type: object
+                    x-kubernetes-preserve-unknown-fields: true
+              x-kubernetes-preserve-unknown-fields: true
+      subresources:
+        status: {}

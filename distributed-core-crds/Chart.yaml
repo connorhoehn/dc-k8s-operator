@@ -1,0 +1,8 @@
+apiVersion: v2
+name: distributed-core-crds
+description: CustomResourceDefinitions for the distributed-core platform
+version: 0.1.0
+appVersion: "v1alpha1"
+type: application
+# CRD charts should be installed before the operator chart.
+# helm install dcore-crds ./helm/distributed-core-crds
