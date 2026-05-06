@@ -1,48 +1,19 @@
-export { ControlPlaneServer, ControlPlaneContext } from './ControlPlaneServer';
-export {
-  ControlPlaneConfig,
-  ResolvedControlPlaneConfig,
-  resolveControlPlaneConfig,
-} from './ControlPlaneConfig';
-// TokenManager is deprecated — use Kubernetes ServiceAccount token projection or OIDC.
-// The class is kept for one minor release. Export removed as of v0.14.x (hub#1469).
-// @deprecated
-export { ApiRouter, sendJson, readBody, RouteHandler, RouteParams } from './api/ApiRouter';
-export { WebSocketBroadcaster } from './realtime/WebSocketBroadcaster';
-// MetricsTimeSeriesStore + MetricsAggregator removed — use Prometheus TSDB + PromQL recording rules.
-// AlertHistory removed in k8s-cleanup wave — use K8s Events + Alertmanager.
-export {
-  TopologySnapshot,
-  ClusterTopologyGraph,
-  TopologyNode,
-  TopologyEdge,
-  TopologyZone,
-  TopologyRegion,
-} from './topology/TopologySnapshot';
-export { TopologyDiff, TopologyChange, TopologyChangeType } from './topology/TopologyDiff';
-export { ChaosController, ChaosInjectRequest, ChaosStatus } from './operations/ChaosController';
-export { ConfigController, ConfigEntry, ConfigSnapshot } from './operations/ConfigController';
-export { RebalanceController, RebalanceEvent, RebalanceStatus } from './operations/RebalanceController';
-export { ScalingController, ScalingRecommendation, ScalingIntent } from './operations/ScalingController';
-export { ConsumerRegistry, ConsumerEntry } from './consumers/ConsumerRegistry';
-export { ConsumerAgent } from './consumers/ConsumerAgent';
-export {
-  AgentRegistration,
-  AgentStatus,
-  AgentHealthReport,
-  JsonRpcRequest,
-  JsonRpcResponse,
-  JsonRpcNotification,
-  AGENT_METHODS,
-  CONTROL_METHODS,
-} from './consumers/AgentProtocol';
-export { SidecarAgent, SidecarConfig } from './agent/SidecarAgent';
-export { ProcessManager } from './agent/ProcessManager';
+// ControlPlaneServer removed — use K8s operator + Helm charts.
+// DependencyManager is deprecated — use Helm resource_deps / K8s init containers.
 export { DependencyManager } from './agent/DependencyManager';
-export { ManagedServiceOrchestrator, ManagedServicesConfig, ServiceInfo } from './services/ManagedServiceOrchestrator';
-export { RedisServer, RedisServerConfig } from './services/redis/RedisServer';
-export { SqsHttpServer, SqsServerConfig } from './services/sqs/SqsHttpServer';
-export { LockHttpServer, LockServerConfig } from './services/locks/LockHttpServer';
-// PolicyEngine, AnomalyDetector, AutoScaler removed in k8s-cleanup wave — use PrometheusRule + ScalingPolicy CRs.
-export { RunbookEngine, RunbookDefinition, RunbookStep, RunbookExecution, StepResult } from './runbooks/RunbookEngine';
-// AlertPipeline + WebhookSender removed in k8s-cleanup wave — use Alertmanager routes + receivers.
+
+// K8s-native operator — exposed via src/controlplane/operator/index.ts
+export * from './operator/index';
+
+// Removed in k8s-cleanup wave — K8s-native replacements:
+// ControlPlaneConfig / ApiRouter / WebSocketBroadcaster / TokenManager  → K8s API server + ServiceAccount tokens
+// MetricsTimeSeriesStore / MetricsAggregator                            → Prometheus TSDB + recording rules
+// AlertHistory / AlertPipeline / WebhookSender                         → K8s Events + Alertmanager
+// PolicyEngine / AnomalyDetector / AutoScaler                          → PrometheusRule + ScalingPolicy CRs
+// TopologySnapshot / TopologyDiff                                       → kubectl get clustermembers.distributed-core.dev
+// ChaosController / ConfigController / RebalanceController              → ChaosPolicy CR / ConfigMap / rollout restart
+// ScalingController                                                     → kubectl scale / HPA / ScalingPolicy CR
+// ConsumerRegistry / ConsumerAgent / AgentProtocol / SidecarAgent       → Workload CR + operator lifecycle
+// ProcessManager                                                        → K8s Pod lifecycle
+// ManagedServiceOrchestrator / RedisServer / SqsHttpServer              → K8s StatefulSets + Helm subcharts
+// RunbookEngine                                                         → RunbookController creating K8s Jobs
