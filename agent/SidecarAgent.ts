@@ -128,7 +128,7 @@ export class SidecarAgent extends EventEmitter {
       name: this.config.name,
       project: this.config.project,
       version: this.config.version,
-      capabilities: this.config.capabilities ?? ['scale', 'restart', 'update-dependency'],
+      capabilities: this.config.capabilities ?? ['update-dependency'],
       startScript: this.config.startScript,
       processCount: this.processManager?.count ?? 0,
     };
@@ -190,64 +190,12 @@ export class SidecarAgent extends EventEmitter {
 
   private async handleCommand(req: JsonRpcRequest): Promise<void> {
     switch (req.method) {
-      case CONTROL_METHODS.SCALE:
-        await this.handleScale(req);
-        break;
-      case CONTROL_METHODS.RESTART:
-        await this.handleRestart(req);
-        break;
       case CONTROL_METHODS.UPDATE_DEPENDENCY:
         await this.handleUpdateDependency(req);
         break;
       default:
         this.send(makeErrorResponse(req.id, RPC_ERRORS.METHOD_NOT_FOUND));
     }
-  }
-
-  private async handleScale(req: JsonRpcRequest): Promise<void> {
-    if (!this.processManager) {
-      this.send(makeErrorResponse(req.id, { code: -32001, message: 'No startScript configured' }));
-      return;
-    }
-
-    const params = req.params as { targetCount?: number; graceful?: boolean } | undefined;
-    if (!params || typeof params.targetCount !== 'number') {
-      this.send(makeErrorResponse(req.id, RPC_ERRORS.INVALID_PARAMS));
-      return;
-    }
-
-    const previousCount = this.processManager.count;
-    const { added, removed } = await this.processManager.scaleTo(params.targetCount);
-
-    this.send(makeResponse(req.id, {
-      previousCount,
-      newCount: this.processManager.count,
-      pidsAdded: added,
-      pidsStopped: removed,
-    }));
-  }
-
-  private async handleRestart(req: JsonRpcRequest): Promise<void> {
-    if (!this.processManager) {
-      this.send(makeErrorResponse(req.id, { code: -32001, message: 'No startScript configured' }));
-      return;
-    }
-
-    const params = req.params as { rolling?: boolean; signal?: string } | undefined;
-    const signal = (params?.signal ?? 'SIGTERM') as NodeJS.Signals;
-    const start = Date.now();
-
-    const count = this.processManager.count;
-    await this.processManager.stopAll(signal);
-
-    for (let i = 0; i < count; i++) {
-      this.processManager.spawn();
-    }
-
-    this.send(makeResponse(req.id, {
-      restarted: count,
-      duration: Date.now() - start,
-    }));
   }
 
   private async handleUpdateDependency(req: JsonRpcRequest): Promise<void> {
