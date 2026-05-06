@@ -1,0 +1,139 @@
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: resourceclaims.distributed-core.dev
+  annotations:
+    "helm.sh/resource-policy": keep
+    # cert-manager injects caBundle here when conversion.strategy=Webhook is enabled.
+    cert-manager.io/inject-ca-from: dcore-system/dcore-operator-serving-cert
+spec:
+  group: distributed-core.dev
+  names:
+    kind: ResourceClaim
+    listKind: ResourceClaimList
+    plural: resourceclaims
+    singular: resourceclaim
+    shortNames:
+      - rc
+      - dcrc
+  scope: Namespaced
+  versions:
+    - name: v1alpha1
+      served: true
+      storage: true
+      additionalPrinterColumns:
+        - name: Kind
+          type: string
+          jsonPath: .spec.kind
+        - name: Size
+          type: string
+          jsonPath: .spec.size
+        - name: Phase
+          type: string
+          jsonPath: .status.phase
+        - name: Age
+          type: date
+          jsonPath: .metadata.creationTimestamp
+      schema:
+        openAPIV3Schema:
+          type: object
+          required:
+            - spec
+          properties:
+            apiVersion:
+              type: string
+            kind:
+              type: string
+            metadata:
+              type: object
+            spec:
+              type: object
+              required:
+                - kind
+              # ── CEL validation rules ──────────────────────────────────────────
+              x-kubernetes-validations:
+                # spec.kind is immutable after creation.
+                - rule: "!has(oldSelf.kind) || self.kind == oldSelf.kind"
+                  message: "spec.kind is immutable"
+                  reason: FieldValueForbidden
+                # Each consumer entry must supply a serviceAccountName.
+                - rule: >
+                    !has(self.consumers) || self.consumers.all(c,
+                      has(c.serviceAccountName) && c.serviceAccountName != '')
+                  message: "each consumer must specify a non-empty serviceAccountName"
+                  reason: FieldValueRequired
+              properties:
+                kind:
+                  type: string
+                  enum: [redis, postgres, sqs, kafka]
+                  description: Type of managed resource. Immutable after creation.
+                size:
+                  type: string
+                  enum: [small, medium, large]
+                  default: small
+                  description: |
+                    Resource size tier:
+                    - small:  256 MiB RAM, 1 Gi storage (dev / test)
+                    - medium: 1 Gi RAM, 10 Gi storage (staging)
+                    - large:  4 Gi RAM, 50 Gi storage (production)
+                consumers:
+                  type: array
+                  description: |
+                    ServiceAccounts that are allowed to use this resource.
+                    All consumers must reside in the same namespace as the ResourceClaim.
+                  items:
+                    type: object
+                    required:
+                      - serviceAccountName
+                    properties:
+                      serviceAccountName:
+                        type: string
+                        minLength: 1
+                        description: Name of the ServiceAccount in the same namespace.
+                      namespace:
+                        type: string
+                        description: >
+                          Must equal the ResourceClaim's own namespace (same-namespace rule).
+                          Defaults to the ResourceClaim namespace when omitted.
+                    # Consumer namespace must match the CR namespace (CEL).
+                    x-kubernetes-validations:
+                      - rule: "!has(self.namespace) || self.namespace == ''"
+                        message: "consumer.namespace is not allowed; consumers must be in the same namespace as the ResourceClaim"
+                        reason: FieldValueForbidden
+                workload:
+                  type: string
+                  description: Name of the owning Workload CR (legacy field; prefer consumers[]).
+            status:
+              type: object
+              properties:
+                phase:
+                  type: string
+                  enum: [Pending, Bound, Lost, Released]
+                connectionString:
+                  type: string
+                  description: Connection string written by the ResourceClaimController once provisioned.
+                observedGeneration:
+                  type: integer
+                conditions:
+                  type: array
+                  items:
+                    type: object
+                    required: [type, status, reason, message, lastTransitionTime]
+                    properties:
+                      type:
+                        type: string
+                      status:
+                        type: string
+                        enum: [True, False, Unknown]
+                      reason:
+                        type: string
+                      message:
+                        type: string
+                      lastTransitionTime:
+                        type: string
+                        format: date-time
+      subresources:
+        status: {}
+  # Pre-wired for future webhook conversion (hub#1318).
+  conversion:
+    strategy: None
