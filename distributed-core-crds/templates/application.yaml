@@ -12,6 +12,7 @@ spec:
     plural: applications
     singular: application
     shortNames:
+      - app
       - dcapp
   scope: Namespaced
   versions:
@@ -19,15 +20,18 @@ spec:
       served: true
       storage: true
       additionalPrinterColumns:
-        - name: Ready
+        - name: Phase
           type: string
-          jsonPath: .status.ready
+          jsonPath: .status.phase
         - name: Replicas
           type: integer
           jsonPath: .spec.replicas
         - name: Image
           type: string
           jsonPath: .spec.image
+        - name: Ready
+          type: string
+          jsonPath: .status.ready
         - name: Age
           type: date
           jsonPath: .metadata.creationTimestamp

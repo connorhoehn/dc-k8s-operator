@@ -12,6 +12,7 @@ spec:
     plural: resourceclaims
     singular: resourceclaim
     shortNames:
+      - rc
       - dcrc
   scope: Namespaced
   versions:
@@ -19,12 +20,15 @@ spec:
       served: true
       storage: true
       additionalPrinterColumns:
-        - name: Resource
-          type: string
-          jsonPath: .spec.resourceKind
         - name: Phase
           type: string
           jsonPath: .status.phase
+        - name: Class
+          type: string
+          jsonPath: .spec.resourceKind
+        - name: Size
+          type: string
+          jsonPath: .spec.capacity.size
         - name: Bound
           type: string
           jsonPath: .status.boundRef.name
