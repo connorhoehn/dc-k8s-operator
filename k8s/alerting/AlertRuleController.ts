@@ -17,11 +17,11 @@
 //   - alertEvalIntervalMs (default 30 s) controls how often rules are evaluated.
 //   - Rules that are Pending requeue at a shorter interval to detect expiry.
 
-import { Controller, type ReconcileOutcome, type ReconcileRequest } from './Controller';
-import type { ControllerOptions } from './Controller';
+import { Controller, type ReconcileOutcome, type ReconcileRequest } from '../operator/Controller';
+import type { ControllerOptions } from '../operator/Controller';
 import type { ObjectApplier } from '../workload/types';
-import { EventRecorder } from './EventRecorder';
-import { FINALIZER } from './Finalizers';
+import { EventRecorder } from '../operator/EventRecorder';
+import { FINALIZER } from '../operator/Finalizers';
 
 void FINALIZER; // imported for reference; finalizer not applied to AlertRule
 

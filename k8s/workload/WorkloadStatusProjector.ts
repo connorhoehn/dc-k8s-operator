@@ -5,7 +5,7 @@
 // Separating the projection logic allows independent testing without a full
 // reconcile cycle.
 
-import type { ObjectApplier, K8sObject } from '../workload/types';
+import type { ObjectApplier, K8sObject } from './types';
 
 const WORKLOAD_API_VERSION = 'core.distributed.dev/v1alpha1';
 

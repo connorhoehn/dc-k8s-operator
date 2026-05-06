@@ -7,10 +7,10 @@
 //   - Service provisioning alongside the compute object
 //   - Requeue-after on partial failure
 
-import { Controller, ControllerOptions, ReconcileRequest, ReconcileOutcome } from './Controller';
-import { buildDeployment } from '../workload/DeploymentGenerator';
-import { buildStatefulSet } from '../workload/StatefulSetGenerator';
-import type { K8sObject, Workload } from '../workload/types';
+import { Controller, ControllerOptions, ReconcileRequest, ReconcileOutcome } from '../operator/Controller';
+import { buildDeployment } from './DeploymentGenerator';
+import { buildStatefulSet } from './StatefulSetGenerator';
+import type { K8sObject, Workload } from './types';
 
 const WORKLOAD_API_VERSION = 'core.distributed.dev/v1alpha1';
 const FIELD_MANAGER = 'distributed-core-operator';

@@ -10,7 +10,7 @@
 // Design follows the Controller base class. Inject an ObjectApplier; the real
 // implementation passes a K8s API client wrapper; tests pass InMemoryObjectApplier.
 
-import { Controller, ControllerOptions, ReconcileRequest, ReconcileOutcome } from './Controller';
+import { Controller, ControllerOptions, ReconcileRequest, ReconcileOutcome } from '../operator/Controller';
 import type { K8sObject } from '../workload/types';
 
 const APP_API_VERSION = 'core.distributed.dev/v1alpha1';

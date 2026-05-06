@@ -12,10 +12,10 @@
 // Emits reason='AnomalyDetected' Warning Event when an anomaly is first detected.
 // Emits reason='AnomalyResolved' Normal Event when the condition clears.
 
-import { Controller, type ReconcileOutcome, type ReconcileRequest } from './Controller';
-import type { ControllerOptions } from './Controller';
+import { Controller, type ReconcileOutcome, type ReconcileRequest } from '../operator/Controller';
+import type { ControllerOptions } from '../operator/Controller';
 import type { ObjectApplier } from '../workload/types';
-import { EventRecorder } from './EventRecorder';
+import { EventRecorder } from '../operator/EventRecorder';
 
 const ANOMALY_RULE_API = 'core.distributed.dev/v1alpha1';
 const DEFAULT_EVAL_INTERVAL_MS = 30_000;

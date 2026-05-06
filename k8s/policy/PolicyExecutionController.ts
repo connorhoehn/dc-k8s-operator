@@ -17,8 +17,8 @@
 //
 // Idempotent: reconciles already in Succeeded/Failed are no-ops.
 
-import { Controller, type ReconcileOutcome, type ReconcileRequest } from './Controller';
-import type { ControllerOptions } from './Controller';
+import { Controller, type ReconcileOutcome, type ReconcileRequest } from '../operator/Controller';
+import type { ControllerOptions } from '../operator/Controller';
 import type { ObjectApplier } from '../workload/types';
 import type { PolicyCache } from './PolicyController';
 

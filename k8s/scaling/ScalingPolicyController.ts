@@ -8,11 +8,11 @@
 //   spec.mode = 'manual' → patch Workload.spec.replicas to spec.replicas (or minReplicas ?? 1)
 //   spec.mode = 'hpa'    → create/update autoscaling/v2.HorizontalPodAutoscaler
 
-import { Controller, type ReconcileOutcome, type ReconcileRequest } from './Controller';
-import type { ControllerOptions } from './Controller';
+import { Controller, type ReconcileOutcome, type ReconcileRequest } from '../operator/Controller';
+import type { ControllerOptions } from '../operator/Controller';
 import type { ObjectApplier } from '../workload/types';
-import type { ScalingPolicy } from '../scaling/types';
-import { buildHpa } from '../scaling/HpaBuilder';
+import type { ScalingPolicy } from './types';
+import { buildHpa } from './HpaBuilder';
 
 const SCALING_POLICY_API_VERSION = 'core.distributed.dev/v1alpha1';
 const WORKLOAD_API_VERSION = 'core.distributed.dev/v1alpha1';

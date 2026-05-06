@@ -11,8 +11,8 @@
 // No side effects: this controller only reads and caches. PolicyExecutionController
 // fires the action when a trigger arrives.
 
-import { Controller, type ReconcileOutcome, type ReconcileRequest } from './Controller';
-import type { ControllerOptions } from './Controller';
+import { Controller, type ReconcileOutcome, type ReconcileRequest } from '../operator/Controller';
+import type { ControllerOptions } from '../operator/Controller';
 import type { ObjectApplier } from '../workload/types';
 
 const POLICY_API_VERSION = 'core.distributed.dev/v1alpha1';

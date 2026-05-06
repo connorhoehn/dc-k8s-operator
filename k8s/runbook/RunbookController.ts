@@ -10,8 +10,8 @@
 // No side effects: this controller only reads and validates — it never creates
 // child objects. RunbookExecutionController is responsible for spawning Jobs.
 
-import { Controller, type ReconcileOutcome, type ReconcileRequest } from './Controller';
-import type { ControllerOptions } from './Controller';
+import { Controller, type ReconcileOutcome, type ReconcileRequest } from '../operator/Controller';
+import type { ControllerOptions } from '../operator/Controller';
 import type { ObjectApplier } from '../workload/types';
 
 const RUNBOOK_API_VERSION = 'core.distributed.dev/v1alpha1';
