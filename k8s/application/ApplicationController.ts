@@ -13,11 +13,11 @@
 import { Controller, ControllerOptions, ReconcileRequest, ReconcileOutcome } from '../operator/Controller';
 import type { K8sObject } from '../workload/types';
 
-const APP_API_VERSION = 'core.distributed.dev/v1alpha1';
-const APP_FINALIZER = 'core.distributed.dev/application-protection';
+const APP_API_VERSION = 'distributed-core.dev/v1alpha1';
+const APP_FINALIZER = 'distributed-core.dev/application-protection';
 
 export interface Application {
-  apiVersion: 'core.distributed.dev/v1alpha1';
+  apiVersion: 'distributed-core.dev/v1alpha1';
   kind: 'Application';
   metadata: {
     name: string;
@@ -123,11 +123,11 @@ export class ApplicationController extends Controller {
         namespace: '',
         labels: {
           'app.kubernetes.io/managed-by': 'distributed-core-operator',
-          'core.distributed.dev/application': app.metadata.name,
-          ...(app.spec.owner ? { 'core.distributed.dev/owner': app.spec.owner } : {}),
+          'distributed-core.dev/application': app.metadata.name,
+          ...(app.spec.owner ? { 'distributed-core.dev/owner': app.spec.owner } : {}),
         },
         annotations: {
-          'core.distributed.dev/application-ref': `${app.metadata.namespace}/${app.metadata.name}`,
+          'distributed-core.dev/application-ref': `${app.metadata.namespace}/${app.metadata.name}`,
         },
       },
     } as K8sObject);
@@ -146,7 +146,7 @@ export class ApplicationController extends Controller {
         namespace: nsName,
         labels: {
           'app.kubernetes.io/managed-by': 'distributed-core-operator',
-          'core.distributed.dev/application': app.metadata.name,
+          'distributed-core.dev/application': app.metadata.name,
         },
       },
     } as K8sObject);

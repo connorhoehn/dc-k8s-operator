@@ -12,14 +12,14 @@ describe('ApplicationController', () => {
     controller = new ApplicationController({
       name: 'application',
       applier,
-      apiVersion: 'core.distributed.dev/v1alpha1',
+      apiVersion: 'distributed-core.dev/v1alpha1',
       kind: 'Application',
     });
   });
 
   test('reconcile adds finalizer when missing', async () => {
     const app: Application = {
-      apiVersion: 'core.distributed.dev/v1alpha1',
+      apiVersion: 'distributed-core.dev/v1alpha1',
       kind: 'Application',
       metadata: {
         name: 'my-app',
@@ -31,7 +31,7 @@ describe('ApplicationController', () => {
     applier.seed(app);
 
     await controller.reconcile({
-      apiVersion: 'core.distributed.dev/v1alpha1',
+      apiVersion: 'distributed-core.dev/v1alpha1',
       kind: 'Application',
       namespace: 'default',
       name: 'my-app',
@@ -42,26 +42,26 @@ describe('ApplicationController', () => {
     );
     expect(updated.length).toBeGreaterThan(0);
     expect((updated[0] as Application).metadata.finalizers).toContain(
-      'core.distributed.dev/application-protection'
+      'distributed-core.dev/application-protection'
     );
   });
 
   test('reconcile creates namespace for Application', async () => {
     const app: Application = {
-      apiVersion: 'core.distributed.dev/v1alpha1',
+      apiVersion: 'distributed-core.dev/v1alpha1',
       kind: 'Application',
       metadata: {
         name: 'test-app',
         namespace: 'default',
         uid: 'app-456',
-        finalizers: ['core.distributed.dev/application-protection'],
+        finalizers: ['distributed-core.dev/application-protection'],
       },
       spec: {},
     };
     applier.seed(app);
 
     await controller.reconcile({
-      apiVersion: 'core.distributed.dev/v1alpha1',
+      apiVersion: 'distributed-core.dev/v1alpha1',
       kind: 'Application',
       namespace: 'default',
       name: 'test-app',
@@ -74,19 +74,19 @@ describe('ApplicationController', () => {
 
   test('reconcile creates ServiceAccount in app namespace', async () => {
     const app: Application = {
-      apiVersion: 'core.distributed.dev/v1alpha1',
+      apiVersion: 'distributed-core.dev/v1alpha1',
       kind: 'Application',
       metadata: {
         name: 'with-sa',
         namespace: 'default',
-        finalizers: ['core.distributed.dev/application-protection'],
+        finalizers: ['distributed-core.dev/application-protection'],
       },
       spec: {},
     };
     applier.seed(app);
 
     await controller.reconcile({
-      apiVersion: 'core.distributed.dev/v1alpha1',
+      apiVersion: 'distributed-core.dev/v1alpha1',
       kind: 'Application',
       namespace: 'default',
       name: 'with-sa',
@@ -101,7 +101,7 @@ describe('ApplicationController', () => {
 
   test('reconcile returns not-found outcome when Application deleted', async () => {
     const outcome = await controller.reconcile({
-      apiVersion: 'core.distributed.dev/v1alpha1',
+      apiVersion: 'distributed-core.dev/v1alpha1',
       kind: 'Application',
       namespace: 'default',
       name: 'missing',
@@ -111,13 +111,13 @@ describe('ApplicationController', () => {
 
   test('handleDeletion removes finalizer after draining workloads', async () => {
     const app: Application = {
-      apiVersion: 'core.distributed.dev/v1alpha1',
+      apiVersion: 'distributed-core.dev/v1alpha1',
       kind: 'Application',
       metadata: {
         name: 'to-delete',
         namespace: 'default',
         deletionTimestamp: new Date().toISOString(),
-        finalizers: ['core.distributed.dev/application-protection'],
+        finalizers: ['distributed-core.dev/application-protection'],
       },
       spec: {
         workloads: ['wl-1', 'wl-2'],
@@ -126,7 +126,7 @@ describe('ApplicationController', () => {
     applier.seed(app);
 
     await controller.reconcile({
-      apiVersion: 'core.distributed.dev/v1alpha1',
+      apiVersion: 'distributed-core.dev/v1alpha1',
       kind: 'Application',
       namespace: 'default',
       name: 'to-delete',
@@ -140,25 +140,25 @@ describe('ApplicationController', () => {
       (o: K8sObject) => o.kind === 'Application' && o.metadata.name === 'to-delete'
     );
     const finalizers = (updated[updated.length - 1] as Application).metadata.finalizers ?? [];
-    expect(finalizers).not.toContain('core.distributed.dev/application-protection');
+    expect(finalizers).not.toContain('distributed-core.dev/application-protection');
   });
 
   test('reconcile patches status with observedGeneration', async () => {
     const app: Application = {
-      apiVersion: 'core.distributed.dev/v1alpha1',
+      apiVersion: 'distributed-core.dev/v1alpha1',
       kind: 'Application',
       metadata: {
         name: 'status-app',
         namespace: 'default',
         generation: 5,
-        finalizers: ['core.distributed.dev/application-protection'],
+        finalizers: ['distributed-core.dev/application-protection'],
       },
       spec: {},
     };
     applier.seed(app);
 
     await controller.reconcile({
-      apiVersion: 'core.distributed.dev/v1alpha1',
+      apiVersion: 'distributed-core.dev/v1alpha1',
       kind: 'Application',
       namespace: 'default',
       name: 'status-app',
