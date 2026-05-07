@@ -23,7 +23,7 @@ export function buildPDB(workload: Workload): K8sObject | null {
   const { name, namespace, uid = '' } = workload.metadata;
 
   const ownerRef: OwnerReference = {
-    apiVersion: 'core.distributed.dev/v1alpha1',
+    apiVersion: 'distributed-core.dev/v1alpha1',
     kind: 'Workload',
     name,
     uid,
@@ -31,7 +31,7 @@ export function buildPDB(workload: Workload): K8sObject | null {
     blockOwnerDeletion: true,
   };
 
-  const selector = { 'core.distributed.dev/workload': name };
+  const selector = { 'distributed-core.dev/workload': name };
 
   const pdbSpec: Record<string, unknown> = {
     selector: { matchLabels: selector },

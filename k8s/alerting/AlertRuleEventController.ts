@@ -105,7 +105,7 @@ export class AlertRuleEventController {
     const summary = alert.annotations.summary ?? alertName;
 
     const subject: ObjectRef = {
-      apiVersion: 'core.distributed.dev/v1alpha1',
+      apiVersion: 'distributed-core.dev/v1alpha1',
       kind: 'AlertRule',
       name: this.alertNameToResourceName(alertName),
       namespace,

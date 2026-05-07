@@ -22,7 +22,7 @@ import { buildStatefulSet } from './StatefulSetGenerator';
 import { buildJob } from './JobGenerator';
 import { buildCronJob } from './CronJobGenerator';
 
-const WORKLOAD_API_VERSION = 'core.distributed.dev/v1alpha1';
+const WORKLOAD_API_VERSION = 'distributed-core.dev/v1alpha1';
 const FIELD_MANAGER = 'distributed-core-operator';
 
 export interface WorkloadReconcilerOptions {
@@ -47,7 +47,7 @@ export class WorkloadReconciler {
 
     // Deleted workloads: the garbage collector will clean up owned children
     // via ownerReferences. Nothing to do here.
-    if (workload.metadata.annotations?.['core.distributed.dev/delete-requested'] === 'true') {
+    if (workload.metadata.annotations?.['distributed-core.dev/delete-requested'] === 'true') {
       return { reason: `${key}: delete-requested, GC will handle children` };
     }
 

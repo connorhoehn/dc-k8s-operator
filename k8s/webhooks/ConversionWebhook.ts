@@ -72,7 +72,7 @@ function apiVersionOf(obj: unknown): string {
   if (typeof obj === 'object' && obj !== null && 'apiVersion' in obj) {
     return String((obj as Record<string, unknown>)['apiVersion']);
   }
-  return 'core.distributed.dev/v1alpha1';
+  return 'distributed-core.dev/v1alpha1';
 }
 
 function versionOf(apiVersion: string): string {
@@ -116,7 +116,7 @@ export function handleConvert(req: http.IncomingMessage, res: http.ServerRespons
         const fromVersion = versionOf(apiVersionOf(obj));
         const converted = convertObject(obj, fromVersion, toVersion);
         // Ensure apiVersion reflects the target.
-        const group = apiVersionOf(obj).split('/')[0] ?? 'core.distributed.dev';
+        const group = apiVersionOf(obj).split('/')[0] ?? 'distributed-core.dev';
         convertedObjects.push({
           ...(typeof converted === 'object' && converted !== null ? converted : {}),
           apiVersion: `${group}/${toVersion}`,

@@ -22,7 +22,7 @@ import type { ControllerOptions } from '../operator/Controller';
 import type { ObjectApplier } from '../workload/types';
 import type { PolicyCache } from './PolicyController';
 
-const POLICY_EXECUTION_API = 'core.distributed.dev/v1alpha1';
+const POLICY_EXECUTION_API = 'distributed-core.dev/v1alpha1';
 
 type Phase = 'Pending' | 'Running' | 'Succeeded' | 'Failed';
 

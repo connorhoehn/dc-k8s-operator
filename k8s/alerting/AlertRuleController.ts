@@ -25,7 +25,7 @@ import { FINALIZER } from '../operator/Finalizers';
 
 void FINALIZER; // imported for reference; finalizer not applied to AlertRule
 
-const ALERT_RULE_API = 'core.distributed.dev/v1alpha1';
+const ALERT_RULE_API = 'distributed-core.dev/v1alpha1';
 const DEFAULT_EVAL_INTERVAL_MS = 30_000;
 
 // ── MetricsReader interface ────────────────────────────────────────────────────

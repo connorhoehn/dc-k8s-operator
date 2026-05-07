@@ -22,8 +22,8 @@ import type { ObjectApplier } from '../workload/types';
 import type { RunbookIndex, ParsedRunbook } from './RunbookController';
 import { EventRecorder } from '../operator/EventRecorder';
 
-const RBE_API = 'core.distributed.dev/v1alpha1';
-const WORKLOAD_API = 'core.distributed.dev/v1alpha1';
+const RBE_API = 'distributed-core.dev/v1alpha1';
+const WORKLOAD_API = 'distributed-core.dev/v1alpha1';
 
 type Phase = 'Pending' | 'Running' | 'Succeeded' | 'Failed' | 'Aborted';
 type StepPhase = 'Pending' | 'Running' | 'Succeeded' | 'Failed' | 'Skipped';

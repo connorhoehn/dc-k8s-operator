@@ -37,7 +37,7 @@ describe('AlertRuleController', () => {
 
   test('reconcile evaluates rule and fires alert when threshold breached', async () => {
     const alertRule: K8sObject = {
-      apiVersion: 'core.distributed.dev/v1alpha1',
+      apiVersion: 'distributed-core.dev/v1alpha1',
       kind: 'AlertRule',
       metadata: {
         name: 'high-cpu',
@@ -55,7 +55,7 @@ describe('AlertRuleController', () => {
     metricsReader.setValue('cpu_usage', 95);
 
     const outcome = await controller.reconcile({
-      apiVersion: 'core.distributed.dev/v1alpha1',
+      apiVersion: 'distributed-core.dev/v1alpha1',
       kind: 'AlertRule',
       namespace: 'default',
       name: 'high-cpu',
@@ -75,7 +75,7 @@ describe('AlertRuleController', () => {
 
   test('reconcile stays Inactive when threshold not breached', async () => {
     const alertRule: K8sObject = {
-      apiVersion: 'core.distributed.dev/v1alpha1',
+      apiVersion: 'distributed-core.dev/v1alpha1',
       kind: 'AlertRule',
       metadata: {
         name: 'low-memory',
@@ -95,7 +95,7 @@ describe('AlertRuleController', () => {
     metricsReader.setValue('memory_usage', 50);
 
     const outcome = await controller.reconcile({
-      apiVersion: 'core.distributed.dev/v1alpha1',
+      apiVersion: 'distributed-core.dev/v1alpha1',
       kind: 'AlertRule',
       namespace: 'default',
       name: 'low-memory',
@@ -107,7 +107,7 @@ describe('AlertRuleController', () => {
 
   test('reconcile transitions to Pending when duration specified', async () => {
     const alertRule: K8sObject = {
-      apiVersion: 'core.distributed.dev/v1alpha1',
+      apiVersion: 'distributed-core.dev/v1alpha1',
       kind: 'AlertRule',
       metadata: {
         name: 'sustained-high-cpu',
@@ -127,7 +127,7 @@ describe('AlertRuleController', () => {
     metricsReader.setValue('cpu_usage', 95);
 
     const outcome = await controller.reconcile({
-      apiVersion: 'core.distributed.dev/v1alpha1',
+      apiVersion: 'distributed-core.dev/v1alpha1',
       kind: 'AlertRule',
       namespace: 'default',
       name: 'sustained-high-cpu',
@@ -142,7 +142,7 @@ describe('AlertRuleController', () => {
 
   test('reconcile resolves Firing alert when condition clears', async () => {
     const alertRule: K8sObject = {
-      apiVersion: 'core.distributed.dev/v1alpha1',
+      apiVersion: 'distributed-core.dev/v1alpha1',
       kind: 'AlertRule',
       metadata: {
         name: 'error-rate',
@@ -163,7 +163,7 @@ describe('AlertRuleController', () => {
     metricsReader.setValue('error_rate', 2);
 
     const outcome = await controller.reconcile({
-      apiVersion: 'core.distributed.dev/v1alpha1',
+      apiVersion: 'distributed-core.dev/v1alpha1',
       kind: 'AlertRule',
       namespace: 'default',
       name: 'error-rate',
@@ -179,7 +179,7 @@ describe('AlertRuleController', () => {
 
   test('reconcile returns not-found outcome when AlertRule deleted', async () => {
     const outcome = await controller.reconcile({
-      apiVersion: 'core.distributed.dev/v1alpha1',
+      apiVersion: 'distributed-core.dev/v1alpha1',
       kind: 'AlertRule',
       namespace: 'default',
       name: 'missing-rule',
@@ -190,7 +190,7 @@ describe('AlertRuleController', () => {
 
   test('reconcile handles missing metric values by requeuing', async () => {
     const alertRule: K8sObject = {
-      apiVersion: 'core.distributed.dev/v1alpha1',
+      apiVersion: 'distributed-core.dev/v1alpha1',
       kind: 'AlertRule',
       metadata: {
         name: 'unknown-metric',
@@ -205,7 +205,7 @@ describe('AlertRuleController', () => {
     applier.seed(alertRule);
 
     const outcome = await controller.reconcile({
-      apiVersion: 'core.distributed.dev/v1alpha1',
+      apiVersion: 'distributed-core.dev/v1alpha1',
       kind: 'AlertRule',
       namespace: 'default',
       name: 'unknown-metric',
@@ -217,7 +217,7 @@ describe('AlertRuleController', () => {
 
   test('reconcile handles invalid spec by setting Unknown state', async () => {
     const alertRule: K8sObject = {
-      apiVersion: 'core.distributed.dev/v1alpha1',
+      apiVersion: 'distributed-core.dev/v1alpha1',
       kind: 'AlertRule',
       metadata: {
         name: 'invalid-rule',
@@ -230,7 +230,7 @@ describe('AlertRuleController', () => {
     applier.seed(alertRule);
 
     const outcome = await controller.reconcile({
-      apiVersion: 'core.distributed.dev/v1alpha1',
+      apiVersion: 'distributed-core.dev/v1alpha1',
       kind: 'AlertRule',
       namespace: 'default',
       name: 'invalid-rule',

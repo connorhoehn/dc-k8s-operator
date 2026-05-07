@@ -46,12 +46,12 @@ export function buildHpa(policy: ScalingPolicy, workloadKind: 'Deployment' | 'St
       name: hpaName,
       namespace,
       labels: {
-        'core.distributed.dev/workload': policy.spec.workload,
-        'core.distributed.dev/managed-by': 'distributed-core-operator',
+        'distributed-core.dev/workload': policy.spec.workload,
+        'distributed-core.dev/managed-by': 'distributed-core-operator',
       },
       ownerReferences: [
         {
-          apiVersion: 'core.distributed.dev/v1alpha1',
+          apiVersion: 'distributed-core.dev/v1alpha1',
           kind: 'ScalingPolicy',
           name: policy.metadata.name,
           uid: policy.metadata.uid ?? '',

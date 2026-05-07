@@ -4,7 +4,7 @@ import type { ScalingPolicy } from '../types';
 
 function makePolicy(overrides: Partial<ScalingPolicy['spec']> = {}): ScalingPolicy {
   return {
-    apiVersion: 'core.distributed.dev/v1alpha1',
+    apiVersion: 'distributed-core.dev/v1alpha1',
     kind: 'ScalingPolicy',
     metadata: { name: 'web-scaling', namespace: 'prod', uid: 'uid-sp-1' },
     spec: {

@@ -30,7 +30,7 @@ function makeApplier(): ObjectApplier & { applied: K8sObject[]; deleted: string[
 
 function makeWorkload(overrides: Partial<Workload['spec']> = {}): Workload {
   return {
-    apiVersion: 'core.distributed.dev/v1alpha1',
+    apiVersion: 'distributed-core.dev/v1alpha1',
     kind: 'Workload',
     metadata: {
       name: 'my-app',
@@ -116,8 +116,8 @@ describe('WorkloadReconciler', () => {
       const workload = makeWorkload();
       const child = reconciler.buildDesiredChild(workload);
 
-      expect(child.metadata.labels?.['core.distributed.dev/workload']).toBe('my-app');
-      expect(child.spec?.selector?.matchLabels?.['core.distributed.dev/workload']).toBe('my-app');
+      expect(child.metadata.labels?.['distributed-core.dev/workload']).toBe('my-app');
+      expect(child.spec?.selector?.matchLabels?.['distributed-core.dev/workload']).toBe('my-app');
     });
   });
 
@@ -159,7 +159,7 @@ describe('WorkloadReconciler', () => {
 
     test('no-ops for delete-requested workloads', async () => {
       const workload = makeWorkload();
-      workload.metadata.annotations = { 'core.distributed.dev/delete-requested': 'true' };
+      workload.metadata.annotations = { 'distributed-core.dev/delete-requested': 'true' };
 
       const result = await reconciler.reconcile(workload);
       expect(applier.applied).toHaveLength(0);

@@ -15,7 +15,7 @@ export function buildStatefulSet(workload: Workload): K8sObject {
   const { name, namespace, uid = '', generation } = workload.metadata;
 
   const ownerRef: OwnerReference = {
-    apiVersion: 'core.distributed.dev/v1alpha1',
+    apiVersion: 'distributed-core.dev/v1alpha1',
     kind: 'Workload',
     name,
     uid,
@@ -23,13 +23,13 @@ export function buildStatefulSet(workload: Workload): K8sObject {
     blockOwnerDeletion: true,
   };
 
-  const matchLabels = { 'core.distributed.dev/workload': name };
+  const matchLabels = { 'distributed-core.dev/workload': name };
 
   const labels = {
     ...matchLabels,
     'app.kubernetes.io/name': name,
     'app.kubernetes.io/managed-by': FIELD_MANAGER,
-    ...(generation !== undefined ? { 'core.distributed.dev/generation': String(generation) } : {}),
+    ...(generation !== undefined ? { 'distributed-core.dev/generation': String(generation) } : {}),
   };
 
   const volumeClaimTemplates = (workload.spec.storage?.volumeClaimTemplates ?? []).map((vct) => ({

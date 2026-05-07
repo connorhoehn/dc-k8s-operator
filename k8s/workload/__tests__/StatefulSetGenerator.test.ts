@@ -6,7 +6,7 @@ import type { Workload } from '../types';
 
 function makeWorkload(spec: Partial<Workload['spec']> = {}): Workload {
   return {
-    apiVersion: 'core.distributed.dev/v1alpha1',
+    apiVersion: 'distributed-core.dev/v1alpha1',
     kind: 'Workload',
     metadata: { name: 'my-db', namespace: 'data', uid: 'uid-xyz', generation: 1 },
     spec: { image: 'postgres:16', stateful: true, ...spec },

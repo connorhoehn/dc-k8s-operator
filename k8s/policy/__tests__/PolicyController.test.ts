@@ -22,7 +22,7 @@ describe('PolicyController', () => {
 
   test('reconcile compiles valid Policy and adds to cache', async () => {
     const policy: K8sObject = {
-      apiVersion: 'core.distributed.dev/v1alpha1',
+      apiVersion: 'distributed-core.dev/v1alpha1',
       kind: 'Policy',
       metadata: {
         name: 'scale-up-on-high-cpu',
@@ -40,7 +40,7 @@ describe('PolicyController', () => {
     applier.seed(policy);
 
     const outcome = await controller.reconcile({
-      apiVersion: 'core.distributed.dev/v1alpha1',
+      apiVersion: 'distributed-core.dev/v1alpha1',
       kind: 'Policy',
       namespace: 'default',
       name: 'scale-up-on-high-cpu',
@@ -59,7 +59,7 @@ describe('PolicyController', () => {
 
   test('reconcile sets Ready condition when valid', async () => {
     const policy: K8sObject = {
-      apiVersion: 'core.distributed.dev/v1alpha1',
+      apiVersion: 'distributed-core.dev/v1alpha1',
       kind: 'Policy',
       metadata: {
         name: 'valid-policy',
@@ -75,7 +75,7 @@ describe('PolicyController', () => {
     applier.seed(policy);
 
     await controller.reconcile({
-      apiVersion: 'core.distributed.dev/v1alpha1',
+      apiVersion: 'distributed-core.dev/v1alpha1',
       kind: 'Policy',
       namespace: 'default',
       name: 'valid-policy',
@@ -89,7 +89,7 @@ describe('PolicyController', () => {
 
   test('reconcile rejects invalid operator', async () => {
     const policy: K8sObject = {
-      apiVersion: 'core.distributed.dev/v1alpha1',
+      apiVersion: 'distributed-core.dev/v1alpha1',
       kind: 'Policy',
       metadata: {
         name: 'invalid-operator',
@@ -105,7 +105,7 @@ describe('PolicyController', () => {
     applier.seed(policy);
 
     const outcome = await controller.reconcile({
-      apiVersion: 'core.distributed.dev/v1alpha1',
+      apiVersion: 'distributed-core.dev/v1alpha1',
       kind: 'Policy',
       namespace: 'default',
       name: 'invalid-operator',
@@ -117,7 +117,7 @@ describe('PolicyController', () => {
 
   test('reconcile rejects missing required fields', async () => {
     const policy: K8sObject = {
-      apiVersion: 'core.distributed.dev/v1alpha1',
+      apiVersion: 'distributed-core.dev/v1alpha1',
       kind: 'Policy',
       metadata: {
         name: 'missing-fields',
@@ -131,7 +131,7 @@ describe('PolicyController', () => {
     applier.seed(policy);
 
     const outcome = await controller.reconcile({
-      apiVersion: 'core.distributed.dev/v1alpha1',
+      apiVersion: 'distributed-core.dev/v1alpha1',
       kind: 'Policy',
       namespace: 'default',
       name: 'missing-fields',
@@ -153,7 +153,7 @@ describe('PolicyController', () => {
     });
 
     const outcome = await controller.reconcile({
-      apiVersion: 'core.distributed.dev/v1alpha1',
+      apiVersion: 'distributed-core.dev/v1alpha1',
       kind: 'Policy',
       namespace: 'default',
       name: 'to-delete',

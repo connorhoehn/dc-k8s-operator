@@ -4,7 +4,7 @@ import type { Workload } from '../types';
 
 function makeWorkload(): Workload {
   return {
-    apiVersion: 'core.distributed.dev/v1alpha1',
+    apiVersion: 'distributed-core.dev/v1alpha1',
     kind: 'Workload',
     metadata: { name: 'cache-cluster', namespace: 'infra', uid: 'uid-hl-1' },
     spec: { image: 'cache:1.0', kind: 'statefulService' },
@@ -27,7 +27,7 @@ describe('HeadlessServiceBuilder', () => {
 
   test('selector targets workload label', () => {
     const result = buildHeadlessService(makeWorkload());
-    expect(result.spec.selector['core.distributed.dev/workload']).toBe('cache-cluster');
+    expect(result.spec.selector['distributed-core.dev/workload']).toBe('cache-cluster');
   });
 
   test('sets publishNotReadyAddresses for consensus bootstrapping', () => {
@@ -52,7 +52,7 @@ describe('HeadlessServiceBuilder', () => {
 
   test('includes headless marker label', () => {
     const result = buildHeadlessService(makeWorkload());
-    expect(result.metadata.labels!['core.distributed.dev/headless']).toBe('true');
+    expect(result.metadata.labels!['distributed-core.dev/headless']).toBe('true');
   });
 
   test('uid defaults to empty string when not provided', () => {

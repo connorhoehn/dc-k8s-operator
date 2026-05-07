@@ -4,7 +4,7 @@ import type { Workload } from '../types';
 
 function makeWorkload(overrides: Partial<Workload['spec']> = {}): Workload {
   return {
-    apiVersion: 'core.distributed.dev/v1alpha1',
+    apiVersion: 'distributed-core.dev/v1alpha1',
     kind: 'Workload',
     metadata: { name: 'migrate-db', namespace: 'default', uid: 'uid-job-1', generation: 1 },
     spec: {
@@ -55,14 +55,14 @@ describe('JobGenerator', () => {
 
   test('includes generation label when present', () => {
     const result = buildJob(makeWorkload());
-    expect(result.metadata.labels!['core.distributed.dev/generation']).toBe('1');
+    expect(result.metadata.labels!['distributed-core.dev/generation']).toBe('1');
   });
 
   test('omits generation label when absent', () => {
     const wl = makeWorkload();
     wl.metadata.generation = undefined;
     const result = buildJob(wl);
-    expect(result.metadata.labels!['core.distributed.dev/generation']).toBeUndefined();
+    expect(result.metadata.labels!['distributed-core.dev/generation']).toBeUndefined();
   });
 
   test('defaults replicas-related field — container image from spec', () => {

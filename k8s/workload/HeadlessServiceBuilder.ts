@@ -18,7 +18,7 @@ export function buildHeadlessService(workload: Workload): K8sObject {
   const { name, namespace, uid = '' } = workload.metadata;
 
   const ownerRef: OwnerReference = {
-    apiVersion: 'core.distributed.dev/v1alpha1',
+    apiVersion: 'distributed-core.dev/v1alpha1',
     kind: 'Workload',
     name,
     uid,
@@ -26,7 +26,7 @@ export function buildHeadlessService(workload: Workload): K8sObject {
     blockOwnerDeletion: true,
   };
 
-  const selector = { 'core.distributed.dev/workload': name };
+  const selector = { 'distributed-core.dev/workload': name };
 
   return {
     apiVersion: 'v1',
@@ -37,7 +37,7 @@ export function buildHeadlessService(workload: Workload): K8sObject {
       labels: {
         'app.kubernetes.io/name': name,
         'app.kubernetes.io/managed-by': FIELD_MANAGER,
-        'core.distributed.dev/headless': 'true',
+        'distributed-core.dev/headless': 'true',
       },
       ownerReferences: [ownerRef],
     },

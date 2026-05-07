@@ -6,7 +6,7 @@ import type { Workload } from '../types';
 
 function makeWorkload(spec: Partial<Workload['spec']> = {}): Workload {
   return {
-    apiVersion: 'core.distributed.dev/v1alpha1',
+    apiVersion: 'distributed-core.dev/v1alpha1',
     kind: 'Workload',
     metadata: { name: 'my-app', namespace: 'default', uid: 'uid-abc', generation: 2 },
     spec: { image: 'my-app:1.0', ...spec },
@@ -46,7 +46,7 @@ describe('buildDeployment (hub#1531)', () => {
 
   test('selector matchLabels contains workload label', () => {
     const d = buildDeployment(makeWorkload());
-    expect(d.spec?.selector?.matchLabels?.['core.distributed.dev/workload']).toBe('my-app');
+    expect(d.spec?.selector?.matchLabels?.['distributed-core.dev/workload']).toBe('my-app');
   });
 
   test('strategy is RollingUpdate', () => {
@@ -64,6 +64,6 @@ describe('buildDeployment (hub#1531)', () => {
 
   test('generation label added to Deployment metadata', () => {
     const d = buildDeployment(makeWorkload());
-    expect(d.metadata.labels?.['core.distributed.dev/generation']).toBe('2');
+    expect(d.metadata.labels?.['distributed-core.dev/generation']).toBe('2');
   });
 });

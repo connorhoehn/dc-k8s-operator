@@ -22,7 +22,7 @@ describe('RunbookController', () => {
 
   test('reconcile validates and indexes valid Runbook', async () => {
     const runbook: K8sObject = {
-      apiVersion: 'core.distributed.dev/v1alpha1',
+      apiVersion: 'distributed-core.dev/v1alpha1',
       kind: 'Runbook',
       metadata: {
         name: 'incident-response',
@@ -48,7 +48,7 @@ describe('RunbookController', () => {
     applier.seed(runbook);
 
     const outcome = await controller.reconcile({
-      apiVersion: 'core.distributed.dev/v1alpha1',
+      apiVersion: 'distributed-core.dev/v1alpha1',
       kind: 'Runbook',
       namespace: 'default',
       name: 'incident-response',
@@ -63,7 +63,7 @@ describe('RunbookController', () => {
 
   test('reconcile rejects Runbook with unknown step type', async () => {
     const runbook: K8sObject = {
-      apiVersion: 'core.distributed.dev/v1alpha1',
+      apiVersion: 'distributed-core.dev/v1alpha1',
       kind: 'Runbook',
       metadata: {
         name: 'bad-type',
@@ -81,7 +81,7 @@ describe('RunbookController', () => {
     applier.seed(runbook);
 
     const outcome = await controller.reconcile({
-      apiVersion: 'core.distributed.dev/v1alpha1',
+      apiVersion: 'distributed-core.dev/v1alpha1',
       kind: 'Runbook',
       namespace: 'default',
       name: 'bad-type',
@@ -93,7 +93,7 @@ describe('RunbookController', () => {
 
   test('reconcile rejects Runbook with missing required fields', async () => {
     const runbook: K8sObject = {
-      apiVersion: 'core.distributed.dev/v1alpha1',
+      apiVersion: 'distributed-core.dev/v1alpha1',
       kind: 'Runbook',
       metadata: {
         name: 'missing-fields',
@@ -112,7 +112,7 @@ describe('RunbookController', () => {
     applier.seed(runbook);
 
     const outcome = await controller.reconcile({
-      apiVersion: 'core.distributed.dev/v1alpha1',
+      apiVersion: 'distributed-core.dev/v1alpha1',
       kind: 'Runbook',
       namespace: 'default',
       name: 'missing-fields',
@@ -132,7 +132,7 @@ describe('RunbookController', () => {
     });
 
     const outcome = await controller.reconcile({
-      apiVersion: 'core.distributed.dev/v1alpha1',
+      apiVersion: 'distributed-core.dev/v1alpha1',
       kind: 'Runbook',
       namespace: 'default',
       name: 'to-delete',
@@ -144,7 +144,7 @@ describe('RunbookController', () => {
 
   test('reconcile handles all step types correctly', async () => {
     const runbook: K8sObject = {
-      apiVersion: 'core.distributed.dev/v1alpha1',
+      apiVersion: 'distributed-core.dev/v1alpha1',
       kind: 'Runbook',
       metadata: {
         name: 'all-steps',
@@ -163,7 +163,7 @@ describe('RunbookController', () => {
     applier.seed(runbook);
 
     const outcome = await controller.reconcile({
-      apiVersion: 'core.distributed.dev/v1alpha1',
+      apiVersion: 'distributed-core.dev/v1alpha1',
       kind: 'Runbook',
       namespace: 'default',
       name: 'all-steps',
@@ -176,7 +176,7 @@ describe('RunbookController', () => {
 
   test('reconcile sets Ready condition when valid', async () => {
     const runbook: K8sObject = {
-      apiVersion: 'core.distributed.dev/v1alpha1',
+      apiVersion: 'distributed-core.dev/v1alpha1',
       kind: 'Runbook',
       metadata: {
         name: 'valid-runbook',
@@ -191,7 +191,7 @@ describe('RunbookController', () => {
     applier.seed(runbook);
 
     await controller.reconcile({
-      apiVersion: 'core.distributed.dev/v1alpha1',
+      apiVersion: 'distributed-core.dev/v1alpha1',
       kind: 'Runbook',
       namespace: 'default',
       name: 'valid-runbook',
@@ -205,7 +205,7 @@ describe('RunbookController', () => {
 
   test('reconcile handles parameters and uses default timeout', async () => {
     const runbook: K8sObject = {
-      apiVersion: 'core.distributed.dev/v1alpha1',
+      apiVersion: 'distributed-core.dev/v1alpha1',
       kind: 'Runbook',
       metadata: {
         name: 'with-params',
@@ -223,7 +223,7 @@ describe('RunbookController', () => {
     applier.seed(runbook);
 
     await controller.reconcile({
-      apiVersion: 'core.distributed.dev/v1alpha1',
+      apiVersion: 'distributed-core.dev/v1alpha1',
       kind: 'Runbook',
       namespace: 'default',
       name: 'with-params',

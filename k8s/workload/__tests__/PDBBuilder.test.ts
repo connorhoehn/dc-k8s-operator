@@ -4,7 +4,7 @@ import type { Workload } from '../types';
 
 function makeWorkload(availability?: Workload['spec']['availability']): Workload {
   return {
-    apiVersion: 'core.distributed.dev/v1alpha1',
+    apiVersion: 'distributed-core.dev/v1alpha1',
     kind: 'Workload',
     metadata: { name: 'web-api', namespace: 'prod', uid: 'uid-pdb-1' },
     spec: {
@@ -58,7 +58,7 @@ describe('PDBBuilder', () => {
 
   test('selector targets workload label', () => {
     const result = buildPDB(makeWorkload({ minAvailable: 1 }));
-    expect(result!.spec.selector.matchLabels['core.distributed.dev/workload']).toBe('web-api');
+    expect(result!.spec.selector.matchLabels['distributed-core.dev/workload']).toBe('web-api');
   });
 
   test('metadata includes managed-by label', () => {

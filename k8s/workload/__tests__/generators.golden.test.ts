@@ -19,7 +19,7 @@ import type { Workload } from '../types';
 
 function makeWorkload(overrides: Partial<Workload> = {}): Workload {
   return {
-    apiVersion: 'core.distributed.dev/v1alpha1',
+    apiVersion: 'distributed-core.dev/v1alpha1',
     kind: 'Workload',
     metadata: {
       name: 'test-app',

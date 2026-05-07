@@ -4,7 +4,7 @@ import type { Workload } from '../types';
 
 function makeWorkload(overrides: Partial<Workload['spec']> = {}): Workload {
   return {
-    apiVersion: 'core.distributed.dev/v1alpha1',
+    apiVersion: 'distributed-core.dev/v1alpha1',
     kind: 'Workload',
     metadata: { name: 'batch-etl', namespace: 'jobs', uid: 'uid-cron-1', generation: 2 },
     spec: {
@@ -61,7 +61,7 @@ describe('CronJobGenerator', () => {
 
   test('includes generation label', () => {
     const result = buildCronJob(makeWorkload());
-    expect(result.metadata.labels!['core.distributed.dev/generation']).toBe('2');
+    expect(result.metadata.labels!['distributed-core.dev/generation']).toBe('2');
   });
 
   test('sets history limits', () => {

@@ -80,7 +80,7 @@ export class ScalingPolicyReconciler {
   private async patchStatus(policy: ScalingPolicy, status: ScalingPolicyStatus): Promise<void> {
     try {
       await this.applier.apply({
-        apiVersion: 'core.distributed.dev/v1alpha1',
+        apiVersion: 'distributed-core.dev/v1alpha1',
         kind: 'ScalingPolicy',
         metadata: {
           name: policy.metadata.name,

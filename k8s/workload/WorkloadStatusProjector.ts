@@ -7,7 +7,7 @@
 
 import type { ObjectApplier, K8sObject } from './types';
 
-const WORKLOAD_API_VERSION = 'core.distributed.dev/v1alpha1';
+const WORKLOAD_API_VERSION = 'distributed-core.dev/v1alpha1';
 
 export interface K8sDeploymentStatus {
   availableReplicas?: number;

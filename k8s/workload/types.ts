@@ -175,7 +175,7 @@ export interface WorkloadStatus {
 // ---------------------------------------------------------------------------
 
 export interface Workload {
-  apiVersion: 'core.distributed.dev/v1alpha1';
+  apiVersion: 'distributed-core.dev/v1alpha1';
   kind: 'Workload';
   metadata: ObjectMeta;
   spec: WorkloadSpec;

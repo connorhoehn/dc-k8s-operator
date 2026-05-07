@@ -17,7 +17,7 @@ import type { ControllerOptions } from '../operator/Controller';
 import type { ObjectApplier } from '../workload/types';
 import { EventRecorder } from '../operator/EventRecorder';
 
-const ANOMALY_RULE_API = 'core.distributed.dev/v1alpha1';
+const ANOMALY_RULE_API = 'distributed-core.dev/v1alpha1';
 const DEFAULT_EVAL_INTERVAL_MS = 30_000;
 const MIN_WINDOW_POINTS = 5;
 

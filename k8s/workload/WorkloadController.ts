@@ -12,7 +12,7 @@ import { buildDeployment } from './DeploymentGenerator';
 import { buildStatefulSet } from './StatefulSetGenerator';
 import type { K8sObject, OwnerReference, Workload } from './types';
 
-const WORKLOAD_API_VERSION = 'core.distributed.dev/v1alpha1';
+const WORKLOAD_API_VERSION = 'distributed-core.dev/v1alpha1';
 const FIELD_MANAGER = 'distributed-core-operator';
 
 export type WorkloadControllerOptions = ControllerOptions;

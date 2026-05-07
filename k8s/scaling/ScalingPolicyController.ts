@@ -14,8 +14,8 @@ import type { ObjectApplier } from '../workload/types';
 import type { ScalingPolicy } from './types';
 import { buildHpa } from './HpaBuilder';
 
-const SCALING_POLICY_API_VERSION = 'core.distributed.dev/v1alpha1';
-const WORKLOAD_API_VERSION = 'core.distributed.dev/v1alpha1';
+const SCALING_POLICY_API_VERSION = 'distributed-core.dev/v1alpha1';
+const WORKLOAD_API_VERSION = 'distributed-core.dev/v1alpha1';
 
 export class ScalingPolicyController extends Controller {
   constructor(opts: Omit<ControllerOptions, 'apiVersion' | 'kind'>) {

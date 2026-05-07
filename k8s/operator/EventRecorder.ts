@@ -7,7 +7,7 @@
 // Usage:
 //   const recorder = new EventRecorder(applier, 'distributed-core-operator');
 //   await recorder.record({ namespace: 'default', name: 'my-workload' },
-//     'Workload', 'core.distributed.dev/v1alpha1',
+//     'Workload', 'distributed-core.dev/v1alpha1',
 //     'Warning', 'SyncFailed', 'child Deployment rejected by admission webhook');
 
 import type { ObjectApplier } from '../workload/types';

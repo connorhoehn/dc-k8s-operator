@@ -55,7 +55,7 @@ export interface ScalingPolicyStatus {
 }
 
 export interface ScalingPolicy {
-  apiVersion: 'core.distributed.dev/v1alpha1';
+  apiVersion: 'distributed-core.dev/v1alpha1';
   kind: 'ScalingPolicy';
   metadata: ObjectMeta;
   spec: ScalingPolicySpec;

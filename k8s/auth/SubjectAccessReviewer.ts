@@ -18,7 +18,7 @@
 //     groups: tokenResult.groups,
 //     verb: 'get',
 //     resource: 'workloads',
-//     group: 'core.distributed.dev',
+//     group: 'distributed-core.dev',
 //     namespace: 'default',
 //   });
 //   if (!allowed) { res.writeHead(403); return; }
@@ -33,7 +33,7 @@ export interface SubjectAccessRequest {
   uid?: string;
   verb: string;           // e.g. 'get', 'list', 'create', 'update', 'patch', 'delete'
   resource: string;       // e.g. 'workloads', 'pods'
-  group?: string;         // API group, e.g. 'core.distributed.dev' or '' for core
+  group?: string;         // API group, e.g. 'distributed-core.dev' or '' for core
   version?: string;       // API version, e.g. 'v1alpha1'
   namespace?: string;     // Omit for cluster-scoped resources
   name?: string;          // Specific resource name (for per-object checks)

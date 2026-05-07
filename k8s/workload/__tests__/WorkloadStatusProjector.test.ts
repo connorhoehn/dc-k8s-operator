@@ -21,7 +21,7 @@ describe('WorkloadStatusProjector', () => {
 
     await projector.project('web', 'default', 'Deployment', 'web', 5);
 
-    const wl = await applier.get('core.distributed.dev/v1alpha1', 'Workload', 'default', 'web');
+    const wl = await applier.get('distributed-core.dev/v1alpha1', 'Workload', 'default', 'web');
     expect(wl).not.toBeNull();
     expect(wl!.status.observedGeneration).toBe(5);
     expect(wl!.status.childRef).toEqual({ kind: 'Deployment', name: 'web' });
@@ -39,7 +39,7 @@ describe('WorkloadStatusProjector', () => {
 
     await projector.project('api', 'prod', 'Deployment', 'api', 1);
 
-    const wl = await applier.get('core.distributed.dev/v1alpha1', 'Workload', 'prod', 'api');
+    const wl = await applier.get('distributed-core.dev/v1alpha1', 'Workload', 'prod', 'api');
     const ready = wl!.status.conditions.find((c: { type: string }) => c.type === 'Ready');
     expect(ready).toBeDefined();
     expect(ready!.status).toBe('True');
@@ -56,7 +56,7 @@ describe('WorkloadStatusProjector', () => {
 
     await projector.project('db', 'ns', 'StatefulSet', 'db', 2);
 
-    const wl = await applier.get('core.distributed.dev/v1alpha1', 'Workload', 'ns', 'db');
+    const wl = await applier.get('distributed-core.dev/v1alpha1', 'Workload', 'ns', 'db');
     const ready = wl!.status.conditions.find((c: { type: string }) => c.type === 'Ready');
     expect(ready!.status).toBe('False');
     expect(ready!.reason).toBe('MinimumReplicasUnavailable');
@@ -65,7 +65,7 @@ describe('WorkloadStatusProjector', () => {
   test('handles missing child gracefully', async () => {
     await projector.project('ghost', 'default', 'Deployment', 'ghost', 1);
 
-    const wl = await applier.get('core.distributed.dev/v1alpha1', 'Workload', 'default', 'ghost');
+    const wl = await applier.get('distributed-core.dev/v1alpha1', 'Workload', 'default', 'ghost');
     expect(wl!.status.childRef).toEqual({ kind: 'Deployment', name: 'ghost' });
     expect(wl!.status.availableReplicas).toBeUndefined();
   });
@@ -80,7 +80,7 @@ describe('WorkloadStatusProjector', () => {
 
     await projector.project('new', 'ns', 'Deployment', 'new', 1);
 
-    const wl = await applier.get('core.distributed.dev/v1alpha1', 'Workload', 'ns', 'new');
+    const wl = await applier.get('distributed-core.dev/v1alpha1', 'Workload', 'ns', 'new');
     expect(wl!.status.conditions).toBeUndefined();
   });
 });

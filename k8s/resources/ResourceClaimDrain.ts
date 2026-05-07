@@ -19,8 +19,8 @@ import type { ObjectApplier, K8sObject } from '../workload/types';
 import { hasFinalizer, addFinalizer, removeFinalizer, isDeletionPending, FINALIZER } from '../operator/Finalizers';
 import { EventRecorder } from '../operator/EventRecorder';
 
-const CLAIM_API_VERSION = 'core.distributed.dev/v1alpha1';
-const WORKLOAD_API_VERSION = 'core.distributed.dev/v1alpha1';
+const CLAIM_API_VERSION = 'distributed-core.dev/v1alpha1';
+const WORKLOAD_API_VERSION = 'distributed-core.dev/v1alpha1';
 
 export interface DrainResult {
   blocked: boolean;

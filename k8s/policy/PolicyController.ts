@@ -15,7 +15,7 @@ import { Controller, type ReconcileOutcome, type ReconcileRequest } from '../ope
 import type { ControllerOptions } from '../operator/Controller';
 import type { ObjectApplier } from '../workload/types';
 
-const POLICY_API_VERSION = 'core.distributed.dev/v1alpha1';
+const POLICY_API_VERSION = 'distributed-core.dev/v1alpha1';
 
 // ── Compiled policy cache ──────────────────────────────────────────────────────
 

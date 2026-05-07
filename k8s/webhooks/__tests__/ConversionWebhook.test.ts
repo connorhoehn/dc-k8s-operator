@@ -38,10 +38,10 @@ describe('ConversionWebhook', () => {
       kind: 'ConversionReview',
       request: {
         uid: 'req-123',
-        desiredAPIVersion: 'core.distributed.dev/v1alpha1',
+        desiredAPIVersion: 'distributed-core.dev/v1alpha1',
         objects: [
           {
-            apiVersion: 'core.distributed.dev/v1alpha1',
+            apiVersion: 'distributed-core.dev/v1alpha1',
             kind: 'Application',
             metadata: { name: 'test-app' },
             spec: { replicas: 3 },
@@ -110,10 +110,10 @@ describe('ConversionWebhook', () => {
       kind: 'ConversionReview',
       request: {
         uid: 'req-456',
-        desiredAPIVersion: 'core.distributed.dev/v1alpha1',
+        desiredAPIVersion: 'distributed-core.dev/v1alpha1',
         objects: [
-          { apiVersion: 'core.distributed.dev/v1alpha1', kind: 'Application', metadata: { name: 'app1' } },
-          { apiVersion: 'core.distributed.dev/v1alpha1', kind: 'Application', metadata: { name: 'app2' } },
+          { apiVersion: 'distributed-core.dev/v1alpha1', kind: 'Application', metadata: { name: 'app1' } },
+          { apiVersion: 'distributed-core.dev/v1alpha1', kind: 'Application', metadata: { name: 'app2' } },
         ],
       },
     };
@@ -147,10 +147,10 @@ describe('ConversionWebhook', () => {
       kind: 'ConversionReview',
       request: {
         uid: 'req-789',
-        desiredAPIVersion: 'core.distributed.dev/v1beta1',
+        desiredAPIVersion: 'distributed-core.dev/v1beta1',
         objects: [
           {
-            apiVersion: 'core.distributed.dev/v1alpha1',
+            apiVersion: 'distributed-core.dev/v1alpha1',
             kind: 'Application',
             metadata: { name: 'scale-app' },
             spec: { replicas: 3 },
@@ -178,10 +178,10 @@ describe('ConversionWebhook', () => {
       kind: 'ConversionReview',
       request: {
         uid: 'req-group',
-        desiredAPIVersion: 'core.distributed.dev/v1alpha2',
+        desiredAPIVersion: 'distributed-core.dev/v1alpha2',
         objects: [
           {
-            apiVersion: 'core.distributed.dev/v1alpha1',
+            apiVersion: 'distributed-core.dev/v1alpha1',
             kind: 'Workload',
             metadata: { name: 'wl1' },
           },
@@ -197,7 +197,7 @@ describe('ConversionWebhook', () => {
     req.on('end', () => {
       const response = JSON.parse(res._body) as ConversionReview;
       const converted = response.response?.convertedObjects[0] as { apiVersion: string };
-      expect(converted.apiVersion).toBe('core.distributed.dev/v1alpha2');
+      expect(converted.apiVersion).toBe('distributed-core.dev/v1alpha2');
       done();
     });
   });
@@ -212,10 +212,10 @@ describe('ConversionWebhook', () => {
       kind: 'ConversionReview',
       request: {
         uid: 'req-fail',
-        desiredAPIVersion: 'core.distributed.dev/v1fail',
+        desiredAPIVersion: 'distributed-core.dev/v1fail',
         objects: [
           {
-            apiVersion: 'core.distributed.dev/v1alpha1',
+            apiVersion: 'distributed-core.dev/v1alpha1',
             kind: 'Test',
             metadata: { name: 'fail' },
           },

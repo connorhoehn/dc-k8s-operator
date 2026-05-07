@@ -4,7 +4,7 @@ import { InMemoryObjectApplier } from '../../operator/__tests__/testHelpers';
 
 function makeClaim(type: ResourceClaim['spec']['type'], overrides?: Partial<ResourceClaim['metadata']>): ResourceClaim {
   return {
-    apiVersion: 'core.distributed.dev/v1alpha1',
+    apiVersion: 'distributed-core.dev/v1alpha1',
     kind: 'ResourceClaim',
     metadata: { name: 'my-cache', namespace: 'app-ns', uid: 'claim-uid-1', generation: 1, ...overrides },
     spec: { workload: 'web-api', type },
@@ -34,7 +34,7 @@ describe('ResourceClaimController', () => {
 
     test('writes connection string to status', async () => {
       await ctrl.reconcile(makeClaim('redis'));
-      const status = await applier.get('core.distributed.dev/v1alpha1', 'ResourceClaim', 'app-ns', 'my-cache');
+      const status = await applier.get('distributed-core.dev/v1alpha1', 'ResourceClaim', 'app-ns', 'my-cache');
       expect(status!.status.connectionString).toBe('redis://my-cache-redis.app-ns.svc.cluster.local:6379');
       expect(status!.status.phase).toBe('Bound');
     });
@@ -50,7 +50,7 @@ describe('ResourceClaimController', () => {
 
     test('connection string includes database name', async () => {
       await ctrl.reconcile(makeClaim('postgres'));
-      const status = await applier.get('core.distributed.dev/v1alpha1', 'ResourceClaim', 'app-ns', 'my-cache');
+      const status = await applier.get('distributed-core.dev/v1alpha1', 'ResourceClaim', 'app-ns', 'my-cache');
       expect(status!.status.connectionString).toContain('my-cache');
       expect(status!.status.connectionString).toContain('5432');
     });
@@ -66,7 +66,7 @@ describe('ResourceClaimController', () => {
 
     test('connection string uses port 9324', async () => {
       await ctrl.reconcile(makeClaim('sqs'));
-      const status = await applier.get('core.distributed.dev/v1alpha1', 'ResourceClaim', 'app-ns', 'my-cache');
+      const status = await applier.get('distributed-core.dev/v1alpha1', 'ResourceClaim', 'app-ns', 'my-cache');
       expect(status!.status.connectionString).toContain(':9324');
     });
   });
@@ -84,14 +84,14 @@ describe('ResourceClaimController', () => {
 
     test('connection string uses port 9092', async () => {
       await ctrl.reconcile(makeClaim('kafka'));
-      const status = await applier.get('core.distributed.dev/v1alpha1', 'ResourceClaim', 'app-ns', 'my-cache');
+      const status = await applier.get('distributed-core.dev/v1alpha1', 'ResourceClaim', 'app-ns', 'my-cache');
       expect(status!.status.connectionString).toContain(':9092');
     });
   });
 
   describe('edge cases', () => {
     test('delete-requested annotation short-circuits provisioning', async () => {
-      const claim = makeClaim('redis', { annotations: { 'core.distributed.dev/delete-requested': 'true' } });
+      const claim = makeClaim('redis', { annotations: { 'distributed-core.dev/delete-requested': 'true' } });
       const result = await ctrl.reconcile(claim);
       expect(result.reason).toContain('delete-requested');
       const sts = await applier.get('apps/v1', 'StatefulSet', 'app-ns', 'my-cache-redis');

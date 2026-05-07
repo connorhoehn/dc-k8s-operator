@@ -152,7 +152,7 @@ export function buildPlacement(
 ): Pick<K8sPodSpec, 'topologySpreadConstraints' | 'affinity'> {
   if (!placement) return {};
 
-  const matchLabels = { 'core.distributed.dev/workload': workloadName };
+  const matchLabels = { 'distributed-core.dev/workload': workloadName };
   const result: Pick<K8sPodSpec, 'topologySpreadConstraints' | 'affinity'> = {};
 
   if (placement.zoneSpread) {
@@ -171,7 +171,7 @@ export function buildPlacement(
       labelSelector: {
         matchExpressions: [
           {
-            key: 'core.distributed.dev/workload',
+            key: 'distributed-core.dev/workload',
             operator: 'In',
             values: [workloadName],
           },

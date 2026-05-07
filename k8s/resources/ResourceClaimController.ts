@@ -20,7 +20,7 @@ export type ResourceClaimType = 'redis' | 'sqs' | 'postgres' | 'kafka';
 export type ResourceClaimPhase = 'Pending' | 'Bound' | 'Lost' | 'Released';
 
 export interface ResourceClaim {
-  apiVersion: 'core.distributed.dev/v1alpha1';
+  apiVersion: 'distributed-core.dev/v1alpha1';
   kind: 'ResourceClaim';
   metadata: {
     name: string;
@@ -56,13 +56,13 @@ export class ResourceClaimController {
     const { name, namespace, uid } = claim.metadata;
     const key = `${namespace}/${name}`;
 
-    if (claim.metadata.annotations?.['core.distributed.dev/delete-requested'] === 'true') {
+    if (claim.metadata.annotations?.['distributed-core.dev/delete-requested'] === 'true') {
       return { reason: `${key}: delete-requested` };
     }
 
     try {
       const ownerRef = uid
-        ? [{ apiVersion: 'core.distributed.dev/v1alpha1', kind: 'ResourceClaim', name, uid, controller: true, blockOwnerDeletion: true }]
+        ? [{ apiVersion: 'distributed-core.dev/v1alpha1', kind: 'ResourceClaim', name, uid, controller: true, blockOwnerDeletion: true }]
         : [];
 
       await this.provision(claim, namespace, ownerRef);
@@ -135,7 +135,7 @@ export class ResourceClaimController {
   ): Promise<void> {
     try {
       await this.applier.apply({
-        apiVersion: 'core.distributed.dev/v1alpha1',
+        apiVersion: 'distributed-core.dev/v1alpha1',
         kind: 'ResourceClaim',
         metadata: { name: claim.metadata.name, namespace: claim.metadata.namespace },
         status: { phase, connectionString, observedGeneration: claim.metadata.generation },
