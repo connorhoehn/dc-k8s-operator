@@ -4,6 +4,9 @@
   "description": "Kubernetes operator for distributed-core applications. Provides CRD reconcilers (Workload, AlertRule, ScalingPolicy, Application, Policy, Runbook, ResourceClaim) that translate declarative intent into Pod/StatefulSet/Job manifests and orchestrate pod lifecycle, scaling, and monitoring.",
   "main": "dist/controlplane/index.js",
   "types": "dist/controlplane/index.d.ts",
+  "bin": {
+    "dc-k8s-operator": "./dist/controlplane/operator/cmd/operator.js"
+  },
   "engines": {
     "node": ">=20"
   },
@@ -25,6 +28,7 @@
   "scripts": {
     "build": "tsc",
     "watch": "tsc --watch",
+    "start": "node dist/controlplane/operator/cmd/operator.js",
     "test": "jest",
     "lint": "eslint src/**/*.ts",
     "clean": "rm -rf dist",
