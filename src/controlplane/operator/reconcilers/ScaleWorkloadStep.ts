@@ -26,7 +26,7 @@
  */
 
 import { CustomObjectsApi, KubeConfig } from '@kubernetes/client-node';
-import { defaultLogger } from 'distributed-core/dist/common/logger';
+import { defaultLogger } from 'distributed-core/common';
 
 const GROUP = 'distributed-core.dev';
 const VERSION = 'v1alpha1';
