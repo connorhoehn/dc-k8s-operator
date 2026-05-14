@@ -24,7 +24,7 @@ spec:
         - name: operator
           image: distributed-core-operator:latest
           imagePullPolicy: IfNotPresent
-          command: ["node", "dist/cli/index.js", "operator"]
+          command: ["node", "dist/controlplane/operator/cmd/operator.js"]
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
