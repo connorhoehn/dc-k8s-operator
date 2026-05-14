@@ -1,0 +1,12 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: distributed-core-dashboard
+spec:
+  type: NodePort
+  ports:
+    - name: http
+      port: 9000
+      targetPort: http
+      nodePort: 30900
+      protocol: TCP
