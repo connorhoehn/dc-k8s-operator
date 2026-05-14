@@ -22,7 +22,7 @@
 
 import { Workqueue } from './Workqueue';
 import type { ObjectApplier } from '../workload/types';
-import type { MetricsRegistry } from '../../../monitoring/metrics/MetricsRegistry';
+import type { MetricsRegistry } from 'distributed-core';
 
 export interface ReconcileRequest {
   namespace: string;

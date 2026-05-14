@@ -1,5 +1,5 @@
-import { MetricsRegistry, Counter, Gauge, Histogram } from '../monitoring/metrics/MetricsRegistry';
-import { PrometheusHttpExporter } from '../monitoring/metrics/PrometheusExporter';
+import { MetricsRegistry, PrometheusHttpExporter } from 'distributed-core';
+import { Counter, Gauge, Histogram } from 'distributed-core/dist/monitoring/metrics/MetricsRegistry';
 import type { ControllerMetrics } from '../controlplane/k8s/operator/Controller';
 
 export interface OperatorMetricsServerOptions {

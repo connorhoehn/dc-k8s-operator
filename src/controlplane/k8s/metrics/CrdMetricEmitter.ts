@@ -1,5 +1,4 @@
-import { MetricsRegistry } from '../../../monitoring/metrics/MetricsRegistry';
-import { formatPrometheus } from '../../../monitoring/metrics/PrometheusExporter';
+import { MetricsRegistry, formatPrometheus } from 'distributed-core';
 
 // ── Phase constants ──────────────────────────────────────────────────────────
 

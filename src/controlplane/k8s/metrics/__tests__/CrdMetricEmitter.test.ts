@@ -1,4 +1,4 @@
-import { MetricsRegistry } from '../../../../monitoring/metrics/MetricsRegistry';
+import { MetricsRegistry } from 'distributed-core';
 import { CrdMetricEmitter } from '../CrdMetricEmitter';
 
 function makeEmitter() {

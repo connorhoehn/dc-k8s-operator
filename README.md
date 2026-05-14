@@ -1,0 +1,124 @@
+# dc-k8s-operator
+
+Kubernetes operator for distributed-core applications.
+
+Provides CRD reconcilers (Workload, AlertRule, ScalingPolicy, Application,
+Policy, Runbook, ResourceClaim) that translate declarative intent into
+Pod/StatefulSet/Job manifests and orchestrate pod lifecycle, scaling, and
+monitoring.
+
+Depends on `distributed-core` as a peer. Does NOT ship distributed-core
+primitives — it only manages DC applications running in Kubernetes.
+
+## Status
+
+Extracted from `distributed-core` on 2026-05-14 (history preserved via
+`git subtree split` on six prefixes: `src/controlplane`, `src/operator`,
+`crds`, `helm`, `deploy`, `k8s`).
+
+## Layout
+
+```
+src/
+  controlplane/      Reconcile controllers + K8s informers + workload/scaling/...
+    k8s/             Per-CRD controllers (alerting, application, auth, metrics,
+                     operator, policy, resources, runbook, scaling, webhooks, workload)
+    operator/        Operator entry point (cmd/operator.ts), leader election, reconciler steps
+    ui/              Static dashboard assets (HTML/CSS/JS) for the operator UI
+    index.ts         Public barrel
+  operator/          Operator-level infrastructure (metrics server, K8s event recorder)
+crds/                CRD TypeScript type definitions (~12 groups)
+helm/                Helm charts (distributed-core, distributed-core-app,
+                     distributed-core-crds, distributed-core-dashboard,
+                     distributed-core-operator)
+deploy/              Raw K8s deploy assets (RBAC, kustomize overlays, Grafana,
+                     audit policies, netpol)
+k8s/                 Raw K8s manifests (StatefulSet, Service, ConfigMap, observability)
+Dockerfile.operator  Container image for the operator
+scripts/             Build, CRD codegen, helm release, image build
+```
+
+## Build & Test
+
+Sibling-repo layout assumed:
+
+```
+Projects/
+  distributed-core/      # peer dependency, must build first
+  dc-k8s-operator/       # this repo
+```
+
+```bash
+# In distributed-core first:
+cd ../distributed-core
+npm install
+npm run build
+
+# Then here:
+cd ../dc-k8s-operator
+npm install
+npm run build      # tsc -> dist/
+npm test           # jest unit tests
+```
+
+## Bootstrap Config (operator → app contract)
+
+The operator injects these env vars into Workload pods. The application is
+responsible for reading them and instantiating its DC cluster.
+
+### Node identity (from StatefulSet ordinal + pod name)
+
+- `NODE_ID` — e.g. `my-cluster-0`
+- `NODE_HOSTNAME` — e.g. `my-cluster-0.my-cluster.default.svc.cluster.local`
+- `NODE_POD_INDEX` — StatefulSet ordinal
+- `ZONE_NAME` — for multi-AZ topology
+
+### Peer discovery (derived from headless Service)
+
+- `SEED_ADDRESSES` — comma-separated `host:port` list
+- `PEER_DISCOVERY_MODE` — `dns` | `static`
+
+### Secrets (mounted by operator)
+
+- `DC_CLUSTER_PASSWORD_PATH` — default `/etc/dcore-secrets/cluster-password`
+- `DC_JWT_KEY_PATH` — default `/etc/dcore-secrets/jwt-private-key`
+- `DC_TLS_CERT_PATH`, `DC_TLS_KEY_PATH`
+
+### PubSub transport (injected by operator)
+
+- `PUBSUB_TRANSPORT` — e.g. `redis`
+- `PUBSUB_REDIS_ENDPOINT`
+
+### Storage (optional)
+
+- `STORAGE_BACKEND` — e.g. `dynamodb`
+- `STORAGE_DYNAMODB_TABLE`, `STORAGE_DYNAMODB_REGION`
+- `AWS_ROLE_ARN`
+
+### Observability
+
+- `METRICS_PORT` — default `8080` (app metrics); operator's own metrics on `DCORE_METRICS_PORT` (default `8081`)
+- `DCORE_HEALTH_PORT` — operator health/readiness port (default `8082`)
+- `LOG_LEVEL`
+
+### Operator identity (read-only, for debugging)
+
+- `OPERATOR_POD_NAME`
+- `OPERATOR_NAMESPACE`
+- `DCORE_LEADER_ELECT` — `1` enables leader election (default), `0` disables
+- `DCORE_LEADER_ELECT_NAMESPACE` — default `dcore-system`
+
+## Open Items (post-extraction)
+
+- DC's `src/cli/commands/operator.ts` + `src/cli/commands/dashboard.ts`
+  still reference operator code. They need to either move here as a new
+  CLI entry point or be removed from DC.
+- The operator entry point at `src/controlplane/operator/cmd/operator.ts`
+  has not yet been wired to a binary in this repo's `package.json`.
+- CRD versioning strategy (v1alpha1 → v1beta1 → v1) is TBD.
+- Operator HA via K8s Lease is partially scaffolded — see
+  `src/controlplane/operator/leaderElection.ts`.
+
+## License
+
+MIT. See LICENSE.
