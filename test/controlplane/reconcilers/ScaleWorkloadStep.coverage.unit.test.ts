@@ -12,7 +12,7 @@
  *   - namespace defaults to constructor default
  */
 
-import { ScaleWorkloadStep } from '../../../../src/controlplane/operator/reconcilers/ScaleWorkloadStep';
+import { ScaleWorkloadStep } from '../../../src/controlplane/operator/reconcilers/ScaleWorkloadStep';
 import { KubeConfig } from '@kubernetes/client-node';
 
 // ---------------------------------------------------------------------------

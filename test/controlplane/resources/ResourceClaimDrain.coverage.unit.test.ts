@@ -10,10 +10,10 @@
  *   - Consumer namespace falls back to claim namespace (line 66)
  */
 
-import { handleDrain } from '../../../../src/controlplane/k8s/resources/ResourceClaimDrain';
-import { FINALIZER } from '../../../../src/controlplane/k8s/operator/Finalizers';
-import type { K8sObject, ObjectApplier } from '../../../../src/controlplane/k8s/workload/types';
-import type { EventRecorder } from '../../../../src/controlplane/k8s/operator/EventRecorder';
+import { handleDrain } from '../../../src/controlplane/k8s/resources/ResourceClaimDrain';
+import { FINALIZER } from '../../../src/controlplane/k8s/operator/Finalizers';
+import type { K8sObject, ObjectApplier } from '../../../src/controlplane/k8s/workload/types';
+import type { EventRecorder } from '../../../src/controlplane/k8s/operator/EventRecorder';
 
 // ---------------------------------------------------------------------------
 // Helpers

@@ -10,7 +10,7 @@
  *   - zoneSpread + antiAffinity together
  */
 
-import { buildPlacement } from '../../../../src/controlplane/k8s/workload/PodSpecBuilder';
+import { buildPlacement } from '../../../src/controlplane/k8s/workload/PodSpecBuilder';
 
 describe('buildPlacement — undefined placement', () => {
   it('returns an empty object when placement is not provided', () => {

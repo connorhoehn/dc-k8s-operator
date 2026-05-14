@@ -10,7 +10,7 @@ import {
   KubeEventRecorder,
   EventReason,
   type ObjectRef,
-} from '../../../src/operator/EventRecorder';
+} from '../../src/operator/EventRecorder';
 
 const subject: ObjectRef = {
   apiVersion: 'distributed-core.dev/v1alpha1',

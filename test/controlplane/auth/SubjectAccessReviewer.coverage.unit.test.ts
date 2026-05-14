@@ -17,8 +17,8 @@
 import {
   SubjectAccessReviewer,
   SubjectAccessReviewError,
-} from '../../../../src/controlplane/k8s/auth/SubjectAccessReviewer';
-import type { SubjectAccessRequest } from '../../../../src/controlplane/k8s/auth/SubjectAccessReviewer';
+} from '../../../src/controlplane/k8s/auth/SubjectAccessReviewer';
+import type { SubjectAccessRequest } from '../../../src/controlplane/k8s/auth/SubjectAccessReviewer';
 
 // ---------------------------------------------------------------------------
 // Helpers

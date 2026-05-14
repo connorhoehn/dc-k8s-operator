@@ -1,4 +1,4 @@
-import { LeaderElector } from '../../../../src/controlplane/operator/leaderElection';
+import { LeaderElector } from '../../../src/controlplane/operator/leaderElection';
 import { KubeConfig } from '@kubernetes/client-node';
 
 // ── Helpers ───────────────────────────────────────────────────────────────────

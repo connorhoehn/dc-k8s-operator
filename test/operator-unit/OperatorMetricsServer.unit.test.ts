@@ -16,16 +16,22 @@
  */
 
 // Mock the HTTP exporter so no real port is bound.
-jest.mock('../../../src/monitoring/metrics/PrometheusExporter', () => ({
-  PrometheusHttpExporter: jest.fn().mockImplementation(() => ({
-    start: jest.fn().mockResolvedValue(undefined),
-    stop: jest.fn().mockResolvedValue(undefined),
-    port: 0,
-  })),
-}));
+// OperatorMetricsServer imports PrometheusHttpExporter from 'distributed-core',
+// so we mock the package-level import rather than a non-existent local path.
+jest.mock('distributed-core', () => {
+  const actual = jest.requireActual('distributed-core') as Record<string, unknown>;
+  return {
+    ...actual,
+    PrometheusHttpExporter: jest.fn().mockImplementation(() => ({
+      start: jest.fn().mockResolvedValue(undefined),
+      stop: jest.fn().mockResolvedValue(undefined),
+      port: 0,
+    })),
+  };
+});
 
-import { OperatorMetricsServer } from '../../../src/operator/OperatorMetricsServer';
-import type { ControllerMetrics } from '../../../src/controlplane/k8s/operator/Controller';
+import { OperatorMetricsServer } from '../../src/operator/OperatorMetricsServer';
+import type { ControllerMetrics } from '../../src/controlplane/k8s/operator/Controller';
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -114,14 +120,14 @@ describe('OperatorMetricsServer', () => {
 
   describe('start / stop', () => {
     it('calls exporter.start on start()', async () => {
-      const { PrometheusHttpExporter } = jest.requireMock('../../../src/monitoring/metrics/PrometheusExporter');
+      const { PrometheusHttpExporter } = jest.requireMock('distributed-core');
       const exporterInstance = (PrometheusHttpExporter as jest.Mock).mock.results.at(-1)?.value;
       await server.start();
       expect(exporterInstance.start).toHaveBeenCalledTimes(1);
     });
 
     it('calls exporter.stop on stop()', async () => {
-      const { PrometheusHttpExporter } = jest.requireMock('../../../src/monitoring/metrics/PrometheusExporter');
+      const { PrometheusHttpExporter } = jest.requireMock('distributed-core');
       const exporterInstance = (PrometheusHttpExporter as jest.Mock).mock.results.at(-1)?.value;
       await server.start();
       await server.stop();

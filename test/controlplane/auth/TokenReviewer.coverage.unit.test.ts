@@ -14,7 +14,7 @@
  *   - static readMountedToken() graceful fallback
  */
 
-import { TokenReviewer, TokenReviewError } from '../../../../src/controlplane/k8s/auth/TokenReviewer';
+import { TokenReviewer, TokenReviewError } from '../../../src/controlplane/k8s/auth/TokenReviewer';
 
 // ---------------------------------------------------------------------------
 // Helpers
