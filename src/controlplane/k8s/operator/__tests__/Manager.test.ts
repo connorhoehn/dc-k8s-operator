@@ -242,4 +242,18 @@ describe('Manager', () => {
 
     expect(mgr['stopping']).toBe(true);
   }, 2_000);
+
+  test('SIGINT triggers stop() and resolves start()', async () => {
+    const applier = new InMemoryObjectApplier();
+    mgr = new Manager({ applier, leaderElection: false });
+
+    const startPromise = mgr.start();
+    await new Promise((r) => setImmediate(r));
+
+    process.emit('SIGINT');
+
+    await startPromise;
+
+    expect(mgr['stopping']).toBe(true);
+  }, 2_000);
 });
