@@ -94,6 +94,61 @@ describe('Informer', () => {
     expect(fake.stopped).toBe(true);
     expect(inf.list()).toHaveLength(0);
   });
+
+  test('stop before start is a no-op (handle is null)', () => {
+    const { watchFn } = makeFakeWatch();
+    const inf = new Informer<FakeObj>({ apiVersion: 'v1', kind: 'X', namespace: 'ns', watchFn });
+    expect(() => inf.stop()).not.toThrow();
+    expect(inf.list()).toHaveLength(0);
+  });
+
+  test('ERROR event is silently ignored and does not affect cache', () => {
+    const { watchFn, emit } = makeFakeWatch();
+    const inf = new Informer<FakeObj>({ apiVersion: 'v1', kind: 'X', namespace: 'ns', watchFn });
+    inf.start();
+    emit('ADDED', { metadata: { name: 'ok', namespace: 'ns' }, spec: { value: 1 } });
+    emit('ERROR', { metadata: { name: 'err', namespace: 'ns' }, spec: { value: 0 } });
+    expect(inf.list()).toHaveLength(1);
+    expect(inf.getByKey('ns/ok')?.spec.value).toBe(1);
+  });
+
+  test('custom keyFn overrides default namespace/name key', () => {
+    const { watchFn, emit } = makeFakeWatch();
+    const inf = new Informer<FakeObj>({
+      apiVersion: 'v1', kind: 'X', namespace: 'ns', watchFn,
+      keyFn: (obj) => `custom-${obj.metadata.name}`,
+    });
+    inf.start();
+    emit('ADDED', { metadata: { name: 'a', namespace: 'ns' }, spec: { value: 7 } });
+    expect(inf.getByKey('custom-a')?.spec.value).toBe(7);
+    expect(inf.getByKey('ns/a')).toBeUndefined();
+  });
+
+  test('apiPath: cluster-scoped with API group (no namespace)', () => {
+    let capturedPath = '';
+    const watchFn: WatchFn<FakeObj> = (path, _ns, _handler) => {
+      capturedPath = path;
+      return { stop: () => {} };
+    };
+    const inf = new Informer<FakeObj>({
+      apiVersion: 'example.com/v1', kind: 'Widget', namespace: '', watchFn,
+    });
+    inf.start();
+    expect(capturedPath).toBe('/apis/example.com/v1/widgets');
+  });
+
+  test('apiPath: cluster-scoped core API (no group, no namespace)', () => {
+    let capturedPath = '';
+    const watchFn: WatchFn<FakeObj> = (path, _ns, _handler) => {
+      capturedPath = path;
+      return { stop: () => {} };
+    };
+    const inf = new Informer<FakeObj>({
+      apiVersion: 'v1', kind: 'Node', namespace: '', watchFn,
+    });
+    inf.start();
+    expect(capturedPath).toBe('/api/v1/nodes');
+  });
 });
 
 describe('SharedInformerFactory', () => {
