@@ -36,8 +36,10 @@ function makeApplier(): InMemoryObjectApplier & { leaseOps: string[] } {
 describe('Manager', () => {
   let mgr: Manager;
 
-  afterEach(() => {
-    mgr?.['stopping'] && void 0; // just ensure cleanup
+  afterEach(async () => {
+    if (mgr && !mgr['stopping']) {
+      await mgr['stop']('test-cleanup');
+    }
   });
 
   test('add registers controllers', () => {

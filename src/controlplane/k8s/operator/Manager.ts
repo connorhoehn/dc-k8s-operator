@@ -166,8 +166,9 @@ export class Manager {
       fn();
     }
 
-    // Start renewal loop.
+    // Start renewal loop. unref() so this timer alone won't prevent process exit.
     this.renewTimer = setInterval(() => void this.renewLease(), RENEW_INTERVAL_MS);
+    this.renewTimer.unref();
   }
 
   private async renewLease(): Promise<void> {
