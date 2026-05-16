@@ -309,6 +309,87 @@ describe('AlertRuleController', () => {
     dateSpy.mockRestore();
   });
 
+  test('fires when value equals threshold (== operator)', async () => {
+    const alertRule: K8sObject = {
+      apiVersion: 'distributed-core.dev/v1alpha1',
+      kind: 'AlertRule',
+      metadata: { name: 'exact-cpu', namespace: 'default', uid: 'rule-eq' },
+      spec: { metric: 'cpu_pct', operator: '==', threshold: 100, duration: '0s' },
+    };
+    applier.seed(alertRule);
+    metricsReader.setValue('cpu_pct', 100);
+
+    const outcome = await controller.reconcile({
+      apiVersion: 'distributed-core.dev/v1alpha1',
+      kind: 'AlertRule',
+      namespace: 'default',
+      name: 'exact-cpu',
+    });
+
+    expect(outcome.reason).toContain('Firing');
+  });
+
+  test('fires when value does not equal threshold (!= operator)', async () => {
+    const alertRule: K8sObject = {
+      apiVersion: 'distributed-core.dev/v1alpha1',
+      kind: 'AlertRule',
+      metadata: { name: 'non-zero', namespace: 'default', uid: 'rule-ne' },
+      spec: { metric: 'error_count', operator: '!=', threshold: 0, duration: '0s' },
+    };
+    applier.seed(alertRule);
+    metricsReader.setValue('error_count', 3);
+
+    const outcome = await controller.reconcile({
+      apiVersion: 'distributed-core.dev/v1alpha1',
+      kind: 'AlertRule',
+      namespace: 'default',
+      name: 'non-zero',
+    });
+
+    expect(outcome.reason).toContain('Firing');
+  });
+
+  test('fires when value is at or below threshold (<= operator)', async () => {
+    const alertRule: K8sObject = {
+      apiVersion: 'distributed-core.dev/v1alpha1',
+      kind: 'AlertRule',
+      metadata: { name: 'low-health', namespace: 'default', uid: 'rule-le' },
+      spec: { metric: 'health_score', operator: '<=', threshold: 50, duration: '0s' },
+    };
+    applier.seed(alertRule);
+    metricsReader.setValue('health_score', 50); // boundary value — exactly at threshold
+
+    const outcome = await controller.reconcile({
+      apiVersion: 'distributed-core.dev/v1alpha1',
+      kind: 'AlertRule',
+      namespace: 'default',
+      name: 'low-health',
+    });
+
+    expect(outcome.reason).toContain('Firing');
+  });
+
+  test('transitions to Pending with hour-based duration (h suffix)', async () => {
+    const alertRule: K8sObject = {
+      apiVersion: 'distributed-core.dev/v1alpha1',
+      kind: 'AlertRule',
+      metadata: { name: 'long-breach', namespace: 'default', uid: 'rule-h' },
+      spec: { metric: 'cpu_usage', operator: '>', threshold: 80, duration: '1h' },
+    };
+    applier.seed(alertRule);
+    metricsReader.setValue('cpu_usage', 90);
+
+    const outcome = await controller.reconcile({
+      apiVersion: 'distributed-core.dev/v1alpha1',
+      kind: 'AlertRule',
+      namespace: 'default',
+      name: 'long-breach',
+    });
+
+    // 1h has not elapsed since the breach just started → Pending
+    expect(outcome.reason).toContain('Pending');
+  });
+
   test('stays Firing without emitting duplicate AlertFiring event', async () => {
     const alertRule: K8sObject = {
       apiVersion: 'distributed-core.dev/v1alpha1',
