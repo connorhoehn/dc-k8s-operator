@@ -15,7 +15,7 @@ import type { K8sObject, OwnerReference, Workload } from './types';
 const WORKLOAD_API_VERSION = 'distributed-core.dev/v1alpha1';
 const FIELD_MANAGER = 'distributed-core-operator';
 
-export type WorkloadControllerOptions = ControllerOptions;
+export type WorkloadControllerOptions = Omit<ControllerOptions, 'apiVersion' | 'kind'>;
 
 export class WorkloadController extends Controller {
   constructor(opts: WorkloadControllerOptions) {
@@ -35,30 +35,36 @@ export class WorkloadController extends Controller {
       ? [{ apiVersion: WORKLOAD_API_VERSION, kind: 'Workload', name, uid, controller: true, blockOwnerDeletion: true }]
       : [];
 
-    // Build child compute object (Deployment or StatefulSet).
-    const isStateful = !!workload.spec.stateful;
-    const childObj: K8sObject = isStateful
-      ? buildStatefulSet(workload)
-      : buildDeployment(workload);
+    try {
+      // Build child compute object (Deployment or StatefulSet).
+      const isStateful = !!workload.spec.stateful;
+      const childObj: K8sObject = isStateful
+        ? buildStatefulSet(workload)
+        : buildDeployment(workload);
 
-    // Attach owner reference so deletion cascades.
-    childObj.metadata = {
-      ...childObj.metadata,
-      ownerReferences: ownerRefs,
-    };
+      // Attach owner reference so deletion cascades.
+      childObj.metadata = {
+        ...childObj.metadata,
+        ownerReferences: ownerRefs,
+      };
 
-    await this.applier.apply(childObj);
+      await this.applier.apply(childObj);
 
-    // Provision a ClusterIP Service for the Workload.
-    await this.applier.apply(this.buildService(workload, namespace, ownerRefs));
+      // Provision a ClusterIP Service for the Workload.
+      await this.applier.apply(this.buildService(workload, namespace, ownerRefs));
 
-    // Patch status with the child reference.
-    await this.patchStatus(workload, childObj, generation);
+      // Patch status with child reference and Ready=True.
+      await this.patchStatus(workload, childObj, generation, 'True', 'Reconciled', `${childObj.kind} applied`);
 
-    return {
-      reason: `${key}: applied ${childObj.kind} + Service`,
-      requeueAfterMs: 30_000,   // periodic sync to pick up Deployment condition changes
-    };
+      return {
+        reason: `${key}: applied ${childObj.kind} + Service`,
+        requeueAfterMs: 30_000,   // periodic sync to pick up Deployment condition changes
+      };
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      await this.patchStatus(workload, null, generation, 'False', 'ReconcileFailed', msg);
+      return { reason: `${key}: reconcile failed — ${msg}`, requeueAfterMs: 15_000 };
+    }
   }
 
   private buildService(workload: Workload, namespace: string, ownerRefs: OwnerReference[]): K8sObject {
@@ -83,7 +89,14 @@ export class WorkloadController extends Controller {
     };
   }
 
-  private async patchStatus(workload: Workload, child: K8sObject, generation?: number): Promise<void> {
+  private async patchStatus(
+    workload: Workload,
+    child: K8sObject | null,
+    generation: number | undefined,
+    readyStatus: 'True' | 'False',
+    readyReason: string,
+    readyMessage: string,
+  ): Promise<void> {
     try {
       await this.applier.apply({
         apiVersion: WORKLOAD_API_VERSION,
@@ -91,7 +104,14 @@ export class WorkloadController extends Controller {
         metadata: { name: workload.metadata.name, namespace: workload.metadata.namespace },
         status: {
           observedGeneration: generation,
-          childRef: { kind: child.kind as 'Deployment' | 'StatefulSet', name: child.metadata.name },
+          ...(child ? { childRef: { kind: child.kind as 'Deployment' | 'StatefulSet', name: child.metadata.name } } : {}),
+          conditions: [{
+            type: 'Ready',
+            status: readyStatus,
+            reason: readyReason,
+            message: readyMessage,
+            lastTransitionTime: new Date().toISOString(),
+          }],
         },
       } as K8sObject);
     } catch {
