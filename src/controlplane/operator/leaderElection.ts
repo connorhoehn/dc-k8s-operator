@@ -22,8 +22,8 @@ export class LeaderElector {
   private isLeader = false;
   private renewTimer: NodeJS.Timeout | undefined;
 
-  constructor(kc: KubeConfig, options: LeaderElectionOptions) {
-    this.api = kc.makeApiClient(CoordinationV1Api);
+  constructor(kc: KubeConfig, options: LeaderElectionOptions, _api?: CoordinationV1Api) {
+    this.api = _api ?? kc.makeApiClient(CoordinationV1Api);
     this.opts = {
       holderIdentity: `${os.hostname()}-${process.pid}`,
       leaseDurationSeconds: DEFAULT_LEASE_DURATION,
