@@ -1,0 +1,110 @@
+import { describe, test, expect, beforeEach } from '@jest/globals';
+import { ScalingPolicyController } from '../ScalingPolicyController';
+import { InMemoryObjectApplier } from '../../operator/__tests__/testHelpers';
+import type { K8sObject } from '../../workload/types';
+import type { ScalingPolicy } from '../types';
+
+const API = 'distributed-core.dev/v1alpha1';
+
+function makePolicy(name: string, mode: 'manual' | 'hpa', extra: Partial<ScalingPolicy['spec']> = {}): K8sObject {
+  return {
+    apiVersion: API,
+    kind: 'ScalingPolicy',
+    metadata: { name, namespace: 'default', uid: `uid-${name}` },
+    spec: { workload: 'my-workload', maxReplicas: 5, mode, ...extra },
+  };
+}
+
+function makeWorkload(name: string, stateful = false): K8sObject {
+  return {
+    apiVersion: API,
+    kind: 'Workload',
+    metadata: { name, namespace: 'default' },
+    spec: { stateful },
+  };
+}
+
+const REQ = (name: string) => ({ apiVersion: API, kind: 'ScalingPolicy', namespace: 'default', name });
+
+describe('ScalingPolicyController', () => {
+  let applier: InMemoryObjectApplier;
+  let controller: ScalingPolicyController;
+
+  beforeEach(() => {
+    applier = new InMemoryObjectApplier();
+    controller = new ScalingPolicyController({ name: 'scaling-policy', applier });
+  });
+
+  test('returns not-found outcome when ScalingPolicy is deleted', async () => {
+    const outcome = await controller.reconcile(REQ('missing'));
+    expect(outcome.reason).toContain('not found');
+  });
+
+  test('manual mode patches Workload replicas and sets Ready=True', async () => {
+    applier.seed(makePolicy('manual-pol', 'manual', { replicas: 3 }));
+    applier.seed(makeWorkload('my-workload'));
+
+    const outcome = await controller.reconcile(REQ('manual-pol'));
+
+    expect(outcome.reason).toContain('reconciled');
+    const workloadPatch = applier.applied.find(
+      (o: K8sObject) => o.kind === 'Workload' && (o.spec as { replicas?: number })?.replicas === 3,
+    );
+    expect(workloadPatch).toBeDefined();
+
+    const readyPatch = applier.applied.find(
+      (o: K8sObject) =>
+        o.kind === 'ScalingPolicy' &&
+        (o.spec as { status?: { conditions?: Array<{ type: string; status: string }> } })
+          ?.status?.conditions?.some((c) => c.type === 'Ready' && c.status === 'True'),
+    );
+    expect(readyPatch).toBeDefined();
+  });
+
+  test('manual mode sets Ready=False and requeues when Workload is missing', async () => {
+    applier.seed(makePolicy('manual-no-wl', 'manual'));
+    // Workload NOT seeded → reconcileManual throws.
+
+    const outcome = await controller.reconcile(REQ('manual-no-wl'));
+
+    expect(outcome.requeueAfterMs).toBe(15_000);
+    const failPatch = applier.applied.find(
+      (o: K8sObject) =>
+        o.kind === 'ScalingPolicy' &&
+        (o.spec as { status?: { conditions?: Array<{ type: string; status: string }> } })
+          ?.status?.conditions?.some((c) => c.type === 'Ready' && c.status === 'False'),
+    );
+    expect(failPatch).toBeDefined();
+  });
+
+  test('hpa mode applies HPA and sets Ready=True', async () => {
+    applier.seed(makePolicy('hpa-pol', 'hpa'));
+    applier.seed(makeWorkload('my-workload', false)); // Deployment target
+
+    const outcome = await controller.reconcile(REQ('hpa-pol'));
+
+    expect(outcome.reason).toContain('reconciled');
+    const hpa = applier.applied.find((o: K8sObject) => o.kind === 'HorizontalPodAutoscaler');
+    expect(hpa).toBeDefined();
+
+    const readyPatch = applier.applied.find(
+      (o: K8sObject) =>
+        o.kind === 'ScalingPolicy' &&
+        (o.spec as { status?: { conditions?: Array<{ type: string; status: string }> } })
+          ?.status?.conditions?.some((c) => c.type === 'Ready' && c.status === 'True'),
+    );
+    expect(readyPatch).toBeDefined();
+  });
+
+  test('hpa mode targets StatefulSet when Workload is stateful', async () => {
+    applier.seed(makePolicy('hpa-stateful', 'hpa'));
+    applier.seed(makeWorkload('my-workload', true)); // StatefulSet target
+
+    await controller.reconcile(REQ('hpa-stateful'));
+
+    const hpa = applier.applied.find((o: K8sObject) => o.kind === 'HorizontalPodAutoscaler');
+    expect(hpa).toBeDefined();
+    const scaleRef = (hpa?.spec as { scaleTargetRef?: { kind?: string } })?.scaleTargetRef;
+    expect(scaleRef?.kind).toBe('StatefulSet');
+  });
+});
