@@ -1,5 +1,241 @@
 // Jest Snapshot v1, https://jestjs.io/docs/snapshot-testing
 
+exports[`buildCronJob golden snapshots cron workload with custom concurrencyPolicy 1`] = `
+{
+  "apiVersion": "batch/v1",
+  "kind": "CronJob",
+  "metadata": {
+    "labels": {
+      "app.kubernetes.io/managed-by": "distributed-core-operator",
+      "app.kubernetes.io/name": "test-app",
+      "distributed-core.dev/generation": "3",
+      "distributed-core.dev/workload": "test-app",
+    },
+    "name": "test-app",
+    "namespace": "default",
+    "ownerReferences": [
+      {
+        "apiVersion": "distributed-core.dev/v1alpha1",
+        "blockOwnerDeletion": true,
+        "controller": true,
+        "kind": "Workload",
+        "name": "test-app",
+        "uid": "uid-golden-test",
+      },
+    ],
+  },
+  "spec": {
+    "concurrencyPolicy": "Replace",
+    "failedJobsHistoryLimit": 1,
+    "jobTemplate": {
+      "metadata": {
+        "labels": {
+          "app.kubernetes.io/managed-by": "distributed-core-operator",
+          "app.kubernetes.io/name": "test-app",
+          "distributed-core.dev/generation": "3",
+          "distributed-core.dev/workload": "test-app",
+        },
+      },
+      "spec": {
+        "backoffLimit": 3,
+        "template": {
+          "metadata": {
+            "labels": {
+              "distributed-core.dev/workload": "test-app",
+            },
+          },
+          "spec": {
+            "containers": [
+              {
+                "env": [],
+                "envFrom": [],
+                "image": "reporter:1.0.0",
+                "livenessProbe": {
+                  "failureThreshold": 3,
+                  "initialDelaySeconds": 15,
+                  "periodSeconds": 20,
+                  "tcpSocket": {
+                    "port": 8080,
+                  },
+                  "timeoutSeconds": 3,
+                },
+                "name": "test-app",
+                "readinessProbe": {
+                  "failureThreshold": 3,
+                  "httpGet": {
+                    "path": "/healthz",
+                    "port": 8080,
+                  },
+                  "initialDelaySeconds": 5,
+                  "periodSeconds": 10,
+                  "timeoutSeconds": 3,
+                },
+                "resources": {
+                  "limits": undefined,
+                  "requests": undefined,
+                },
+                "securityContext": {
+                  "allowPrivilegeEscalation": false,
+                  "capabilities": {
+                    "drop": [
+                      "ALL",
+                    ],
+                  },
+                  "readOnlyRootFilesystem": true,
+                  "runAsNonRoot": true,
+                  "seccompProfile": {
+                    "type": "RuntimeDefault",
+                  },
+                },
+                "startupProbe": {
+                  "failureThreshold": 30,
+                  "httpGet": {
+                    "path": "/healthz",
+                    "port": 8080,
+                  },
+                  "initialDelaySeconds": 0,
+                  "periodSeconds": 10,
+                  "timeoutSeconds": 3,
+                },
+                "terminationMessagePolicy": "FallbackToLogsOnError",
+              },
+            ],
+            "restartPolicy": "OnFailure",
+            "securityContext": {
+              "runAsNonRoot": true,
+              "seccompProfile": {
+                "type": "RuntimeDefault",
+              },
+            },
+            "terminationGracePeriodSeconds": 30,
+          },
+        },
+      },
+    },
+    "schedule": "*/15 * * * *",
+    "successfulJobsHistoryLimit": 3,
+  },
+}
+`;
+
+exports[`buildCronJob golden snapshots minimal cron workload 1`] = `
+{
+  "apiVersion": "batch/v1",
+  "kind": "CronJob",
+  "metadata": {
+    "labels": {
+      "app.kubernetes.io/managed-by": "distributed-core-operator",
+      "app.kubernetes.io/name": "test-app",
+      "distributed-core.dev/generation": "3",
+      "distributed-core.dev/workload": "test-app",
+    },
+    "name": "test-app",
+    "namespace": "default",
+    "ownerReferences": [
+      {
+        "apiVersion": "distributed-core.dev/v1alpha1",
+        "blockOwnerDeletion": true,
+        "controller": true,
+        "kind": "Workload",
+        "name": "test-app",
+        "uid": "uid-golden-test",
+      },
+    ],
+  },
+  "spec": {
+    "concurrencyPolicy": "Forbid",
+    "failedJobsHistoryLimit": 1,
+    "jobTemplate": {
+      "metadata": {
+        "labels": {
+          "app.kubernetes.io/managed-by": "distributed-core-operator",
+          "app.kubernetes.io/name": "test-app",
+          "distributed-core.dev/generation": "3",
+          "distributed-core.dev/workload": "test-app",
+        },
+      },
+      "spec": {
+        "backoffLimit": 3,
+        "template": {
+          "metadata": {
+            "labels": {
+              "distributed-core.dev/workload": "test-app",
+            },
+          },
+          "spec": {
+            "containers": [
+              {
+                "env": [],
+                "envFrom": [],
+                "image": "cron:1.0.0",
+                "livenessProbe": {
+                  "failureThreshold": 3,
+                  "initialDelaySeconds": 15,
+                  "periodSeconds": 20,
+                  "tcpSocket": {
+                    "port": 8080,
+                  },
+                  "timeoutSeconds": 3,
+                },
+                "name": "test-app",
+                "readinessProbe": {
+                  "failureThreshold": 3,
+                  "httpGet": {
+                    "path": "/healthz",
+                    "port": 8080,
+                  },
+                  "initialDelaySeconds": 5,
+                  "periodSeconds": 10,
+                  "timeoutSeconds": 3,
+                },
+                "resources": {
+                  "limits": undefined,
+                  "requests": undefined,
+                },
+                "securityContext": {
+                  "allowPrivilegeEscalation": false,
+                  "capabilities": {
+                    "drop": [
+                      "ALL",
+                    ],
+                  },
+                  "readOnlyRootFilesystem": true,
+                  "runAsNonRoot": true,
+                  "seccompProfile": {
+                    "type": "RuntimeDefault",
+                  },
+                },
+                "startupProbe": {
+                  "failureThreshold": 30,
+                  "httpGet": {
+                    "path": "/healthz",
+                    "port": 8080,
+                  },
+                  "initialDelaySeconds": 0,
+                  "periodSeconds": 10,
+                  "timeoutSeconds": 3,
+                },
+                "terminationMessagePolicy": "FallbackToLogsOnError",
+              },
+            ],
+            "restartPolicy": "OnFailure",
+            "securityContext": {
+              "runAsNonRoot": true,
+              "seccompProfile": {
+                "type": "RuntimeDefault",
+              },
+            },
+            "terminationGracePeriodSeconds": 30,
+          },
+        },
+      },
+    },
+    "schedule": "0 * * * *",
+    "successfulJobsHistoryLimit": 3,
+  },
+}
+`;
+
 exports[`buildDeployment golden snapshots minimal workload 1`] = `
 {
   "apiVersion": "apps/v1",
@@ -584,6 +820,227 @@ exports[`buildDeployment golden snapshots workload with single replica 1`] = `
           },
         ],
         "restartPolicy": "Always",
+        "securityContext": {
+          "runAsNonRoot": true,
+          "seccompProfile": {
+            "type": "RuntimeDefault",
+          },
+        },
+        "terminationGracePeriodSeconds": 30,
+      },
+    },
+  },
+}
+`;
+
+exports[`buildJob golden snapshots minimal oneShot workload 1`] = `
+{
+  "apiVersion": "batch/v1",
+  "kind": "Job",
+  "metadata": {
+    "labels": {
+      "app.kubernetes.io/managed-by": "distributed-core-operator",
+      "app.kubernetes.io/name": "test-app",
+      "distributed-core.dev/generation": "3",
+      "distributed-core.dev/workload": "test-app",
+    },
+    "name": "test-app",
+    "namespace": "default",
+    "ownerReferences": [
+      {
+        "apiVersion": "distributed-core.dev/v1alpha1",
+        "blockOwnerDeletion": true,
+        "controller": true,
+        "kind": "Workload",
+        "name": "test-app",
+        "uid": "uid-golden-test",
+      },
+    ],
+  },
+  "spec": {
+    "backoffLimit": 3,
+    "selector": {
+      "matchLabels": {
+        "distributed-core.dev/workload": "test-app",
+      },
+    },
+    "template": {
+      "metadata": {
+        "labels": {
+          "distributed-core.dev/workload": "test-app",
+        },
+      },
+      "spec": {
+        "containers": [
+          {
+            "env": [],
+            "envFrom": [],
+            "image": "batch:1.0.0",
+            "livenessProbe": {
+              "failureThreshold": 3,
+              "initialDelaySeconds": 15,
+              "periodSeconds": 20,
+              "tcpSocket": {
+                "port": 8080,
+              },
+              "timeoutSeconds": 3,
+            },
+            "name": "test-app",
+            "readinessProbe": {
+              "failureThreshold": 3,
+              "httpGet": {
+                "path": "/healthz",
+                "port": 8080,
+              },
+              "initialDelaySeconds": 5,
+              "periodSeconds": 10,
+              "timeoutSeconds": 3,
+            },
+            "resources": {
+              "limits": undefined,
+              "requests": undefined,
+            },
+            "securityContext": {
+              "allowPrivilegeEscalation": false,
+              "capabilities": {
+                "drop": [
+                  "ALL",
+                ],
+              },
+              "readOnlyRootFilesystem": true,
+              "runAsNonRoot": true,
+              "seccompProfile": {
+                "type": "RuntimeDefault",
+              },
+            },
+            "startupProbe": {
+              "failureThreshold": 30,
+              "httpGet": {
+                "path": "/healthz",
+                "port": 8080,
+              },
+              "initialDelaySeconds": 0,
+              "periodSeconds": 10,
+              "timeoutSeconds": 3,
+            },
+            "terminationMessagePolicy": "FallbackToLogsOnError",
+          },
+        ],
+        "restartPolicy": "OnFailure",
+        "securityContext": {
+          "runAsNonRoot": true,
+          "seccompProfile": {
+            "type": "RuntimeDefault",
+          },
+        },
+        "terminationGracePeriodSeconds": 30,
+      },
+    },
+  },
+}
+`;
+
+exports[`buildJob golden snapshots oneShot workload with command and args 1`] = `
+{
+  "apiVersion": "batch/v1",
+  "kind": "Job",
+  "metadata": {
+    "labels": {
+      "app.kubernetes.io/managed-by": "distributed-core-operator",
+      "app.kubernetes.io/name": "test-app",
+      "distributed-core.dev/generation": "3",
+      "distributed-core.dev/workload": "test-app",
+    },
+    "name": "test-app",
+    "namespace": "default",
+    "ownerReferences": [
+      {
+        "apiVersion": "distributed-core.dev/v1alpha1",
+        "blockOwnerDeletion": true,
+        "controller": true,
+        "kind": "Workload",
+        "name": "test-app",
+        "uid": "uid-golden-test",
+      },
+    ],
+  },
+  "spec": {
+    "backoffLimit": 3,
+    "selector": {
+      "matchLabels": {
+        "distributed-core.dev/workload": "test-app",
+      },
+    },
+    "template": {
+      "metadata": {
+        "labels": {
+          "distributed-core.dev/workload": "test-app",
+        },
+      },
+      "spec": {
+        "containers": [
+          {
+            "args": [
+              "migrate.py",
+              "--dry-run",
+            ],
+            "command": [
+              "python",
+            ],
+            "env": [],
+            "envFrom": [],
+            "image": "runner:2.0.0",
+            "livenessProbe": {
+              "failureThreshold": 3,
+              "initialDelaySeconds": 15,
+              "periodSeconds": 20,
+              "tcpSocket": {
+                "port": 8080,
+              },
+              "timeoutSeconds": 3,
+            },
+            "name": "test-app",
+            "readinessProbe": {
+              "failureThreshold": 3,
+              "httpGet": {
+                "path": "/healthz",
+                "port": 8080,
+              },
+              "initialDelaySeconds": 5,
+              "periodSeconds": 10,
+              "timeoutSeconds": 3,
+            },
+            "resources": {
+              "limits": undefined,
+              "requests": undefined,
+            },
+            "securityContext": {
+              "allowPrivilegeEscalation": false,
+              "capabilities": {
+                "drop": [
+                  "ALL",
+                ],
+              },
+              "readOnlyRootFilesystem": true,
+              "runAsNonRoot": true,
+              "seccompProfile": {
+                "type": "RuntimeDefault",
+              },
+            },
+            "startupProbe": {
+              "failureThreshold": 30,
+              "httpGet": {
+                "path": "/healthz",
+                "port": 8080,
+              },
+              "initialDelaySeconds": 0,
+              "periodSeconds": 10,
+              "timeoutSeconds": 3,
+            },
+            "terminationMessagePolicy": "FallbackToLogsOnError",
+          },
+        ],
+        "restartPolicy": "OnFailure",
         "securityContext": {
           "runAsNonRoot": true,
           "seccompProfile": {
