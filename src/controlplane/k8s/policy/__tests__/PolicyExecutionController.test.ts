@@ -100,4 +100,19 @@ describe('PolicyExecutionController', () => {
     );
     expect(failedPatch).toBeDefined();
   });
+
+  test('transitions to Succeeded when no metricValue is provided (event-only path)', async () => {
+    cache.set('default', 'scale-up', COMPILED);
+    // No metricValue in spec — exercises the event-only branch.
+    applier.seed(makeExecution('exec-event-only'));
+
+    const outcome = await controller.reconcile(REQ('exec-event-only'));
+
+    expect(outcome.reason).toContain('completed');
+    const succeededPatch = applier.applied.find(
+      (o: K8sObject) => o.kind === 'PolicyExecution' &&
+        (o as { status?: { phase?: string } }).status?.phase === 'Succeeded',
+    );
+    expect(succeededPatch).toBeDefined();
+  });
 });
