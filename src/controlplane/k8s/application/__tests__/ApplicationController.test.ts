@@ -170,6 +170,107 @@ describe('ApplicationController', () => {
     expect(readyCond).toMatchObject({ status: 'True', reason: 'Reconciled' });
   });
 
+  test('namespace gets owner label when spec.owner is set', async () => {
+    const app: Application = {
+      apiVersion: 'distributed-core.dev/v1alpha1',
+      kind: 'Application',
+      metadata: {
+        name: 'owned-app',
+        namespace: 'default',
+        finalizers: ['distributed-core.dev/application-protection'],
+      },
+      spec: { owner: 'team-alpha' },
+    };
+    applier.seed(app);
+
+    await controller.reconcile({
+      apiVersion: 'distributed-core.dev/v1alpha1',
+      kind: 'Application',
+      namespace: 'default',
+      name: 'owned-app',
+    });
+
+    const ns = applier.applied.find((o: K8sObject) => o.kind === 'Namespace');
+    expect(ns!.metadata.labels!['distributed-core.dev/owner']).toBe('team-alpha');
+  });
+
+  test('ensureNamespace is idempotent — does not recreate existing namespace', async () => {
+    const app: Application = {
+      apiVersion: 'distributed-core.dev/v1alpha1',
+      kind: 'Application',
+      metadata: {
+        name: 'idem-ns',
+        namespace: 'default',
+        finalizers: ['distributed-core.dev/application-protection'],
+      },
+      spec: {},
+    };
+    applier.seed(app);
+    applier.seed({ apiVersion: 'v1', kind: 'Namespace', metadata: { name: 'dcore-app-idem-ns', namespace: '' } });
+
+    await controller.reconcile({
+      apiVersion: 'distributed-core.dev/v1alpha1',
+      kind: 'Application',
+      namespace: 'default',
+      name: 'idem-ns',
+    });
+
+    const namespaces = applier.applied.filter((o: K8sObject) => o.kind === 'Namespace');
+    expect(namespaces).toHaveLength(0);
+  });
+
+  test('ensureServiceAccount is idempotent — does not recreate existing SA', async () => {
+    const app: Application = {
+      apiVersion: 'distributed-core.dev/v1alpha1',
+      kind: 'Application',
+      metadata: {
+        name: 'idem-sa',
+        namespace: 'default',
+        finalizers: ['distributed-core.dev/application-protection'],
+      },
+      spec: {},
+    };
+    applier.seed(app);
+    applier.seed({ apiVersion: 'v1', kind: 'ServiceAccount', metadata: { name: 'default-workload', namespace: 'dcore-app-idem-sa' } });
+
+    await controller.reconcile({
+      apiVersion: 'distributed-core.dev/v1alpha1',
+      kind: 'Application',
+      namespace: 'default',
+      name: 'idem-sa',
+    });
+
+    const serviceAccounts = applier.applied.filter((o: K8sObject) => o.kind === 'ServiceAccount');
+    expect(serviceAccounts).toHaveLength(0);
+  });
+
+  test('handleDeletion with no spec.workloads removes finalizer without deleting anything', async () => {
+    const app: Application = {
+      apiVersion: 'distributed-core.dev/v1alpha1',
+      kind: 'Application',
+      metadata: {
+        name: 'empty-wl',
+        namespace: 'default',
+        deletionTimestamp: new Date().toISOString(),
+        finalizers: ['distributed-core.dev/application-protection'],
+      },
+      spec: {},
+    };
+    applier.seed(app);
+
+    const outcome = await controller.reconcile({
+      apiVersion: 'distributed-core.dev/v1alpha1',
+      kind: 'Application',
+      namespace: 'default',
+      name: 'empty-wl',
+    });
+
+    expect(outcome.reason).toContain('finalizer removed');
+    expect(applier.deleted).toHaveLength(0);
+    const updated = applier.applied.find((o: K8sObject) => o.kind === 'Application') as Application;
+    expect(updated.metadata.finalizers ?? []).not.toContain('distributed-core.dev/application-protection');
+  });
+
   test('writes Ready=False and requeues when apply throws during reconcile', async () => {
     const app: Application = {
       apiVersion: 'distributed-core.dev/v1alpha1',
