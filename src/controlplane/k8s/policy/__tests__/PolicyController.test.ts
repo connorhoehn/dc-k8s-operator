@@ -313,6 +313,32 @@ describe('PolicyController', () => {
     expect(cpuPolicies.map((p) => p.name)).toEqual(['p1', 'p3']);
   });
 
+  test('alertRuleRef is included in compiled policy when specified', async () => {
+    const policy: K8sObject = {
+      apiVersion: 'distributed-core.dev/v1alpha1',
+      kind: 'Policy',
+      metadata: { name: 'alert-ref-policy', namespace: 'default' },
+      spec: {
+        metric: 'error_rate',
+        operator: '>',
+        threshold: 5,
+        action: 'alert',
+        alertRuleRef: { name: 'high-errors', namespace: 'monitoring' },
+      },
+    };
+    applier.seed(policy);
+
+    await controller.reconcile({
+      apiVersion: 'distributed-core.dev/v1alpha1',
+      kind: 'Policy',
+      namespace: 'default',
+      name: 'alert-ref-policy',
+    });
+
+    const compiled = cache.get('default', 'alert-ref-policy');
+    expect(compiled?.alertRuleRef).toEqual({ name: 'high-errors', namespace: 'monitoring' });
+  });
+
   test('PolicyCache all returns all policies', () => {
     cache.set('ns1', 'p1', {
       namespace: 'ns1',
