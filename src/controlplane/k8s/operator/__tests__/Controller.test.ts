@@ -144,4 +144,18 @@ describe('Controller', () => {
     ctrl.stop();
   });
 
+  test('key without "/" uses default "" for name via destructuring default (line 137 branch)', async () => {
+    // enqueue() always formats keys as 'ns/name', so the name='' default never fires
+    // in normal use. Inject a slash-free key directly via the private Workqueue to cover it.
+    type WithQueue = { queue: { add(key: string): void } };
+    ctrl = new SuccessController({ name: 'noslash-ctrl', applier, apiVersion: 'v1', kind: 'T' });
+    ctrl.start();
+    (ctrl as unknown as WithQueue).queue.add('justname');
+    await new Promise((r) => setTimeout(r, 30));
+    const c = ctrl as SuccessController;
+    expect(c.calls).toHaveLength(1);
+    expect(c.calls[0].namespace).toBe('justname');
+    expect(c.calls[0].name).toBe('');
+  });
+
 });
