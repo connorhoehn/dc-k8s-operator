@@ -361,4 +361,59 @@ describe('PolicyController', () => {
 
     expect(cache.all()).toHaveLength(2);
   });
+
+  test('compilePolicy rejects missing metric field', async () => {
+    applier.seed({
+      apiVersion: 'distributed-core.dev/v1alpha1',
+      kind: 'Policy',
+      metadata: { name: 'no-metric', namespace: 'default' },
+      spec: { operator: '>', threshold: 80, action: 'scale' },
+    });
+    const outcome = await controller.reconcile({
+      apiVersion: 'distributed-core.dev/v1alpha1', kind: 'Policy', namespace: 'default', name: 'no-metric',
+    });
+    expect(outcome.reason).toContain('invalid');
+    expect(cache.get('default', 'no-metric')).toBeUndefined();
+  });
+
+  test('compilePolicy rejects null/undefined threshold when metric and operator are valid', async () => {
+    applier.seed({
+      apiVersion: 'distributed-core.dev/v1alpha1',
+      kind: 'Policy',
+      metadata: { name: 'no-threshold', namespace: 'default' },
+      spec: { metric: 'cpu_usage', operator: '>', action: 'scale' },
+    });
+    const outcome = await controller.reconcile({
+      apiVersion: 'distributed-core.dev/v1alpha1', kind: 'Policy', namespace: 'default', name: 'no-threshold',
+    });
+    expect(outcome.reason).toContain('invalid');
+    expect(cache.get('default', 'no-threshold')).toBeUndefined();
+  });
+
+  test('compilePolicy rejects missing action when metric, operator, and threshold are valid', async () => {
+    applier.seed({
+      apiVersion: 'distributed-core.dev/v1alpha1',
+      kind: 'Policy',
+      metadata: { name: 'no-action', namespace: 'default' },
+      spec: { metric: 'cpu_usage', operator: '>', threshold: 80 },
+    });
+    const outcome = await controller.reconcile({
+      apiVersion: 'distributed-core.dev/v1alpha1', kind: 'Policy', namespace: 'default', name: 'no-action',
+    });
+    expect(outcome.reason).toContain('invalid');
+    expect(cache.get('default', 'no-action')).toBeUndefined();
+  });
+
+  test('reconcile handles Policy with no spec field via ?? {} fallback', async () => {
+    applier.seed({
+      apiVersion: 'distributed-core.dev/v1alpha1',
+      kind: 'Policy',
+      metadata: { name: 'no-spec', namespace: 'default' },
+    } as K8sObject);
+    const outcome = await controller.reconcile({
+      apiVersion: 'distributed-core.dev/v1alpha1', kind: 'Policy', namespace: 'default', name: 'no-spec',
+    });
+    expect(outcome.reason).toContain('invalid');
+    expect(cache.get('default', 'no-spec')).toBeUndefined();
+  });
 });
