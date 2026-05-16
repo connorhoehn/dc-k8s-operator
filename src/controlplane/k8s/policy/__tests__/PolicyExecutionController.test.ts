@@ -144,6 +144,20 @@ describe('PolicyExecutionController', () => {
     );
     expect(succeededPatch).toBeDefined();
   });
+
+  test('patchStatus apply() throws — reconcile still returns correct outcome', async () => {
+    applier.seed(makeExecution('patch-throws', { spec: { policyRef: { name: 'scale-up' }, metricValue: 95 } }));
+    cache.set('default', 'scale-up', COMPILED);
+    const original = applier.apply.bind(applier);
+    applier.apply = async (obj: K8sObject) => {
+      if (obj.kind === 'PolicyExecution') throw new Error('status subresource unavailable');
+      return original(obj);
+    };
+
+    const outcome = await controller.reconcile(REQ('patch-throws'));
+
+    expect(outcome.reason).toContain('Succeeded');
+  });
 });
 
 describe('PolicyExecutionController — evaluate() operator branches', () => {

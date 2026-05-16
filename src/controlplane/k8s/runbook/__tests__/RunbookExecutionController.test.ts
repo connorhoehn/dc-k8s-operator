@@ -425,4 +425,22 @@ describe('RunbookExecutionController', () => {
     );
     expect(succeededPatch).toBeDefined();
   });
+
+  test('patchStatus apply() throws — reconcile still returns step-done outcome', async () => {
+    index.set('default', 'incident-response', {
+      name: 'incident-response',
+      namespace: 'default',
+      steps: [{ type: 'Kubectl', name: 'cleanup', command: 'delete pods' }],
+      parameters: [],
+      timeoutSeconds: 600,
+    });
+    applier.seed(makeExecution('patch-throws'));
+    applier.apply = async (_obj: K8sObject) => {
+      throw new Error('status subresource unavailable');
+    };
+
+    const outcome = await controller.reconcile(REQ('patch-throws'));
+
+    expect(outcome.reason).toContain('advancing');
+  });
 });
