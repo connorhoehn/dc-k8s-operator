@@ -66,4 +66,11 @@ describe('buildDeployment (hub#1531)', () => {
     const d = buildDeployment(makeWorkload());
     expect(d.metadata.labels?.['distributed-core.dev/generation']).toBe('2');
   });
+
+  test('generation label absent when generation is undefined', () => {
+    const wl = makeWorkload();
+    wl.metadata.generation = undefined;
+    const d = buildDeployment(wl);
+    expect(d.metadata.labels?.['distributed-core.dev/generation']).toBeUndefined();
+  });
 });

@@ -69,4 +69,11 @@ describe('CronJobGenerator', () => {
     expect(result.spec.successfulJobsHistoryLimit).toBe(3);
     expect(result.spec.failedJobsHistoryLimit).toBe(1);
   });
+
+  test('generation label absent when generation is undefined', () => {
+    const wl = makeWorkload();
+    wl.metadata.generation = undefined;
+    const result = buildCronJob(wl);
+    expect(result.metadata.labels?.['distributed-core.dev/generation']).toBeUndefined();
+  });
 });

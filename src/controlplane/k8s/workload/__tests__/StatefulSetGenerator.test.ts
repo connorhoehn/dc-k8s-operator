@@ -86,4 +86,11 @@ describe('buildStatefulSet (hub#1532)', () => {
     const podSpec = s.spec?.template?.spec;
     expect(podSpec?.securityContext?.runAsNonRoot).toBe(true);
   });
+
+  test('generation label absent when generation is undefined', () => {
+    const wl = makeWorkload();
+    wl.metadata.generation = undefined;
+    const s = buildStatefulSet(wl);
+    expect(s.metadata.labels?.['distributed-core.dev/generation']).toBeUndefined();
+  });
 });
