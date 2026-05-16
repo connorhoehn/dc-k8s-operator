@@ -146,4 +146,49 @@ describe('AnomalyRuleController', () => {
 
     expect(outcome.reason).toContain('AnomalyDetected');
   });
+
+  test('sets Unknown state for unrecognised algorithm', async () => {
+    applier.seed(makeRule('bad-algo', 'spectral')); // not a valid algorithm
+    metricsSeries.setSeries('cpu_usage', [10, 11, 10, 9, 10]);
+    metricsSeries.setLatest('cpu_usage', 10);
+
+    const outcome = await controller.reconcile(REQ('bad-algo'));
+
+    expect(outcome.reason).toContain('unknown algorithm');
+    const unknownPatch = applier.applied.find(
+      (o: K8sObject) => o.kind === 'AnomalyRule' &&
+        (o as { status?: { state?: string } }).status?.state === 'Unknown',
+    );
+    expect(unknownPatch).toBeDefined();
+  });
+
+  test('zscore returns no anomaly when stddev is zero (all-identical series)', async () => {
+    applier.seed(makeRule('flat-series', 'zscore'));
+    // All values identical → stddev=0 → detectZscore returns anomaly:false
+    metricsSeries.setSeries('cpu_usage', [50, 50, 50, 50, 50]);
+    metricsSeries.setLatest('cpu_usage', 50);
+
+    const outcome = await controller.reconcile(REQ('flat-series'));
+
+    expect(outcome.reason).toContain('Inactive');
+    const events = applier.applied.filter((o: K8sObject) => o.kind === 'Event');
+    expect(events).toHaveLength(0);
+  });
+
+  test('stays AnomalyDetected without re-emitting event when already detected', async () => {
+    applier.seed({
+      ...makeRule('already-detected', 'zscore', { minZScore: 2 }),
+      status: { state: 'AnomalyDetected' },
+    });
+    const baseline = [50, 51, 49, 50, 50];
+    metricsSeries.setSeries('cpu_usage', baseline);
+    metricsSeries.setLatest('cpu_usage', 150); // still anomalous
+
+    const outcome = await controller.reconcile(REQ('already-detected'));
+
+    expect(outcome.reason).toContain('AnomalyDetected');
+    // No new event should be emitted since we're already in AnomalyDetected state
+    const events = applier.applied.filter((o: K8sObject) => o.kind === 'Event');
+    expect(events).toHaveLength(0);
+  });
 });
