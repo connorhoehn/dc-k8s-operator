@@ -1,4 +1,5 @@
 import { describe, test, expect } from '@jest/globals';
+import { KubeConfig } from '@kubernetes/client-node';
 import { ScaleWorkloadStep, type WorkloadScaleApi } from '../ScaleWorkloadStep';
 
 function makeApi(overrides: {
@@ -127,5 +128,34 @@ describe('ScaleWorkloadStep', () => {
       waitTimeoutSeconds: 1,
     });
     expect(result.success).toBe(true);
+  });
+});
+
+describe('ScaleWorkloadStep.fromKubeConfig', () => {
+  test('returns a ScaleWorkloadStep instance wired to the given KubeConfig', () => {
+    // Covers ScaleWorkloadStep.ts line 78: new ScaleWorkloadStep(kc.makeApiClient(...), ...).
+    // A minimal cluster config is loaded so makeApiClient() can build the client object
+    // without connecting to a real cluster.
+    const kc = new KubeConfig();
+    kc.loadFromString(`
+apiVersion: v1
+kind: Config
+clusters:
+- cluster:
+    server: https://localhost:6443
+  name: test
+contexts:
+- context:
+    cluster: test
+    user: test
+  name: test
+current-context: test
+users:
+- name: test
+  user: {}
+`);
+    const step = ScaleWorkloadStep.fromKubeConfig(kc, 'my-ns');
+    expect(step).toBeInstanceOf(ScaleWorkloadStep);
+    expect((step as unknown as { defaultNamespace: string }).defaultNamespace).toBe('my-ns');
   });
 });

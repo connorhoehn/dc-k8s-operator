@@ -1,5 +1,8 @@
 import { describe, test, expect, afterEach } from '@jest/globals';
-import { createControllers, loadConfig } from '../operator';
+import * as os from 'node:os';
+import * as fs from 'node:fs';
+import * as path from 'node:path';
+import { buildManager, createControllers, loadConfig } from '../operator';
 import { InMemoryObjectApplier } from '../../../k8s/operator/__tests__/testHelpers';
 import { EventRecorder } from '../../../k8s/operator/EventRecorder';
 
@@ -74,5 +77,47 @@ describe('createControllers', () => {
       'scalingPolicy', 'resourceClaim',
     ];
     expect(Object.keys(controllers).sort()).toEqual(expectedKeys.sort());
+  });
+});
+
+describe('buildManager', () => {
+  test('wires all controllers and returns Manager+servers when a kubeconfig file is provided', async () => {
+    // Covers operator.ts lines 94-146: buildManager() with config.kubeconfig set.
+    // A minimal kubeconfig file is written to a temp path so loadFromFile() succeeds
+    // and makeApiClient() can create API clients without a real cluster connection.
+    const kubeconfigPath = path.join(os.tmpdir(), `dc-k8s-operator-test-${process.pid}.yaml`);
+    fs.writeFileSync(kubeconfigPath, `
+apiVersion: v1
+kind: Config
+clusters:
+- cluster:
+    server: https://localhost:6443
+  name: test
+contexts:
+- context:
+    cluster: test
+    user: test
+  name: test
+current-context: test
+users:
+- name: test
+  user: {}
+`);
+    try {
+      const bundle = await buildManager({
+        namespace: 'test-ns',
+        kubeconfig: kubeconfigPath,
+        logLevel: 'info',
+        leaderElection: false,
+        leaderElectionNamespace: 'test-ns',
+        metricsPort: 0,
+        healthPort: 0,
+      });
+      expect(bundle.manager).toBeDefined();
+      expect(bundle.metricsServer).toBeDefined();
+      expect(bundle.healthServer).toBeDefined();
+    } finally {
+      fs.unlinkSync(kubeconfigPath);
+    }
   });
 });
