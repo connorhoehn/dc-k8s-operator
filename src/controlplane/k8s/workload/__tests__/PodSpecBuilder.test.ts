@@ -80,6 +80,36 @@ describe('buildPodSpec (hub#1528)', () => {
     expect(pod.containers[0].terminationMessagePolicy).toBe('FallbackToLogsOnError');
   });
 
+  describe('placement (hub#1534)', () => {
+    test('zoneSpread=true adds TopologySpreadConstraint across zones', () => {
+      const pod = buildPodSpec('svc', baseSpec({ placement: { zoneSpread: true } }));
+      expect(pod.topologySpreadConstraints).toHaveLength(1);
+      const tsc = pod.topologySpreadConstraints![0];
+      expect(tsc.topologyKey).toBe('topology.kubernetes.io/zone');
+      expect(tsc.whenUnsatisfiable).toBe('DoNotSchedule');
+      expect(tsc.maxSkew).toBe(1);
+      expect(tsc.labelSelector.matchLabels['distributed-core.dev/workload']).toBe('svc');
+    });
+
+    test('antiAffinity=hard adds requiredDuringSchedulingIgnoredDuringExecution', () => {
+      const pod = buildPodSpec('svc', baseSpec({ placement: { antiAffinity: 'hard' } }));
+      const required = pod.affinity?.podAntiAffinity?.requiredDuringSchedulingIgnoredDuringExecution;
+      expect(required).toHaveLength(1);
+      expect(required![0].topologyKey).toBe('kubernetes.io/hostname');
+      expect(required![0].labelSelector.matchExpressions[0].values).toContain('svc');
+      expect(pod.affinity?.podAntiAffinity?.preferredDuringSchedulingIgnoredDuringExecution).toBeUndefined();
+    });
+
+    test('antiAffinity=soft adds preferredDuringSchedulingIgnoredDuringExecution with weight=100', () => {
+      const pod = buildPodSpec('svc', baseSpec({ placement: { antiAffinity: 'soft' } }));
+      const preferred = pod.affinity?.podAntiAffinity?.preferredDuringSchedulingIgnoredDuringExecution;
+      expect(preferred).toHaveLength(1);
+      expect(preferred![0].weight).toBe(100);
+      expect(preferred![0].podAffinityTerm.topologyKey).toBe('kubernetes.io/hostname');
+      expect(pod.affinity?.podAntiAffinity?.requiredDuringSchedulingIgnoredDuringExecution).toBeUndefined();
+    });
+  });
+
   describe('security context defaults (hub#1530)', () => {
     test('pod securityContext runAsNonRoot=true', () => {
       const pod = buildPodSpec('app', baseSpec());
