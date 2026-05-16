@@ -73,6 +73,34 @@ describe('PolicyExecutionController', () => {
     expect(outcome.requeueAfterMs).toBeGreaterThan(0);
   });
 
+  test('spec??{} fallback when execution has no spec (line 56)', async () => {
+    applier.seed({
+      apiVersion: API, kind: 'PolicyExecution',
+      metadata: { name: 'no-spec-exec', namespace: 'default' },
+      // no spec field → raw.spec undefined → ?? {} on line 56 → policyRef undefined → missing policyRef
+    });
+    const outcome = await controller.reconcile(REQ('no-spec-exec'));
+    expect(outcome.reason).toContain('missing policyRef');
+  });
+
+  test('phase=Running skips Pending→Running transition patch (line 84 false branch)', async () => {
+    cache.set('default', 'scale-up', COMPILED);
+    applier.seed({
+      ...makeExecution('already-running', { spec: { policyRef: { name: 'scale-up' }, metricValue: 95 } }),
+      status: { phase: 'Running' },
+    });
+
+    const outcome = await controller.reconcile(REQ('already-running'));
+
+    expect(outcome.reason).toContain('Succeeded');
+    // No Running patch should have been emitted (phase was already Running)
+    const runningPatch = applier.applied.find(
+      (o: K8sObject) => o.kind === 'PolicyExecution' &&
+        (o as { status?: { phase?: string } }).status?.phase === 'Running',
+    );
+    expect(runningPatch).toBeUndefined();
+  });
+
   test('transitions Pending → Running → Succeeded when metric value passes condition', async () => {
     cache.set('default', 'scale-up', COMPILED);
     applier.seed(makeExecution('exec-pass', { spec: { policyRef: { name: 'scale-up' }, metricValue: 95 } }));
