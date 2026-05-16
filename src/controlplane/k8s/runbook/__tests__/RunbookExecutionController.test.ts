@@ -198,6 +198,44 @@ describe('RunbookExecutionController', () => {
       const output = (patch!.status as { stepResults: Array<{ output?: string }> }).stepResults[0]?.output ?? '';
       expect(output).toContain('-n dev');
     });
+
+    test('Conditional step with != operator takes ifTrue when condition is true', async () => {
+      setRunbook([{
+        type: 'Conditional', name: 'branch', condition: 'env != prod',
+        ifTrue:  { type: 'Kubectl', name: 'non-prod', command: 'scale deploy/app --replicas=1' },
+        ifFalse: { type: 'Kubectl', name: 'prod',     command: 'scale deploy/app --replicas=3' },
+      }]);
+      applier.seed({ ...makeExecution('exec-neq'), spec: { runbookRef: { name: 'incident-response' }, inputs: { env: 'staging' } } });
+
+      await controller.reconcile(REQ('exec-neq'));
+
+      const patch = applier.applied.filter(
+        (o: K8sObject) =>
+          o.kind === 'RunbookExecution' &&
+          ((o as { status?: { stepResults?: unknown[] } }).status?.stepResults ?? []).length > 0,
+      ).at(-1);
+      const output = (patch!.status as { stepResults: Array<{ output?: string }> }).stepResults[0]?.output ?? '';
+      expect(output).toContain('--replicas=1');
+    });
+
+    test('Conditional step takes ifTrue via truthy-key fallback when input key is set', async () => {
+      setRunbook([{
+        type: 'Conditional', name: 'branch', condition: 'debug',
+        ifTrue:  { type: 'Kubectl', name: 'debug-on',  command: 'get events --watch' },
+        ifFalse: { type: 'Kubectl', name: 'debug-off', command: 'get pods' },
+      }]);
+      applier.seed({ ...makeExecution('exec-truthy'), spec: { runbookRef: { name: 'incident-response' }, inputs: { debug: 'true' } } });
+
+      await controller.reconcile(REQ('exec-truthy'));
+
+      const patch = applier.applied.filter(
+        (o: K8sObject) =>
+          o.kind === 'RunbookExecution' &&
+          ((o as { status?: { stepResults?: unknown[] } }).status?.stepResults ?? []).length > 0,
+      ).at(-1);
+      const output = (patch!.status as { stepResults: Array<{ output?: string }> }).stepResults[0]?.output ?? '';
+      expect(output).toContain('--watch');
+    });
   });
 
   test('sets phase Failed when execution exceeds timeoutSeconds', async () => {
