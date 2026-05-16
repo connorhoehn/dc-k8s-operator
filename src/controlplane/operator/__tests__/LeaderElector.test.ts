@@ -151,6 +151,50 @@ describe('LeaderElector', () => {
     expect(ok).toBe(false);
   });
 
+  test('run() calls onStoppedLeading via else-if when lease is acquired then lost', async () => {
+    // Cover lines 46-48: else if (!acquired && this.isLeader) fires when a previously-leader
+    // elector fails to renew.
+    const onStopped = jest.fn();
+    const elector = makeElector(mockApi(null, { createOk: true }), { onStoppedLeading: onStopped });
+
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const e = elector as any;
+    let calls = 0;
+    const origFn = e.tryAcquireOrRenew.bind(elector);
+    e.tryAcquireOrRenew = async () => {
+      calls++;
+      if (calls === 1) return origFn();  // first: acquire
+      e.running = false;                 // stop the loop after this iteration
+      return false;                      // second: lose lease → triggers else-if
+    };
+
+    await elector.run();
+
+    expect(onStopped).toHaveBeenCalledTimes(1);
+  });
+
+  test('scheduleRenew calls onStoppedLeading when tryAcquireOrRenew returns false', async () => {
+    // Cover lines 69-73: the setInterval callback fires and renewal fails.
+    jest.useFakeTimers();
+    const onStopped = jest.fn();
+    const elector = makeElector(mockApi(null, { createOk: true }), { onStoppedLeading: onStopped });
+
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const e = elector as any;
+    e.isLeader = true;
+    e.tryAcquireOrRenew = async (): Promise<boolean> => false;
+
+    e.scheduleRenew();
+
+    // Renewal interval = floor(leaseDurationSeconds * 2/3) * 1000 = floor(10) * 1000 = 10000ms
+    await jest.advanceTimersByTimeAsync(11_000);
+
+    expect(onStopped).toHaveBeenCalledTimes(1);
+    expect(e.isLeader).toBe(false);
+
+    jest.useRealTimers();
+  });
+
   test('release() stops the elector and calls onStoppedLeading', () => {
     // release() is the private method called via onStartedLeading().catch(release).
     // Test it directly to verify: isLeader=false, running=false, onStoppedLeading called.

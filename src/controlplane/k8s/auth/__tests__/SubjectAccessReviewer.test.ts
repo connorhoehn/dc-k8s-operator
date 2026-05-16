@@ -91,4 +91,14 @@ describe('SubjectAccessReviewer', () => {
     expect(attrs2['name']).toBe('my-workload');
     expect(attrs2['subresource']).toBe('status');
   });
+
+  test('constructor calls readMountedToken() when saToken is omitted', async () => {
+    // Covers SubjectAccessReviewer.ts lines 128-132: readMountedToken() catch path.
+    // In a test environment the SA token file does not exist, so the catch branch fires
+    // and returns '', which becomes the saToken used in the Authorization header.
+    const client = makeClient({ allowed: true });
+    const sar = new SubjectAccessReviewer({ httpClient: client });  // no saToken
+    await sar.check(baseReq);  // succeeds — empty token is still a valid call
+    expect(sar['saToken']).toBe('');  // readMountedToken() returned '' (file absent)
+  });
 });

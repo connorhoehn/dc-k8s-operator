@@ -97,4 +97,33 @@ describe('wireInformer', () => {
     await handle.stop();
     expect(f.stopped).toBe(true);
   });
+
+  test('production path (no createInformer) returns a handle with start/stop', () => {
+    // Covers KubeInformer.ts lines 61-65: the else-branch that calls kc.makeApiClient()
+    // and makeInformer(). A minimal kubeconfig is loaded so makeApiClient() succeeds.
+    // makeInformer() creates the ListWatch object without connecting; start() is never called.
+    const applier = new InMemoryObjectApplier();
+    const prodCtrl = new SpyController({ name: 'prod', applier, apiVersion: 'v1alpha1', kind: 'Workload' });
+    const kc = new KubeConfig();
+    kc.loadFromString(`
+apiVersion: v1
+kind: Config
+clusters:
+- cluster:
+    server: https://localhost:6443
+  name: test
+contexts:
+- context:
+    cluster: test
+    user: test
+  name: test
+current-context: test
+users:
+- name: test
+  user: {}
+`);
+    const handle = wireInformer(kc, prodCtrl, 'Workload', 'default');  // no createInformer
+    expect(typeof handle.start).toBe('function');
+    expect(typeof handle.stop).toBe('function');
+  });
 });

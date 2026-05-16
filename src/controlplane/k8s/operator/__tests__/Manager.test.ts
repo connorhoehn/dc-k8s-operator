@@ -78,6 +78,20 @@ describe('Manager', () => {
     await startPromise;
   });
 
+  test('start() with leaderElection=true runs election via runLeaderElection() then resolves on stop()', async () => {
+    // Covers Manager.ts lines 76 (await this.runLeaderElection()) and 114 (await this.tryAcquire()).
+    // InMemoryObjectApplier has no existing lease, so tryAcquire() creates one and becomes leader.
+    const applier = new InMemoryObjectApplier();
+    mgr = new Manager({ applier, leaderElection: true });
+    const startPromise = mgr.start();
+    // Allow tryAcquire() to run and apply the leader lease
+    await new Promise((r) => setImmediate(r));
+    await new Promise((r) => setImmediate(r));
+    expect(mgr['isLeader']).toBe(true);
+    await mgr['stop']('test');
+    await startPromise;
+  });
+
   test('default namespace is dcore-system', () => {
     const applier = new InMemoryObjectApplier();
     mgr = new Manager({ applier });
