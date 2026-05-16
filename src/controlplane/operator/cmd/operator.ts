@@ -16,6 +16,7 @@ import { RunbookIndex, RunbookController } from '../../k8s/runbook/RunbookContro
 import { RunbookExecutionController } from '../../k8s/runbook/RunbookExecutionController.js';
 import { ScalingPolicyController } from '../../k8s/scaling/ScalingPolicyController.js';
 import { wireInformer } from '../../k8s/operator/KubeInformer.js';
+import { OperatorMetricsServer } from '../../../operator/OperatorMetricsServer.js';
 
 export interface OperatorConfig {
   namespace: string;
@@ -58,7 +59,12 @@ function readDownwardApiFile(filePath: string): string | undefined {
 const noopMetricsReader: MetricsReader = { getValue: () => undefined };
 const noopMetricsSeries: MetricsSeries = { getValue: () => undefined, getSeries: () => [] };
 
-export async function buildManager(config: OperatorConfig): Promise<Manager> {
+export interface ManagerBundle {
+  manager: Manager;
+  metricsServer: OperatorMetricsServer;
+}
+
+export async function buildManager(config: OperatorConfig): Promise<ManagerBundle> {
   const kc = new KubeConfig();
   if (config.kubeconfig) {
     kc.loadFromFile(config.kubeconfig);
@@ -108,16 +114,25 @@ export async function buildManager(config: OperatorConfig): Promise<Manager> {
     wireInformer(kc, controllers.scalingPolicy,    'ScalingPolicy',    ns),
   ];
 
-  mgr.onLeader(() => void Promise.all(informers.map((i) => i.start())));
+  const metricsServer = new OperatorMetricsServer({ port: config.metricsPort });
+  for (const ctrl of Object.values(controllers)) {
+    metricsServer.registerController(ctrl);
+  }
 
-  return mgr;
+  mgr.onLeader(() => {
+    metricsServer.setLeader(true);
+    void Promise.all(informers.map((i) => i.start()));
+  });
+
+  return { manager: mgr, metricsServer };
 }
 
 async function main(): Promise<void> {
   const config = loadConfig();
   console.log(JSON.stringify({ level: 'info', msg: 'operator starting', config }));
 
-  const mgr = await buildManager(config);
+  const { manager: mgr, metricsServer } = await buildManager(config);
+  await metricsServer.start();
   await mgr.start();
 }
 
