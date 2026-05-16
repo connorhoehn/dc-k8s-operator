@@ -93,4 +93,45 @@ describe('LeaderElector', () => {
     expect(onStoppedLeading).toHaveBeenCalledTimes(1);
     expect((elector as unknown as Priv).isLeader).toBe(false);
   });
+
+  test('run() calls onStoppedLeading when leader loses lease on re-check', async () => {
+    const createFn = jest.fn<() => Promise<EmptyBody>>().mockResolvedValue({ body: {} });
+    const replaceFn = jest.fn<() => Promise<EmptyBody>>().mockResolvedValue({ body: {} });
+    // non-404 error → tryAcquireOrRenew returns false
+    const readFn = jest.fn<() => Promise<LeaseBody>>().mockRejectedValue(new Error('network error'));
+    const api = { readNamespacedLease: readFn, createNamespacedLease: createFn, replaceNamespacedLease: replaceFn };
+    const kc = { makeApiClient: () => api } as unknown as KubeConfig;
+    const onStartedLeading = jest.fn<() => Promise<void>>().mockResolvedValue(undefined);
+    const onStoppedLeading = jest.fn<() => void>();
+    const elector = new LeaderElector(kc, {
+      leaseName: 'dc-operator', namespace: 'default', holderIdentity: 'pod-1',
+      leaseDurationSeconds: DURATION, retryPeriodMs: 5,
+      onStartedLeading, onStoppedLeading,
+    });
+    (elector as unknown as Priv).isLeader = true;  // simulate already-leader state
+
+    const runPromise = elector.run();
+    await new Promise<void>((r) => setTimeout(r, 20));  // let one iteration complete
+    elector.stop();  // isLeader already false, so stop() won't double-call onStoppedLeading
+    await runPromise;
+
+    expect(onStoppedLeading).toHaveBeenCalledTimes(1);
+    expect((elector as unknown as Priv).isLeader).toBe(false);
+  }, 2_000);
+
+  test('scheduleRenew callback calls onStoppedLeading when renewal fails', async () => {
+    const readFn = jest.fn<() => Promise<LeaseBody>>();
+    const { elector, onStoppedLeading } = makeElector(readFn);
+    (elector as unknown as Priv).isLeader = true;
+
+    jest.spyOn(elector as unknown as Priv, 'tryAcquireOrRenew').mockResolvedValue(false);
+
+    jest.useFakeTimers();
+    (elector as unknown as { scheduleRenew(): void }).scheduleRenew();
+    await jest.advanceTimersByTimeAsync(11_000);  // fire the 10s renewal interval
+    jest.useRealTimers();
+
+    expect(onStoppedLeading).toHaveBeenCalledTimes(1);
+    expect((elector as unknown as Priv).isLeader).toBe(false);
+  });
 });
