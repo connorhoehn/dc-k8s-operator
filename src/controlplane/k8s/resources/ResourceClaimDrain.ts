@@ -64,8 +64,12 @@ export async function handleDrain(
 
   for (const consumer of consumers) {
     const consumerNs = consumer.namespace ?? namespace;
-    const existing = await applier.get(WORKLOAD_API_VERSION, 'Workload', consumerNs, consumer.name);
-    if (existing) {
+    try {
+      const existing = await applier.get(WORKLOAD_API_VERSION, 'Workload', consumerNs, consumer.name);
+      if (existing) stillAttached.push(`${consumerNs}/${consumer.name}`);
+    } catch {
+      // Treat get errors as "still attached" — conservative: blocks drain rather than
+      // removing the finalizer prematurely when we can't confirm the workload is gone.
       stillAttached.push(`${consumerNs}/${consumer.name}`);
     }
   }

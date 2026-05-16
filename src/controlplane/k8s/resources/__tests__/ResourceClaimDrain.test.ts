@@ -105,4 +105,50 @@ describe('ResourceClaimDrain.handleDrain', () => {
     expect(patched).toBeDefined();
     expect((patched!.metadata.finalizers ?? []).includes(FINALIZER.RESOURCE_CLAIM)).toBe(false);
   });
+
+  test('looks up consumer in its own namespace when namespace is explicit', async () => {
+    applier.seed(makeWorkload('cache-warmer', 'infra'));
+    const claim = makeClaim({
+      deletionTimestamp: new Date().toISOString(),
+      finalizers: [FINALIZER.RESOURCE_CLAIM],
+      consumers: [{ name: 'cache-warmer', namespace: 'infra' }],
+    });
+
+    const result = await handleDrain(applier, recorder, claim);
+
+    expect(result.blocked).toBe(true);
+    expect(result.consumers).toContain('infra/cache-warmer');
+  });
+
+  test('partial drain: blocked when some consumers remain, tracks only still-attached ones', async () => {
+    applier.seed(makeWorkload('still-running'));
+    // 'already-gone' is NOT seeded
+    const claim = makeClaim({
+      deletionTimestamp: new Date().toISOString(),
+      finalizers: [FINALIZER.RESOURCE_CLAIM],
+      consumers: [{ name: 'still-running' }, { name: 'already-gone' }],
+    });
+
+    const result = await handleDrain(applier, recorder, claim);
+
+    expect(result.blocked).toBe(true);
+    expect(result.consumers).toContain('default/still-running');
+    expect(result.consumers).not.toContain('default/already-gone');
+  });
+
+  test('treats applier.get error as still-attached to prevent premature finalizer removal', async () => {
+    const boom = { ...applier } as typeof applier;
+    boom.get = async () => { throw new Error('network timeout'); };
+
+    const claim = makeClaim({
+      deletionTimestamp: new Date().toISOString(),
+      finalizers: [FINALIZER.RESOURCE_CLAIM],
+      consumers: [{ name: 'unknown-workload' }],
+    });
+
+    const result = await handleDrain(boom, recorder, claim);
+
+    expect(result.blocked).toBe(true);
+    expect(result.consumers).toContain('default/unknown-workload');
+  });
 });
