@@ -256,4 +256,71 @@ describe('Manager', () => {
 
     expect(mgr['stopping']).toBe(true);
   }, 2_000);
+
+  test('tryAcquire schedules retry when another holder has a non-expired lease', async () => {
+    const applier = new InMemoryObjectApplier();
+    mgr = new Manager({ applier, leaderElection: true, identity: 'me' });
+
+    // Seed a fresh lease held by someone else (renewTime=now, duration=15s → not expired)
+    await applier.apply({
+      apiVersion: 'coordination.k8s.io/v1',
+      kind: 'Lease',
+      metadata: { name: 'dcore-operator-leader', namespace: 'dcore-system' },
+      spec: {
+        holderIdentity: 'other-instance',
+        acquireTime: new Date().toISOString(),
+        renewTime: new Date().toISOString(),
+        leaseDurationSeconds: 15,
+      },
+    });
+
+    await mgr['tryAcquire']();
+
+    expect(mgr['isLeader']).toBe(false);
+    // A retry timer should have been scheduled.
+    expect(mgr['acquireTimer']).not.toBeNull();
+    // Clean up
+    if (mgr['acquireTimer']) { clearTimeout(mgr['acquireTimer']); mgr['acquireTimer'] = null; }
+  });
+
+  test('tryAcquire schedules retry when applier.get throws', async () => {
+    const throwingApplier = new InMemoryObjectApplier();
+    const originalGet = throwingApplier.get.bind(throwingApplier);
+    throwingApplier.get = async (apiVersion, kind, ns, name) => {
+      if (apiVersion === 'coordination.k8s.io/v1' && kind === 'Lease') throw new Error('timeout');
+      return originalGet(apiVersion, kind, ns, name);
+    };
+    mgr = new Manager({ applier: throwingApplier, leaderElection: true });
+
+    await mgr['tryAcquire']();
+
+    expect(mgr['isLeader']).toBe(false);
+    expect(mgr['acquireTimer']).not.toBeNull();
+    if (mgr['acquireTimer']) { clearTimeout(mgr['acquireTimer']); mgr['acquireTimer'] = null; }
+  });
+
+  test('renewLease failure relinquishes leadership and stops controllers', async () => {
+    const applier = new InMemoryObjectApplier();
+    mgr = new Manager({ applier, leaderElection: true, identity: 'me' });
+    const ctrl = new NoopController({ name: 'test', applier, apiVersion: 'v1', kind: 'X' });
+    const stopSpy = jest.spyOn(ctrl, 'stop');
+    mgr.add(ctrl);
+    mgr['isLeader'] = true;
+    mgr['renewTimer'] = setInterval(() => {}, 60_000) as ReturnType<typeof setInterval>;
+
+    // Make applier.apply throw to trigger renewLease failure path.
+    const originalApply = applier.apply.bind(applier);
+    applier.apply = async (obj) => {
+      if (obj.kind === 'Lease') throw new Error('server unavailable');
+      return originalApply(obj);
+    };
+
+    await mgr['renewLease']();
+
+    expect(mgr['isLeader']).toBe(false);
+    expect(mgr['renewTimer']).toBeNull();
+    expect(stopSpy).toHaveBeenCalled();
+    // Cleanup the re-acquire timer
+    if (mgr['acquireTimer']) { clearTimeout(mgr['acquireTimer']); mgr['acquireTimer'] = null; }
+  });
 });
