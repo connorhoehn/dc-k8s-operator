@@ -129,6 +129,65 @@ describe('ScaleWorkloadStep', () => {
     });
     expect(result.success).toBe(true);
   });
+
+  test('constructor without sleepFn uses built-in sleep (covers ?? sleep branch)', () => {
+    const step = new ScaleWorkloadStep(makeApi({}));
+    expect(step).toBeInstanceOf(ScaleWorkloadStep);
+  });
+
+  test('returns failure when GET throws a non-Error value (String(err) branch)', async () => {
+    const api: WorkloadScaleApi = {
+      // eslint-disable-next-line @typescript-eslint/only-throw-error
+      getNamespacedCustomObject: async () => { throw 'quota exceeded'; },
+      patchNamespacedCustomObject: async () => ({ body: {} }),
+    };
+    const step = new ScaleWorkloadStep(api, 'default', noSleep);
+    const result = await step.execute({ workloadName: 'app', replicas: 2 });
+    expect(result.success).toBe(false);
+    expect(result.message).toContain('quota exceeded');
+  });
+
+  test('returns failure when PATCH throws a non-Error value (String(err) branch)', async () => {
+    const api: WorkloadScaleApi = {
+      getNamespacedCustomObject: async () => ({ body: { spec: { replicas: 1 } } }),
+      // eslint-disable-next-line @typescript-eslint/only-throw-error
+      patchNamespacedCustomObject: async () => { throw 'admission denied'; },
+    };
+    const step = new ScaleWorkloadStep(api, 'default', noSleep);
+    const result = await step.execute({ workloadName: 'app', replicas: 2 });
+    expect(result.success).toBe(false);
+    expect(result.message).toContain('admission denied');
+  });
+
+  test('waitForReady without waitTimeoutSeconds uses default 120s (covers ?? 120 branch)', async () => {
+    let callCount = 0;
+    const api: WorkloadScaleApi = {
+      getNamespacedCustomObject: async () => {
+        callCount++;
+        const readyReplicas = callCount > 1 ? 2 : undefined;
+        return { body: { spec: { replicas: 1 }, status: { readyReplicas } } };
+      },
+      patchNamespacedCustomObject: async () => ({ body: {} }),
+    };
+    const step = new ScaleWorkloadStep(api, 'default', noSleep);
+    const result = await step.execute({ workloadName: 'app', replicas: 2, waitForReady: true });
+    expect(result.success).toBe(true);
+  });
+
+  test('waitForReady treats absent status as readyReplicas=0, succeeds on next poll', async () => {
+    let callCount = 0;
+    const api: WorkloadScaleApi = {
+      getNamespacedCustomObject: async () => {
+        callCount++;
+        if (callCount <= 2) return { body: { spec: { replicas: 1 } } }; // no status → ?? 0
+        return { body: { spec: { replicas: 1 }, status: { readyReplicas: 2 } } };
+      },
+      patchNamespacedCustomObject: async () => ({ body: {} }),
+    };
+    const step = new ScaleWorkloadStep(api, 'default', noSleep);
+    const result = await step.execute({ workloadName: 'app', replicas: 2, waitForReady: true, waitTimeoutSeconds: 10 });
+    expect(result.success).toBe(true);
+  });
 });
 
 describe('ScaleWorkloadStep.fromKubeConfig', () => {
@@ -157,5 +216,28 @@ users:
     const step = ScaleWorkloadStep.fromKubeConfig(kc, 'my-ns');
     expect(step).toBeInstanceOf(ScaleWorkloadStep);
     expect((step as unknown as { defaultNamespace: string }).defaultNamespace).toBe('my-ns');
+  });
+
+  test('uses default namespace "distributed-core" when no namespace arg is passed', () => {
+    const kc = new KubeConfig();
+    kc.loadFromString(`
+apiVersion: v1
+kind: Config
+clusters:
+- cluster:
+    server: https://localhost:6443
+  name: test
+contexts:
+- context:
+    cluster: test
+    user: test
+  name: test
+current-context: test
+users:
+- name: test
+  user: {}
+`);
+    const step = ScaleWorkloadStep.fromKubeConfig(kc);
+    expect((step as unknown as { defaultNamespace: string }).defaultNamespace).toBe('distributed-core');
   });
 });

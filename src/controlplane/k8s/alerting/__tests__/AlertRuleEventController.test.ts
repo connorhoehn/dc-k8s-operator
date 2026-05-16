@@ -162,6 +162,30 @@ describe('AlertRuleEventController', () => {
     expect(message).toContain('Pod restart threshold exceeded');
     expect(message).toContain(' — Pod web-api-0 has restarted 5 times in the last 10 minutes');
   });
+
+  test('uses built-in default namespace when constructor called with no second arg', () => {
+    const rec = new FakeEventRecorder();
+    const ctrl = new AlertRuleEventController(rec); // covers defaultNamespace = 'distributed-core'
+    ctrl.processPayload(makePayload({
+      alerts: [{
+        status: 'firing',
+        labels: { alertname: 'SomeAlert' }, // no namespace label → falls through to defaultNamespace
+        annotations: {},
+      }],
+    }));
+    expect(rec.events[0]!.subject.namespace).toBe('distributed-core');
+  });
+
+  test('falls back to UnknownAlert resource name when alertname label is absent', () => {
+    controller.processPayload(makePayload({
+      alerts: [{
+        status: 'firing',
+        labels: { namespace: 'default' }, // no alertname → ?? 'UnknownAlert'
+        annotations: {},
+      }],
+    }));
+    expect(recorder.events[0]!.subject.name).toBe('unknown-alert');
+  });
 });
 
 describe('AlertRuleEventController.handleWebhook', () => {
