@@ -139,6 +139,7 @@ describe('ScalingPolicyController', () => {
     expect(hpa).toBeDefined();
   });
 
+
   test('hpa mode sets Ready=False and requeues when HPA apply throws', async () => {
     applier.seed(makePolicy('hpa-fail', 'hpa'));
     applier.seed(makeWorkload('my-workload'));
