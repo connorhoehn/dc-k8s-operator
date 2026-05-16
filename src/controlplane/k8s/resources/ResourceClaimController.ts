@@ -15,6 +15,9 @@
 // so consumers can read them without knowing the Service name.
 
 import { Controller, ControllerOptions, ReconcileRequest, ReconcileOutcome } from '../operator/Controller';
+import { EventRecorder } from '../operator/EventRecorder';
+import { isDeletionPending } from '../operator/Finalizers';
+import { handleDrain } from './ResourceClaimDrain';
 import type { K8sObject, OwnerReference } from '../workload/types';
 
 const RESOURCE_CLAIM_API_VERSION = 'distributed-core.dev/v1alpha1';
@@ -44,11 +47,16 @@ export interface ResourceClaim {
   };
 }
 
-export type ResourceClaimControllerOptions = Omit<ControllerOptions, 'apiVersion' | 'kind'>;
+export type ResourceClaimControllerOptions = Omit<ControllerOptions, 'apiVersion' | 'kind'> & {
+  recorder: EventRecorder;
+};
 
 export class ResourceClaimController extends Controller {
+  private readonly recorder: EventRecorder;
+
   constructor(opts: ResourceClaimControllerOptions) {
     super({ ...opts, apiVersion: RESOURCE_CLAIM_API_VERSION, kind: 'ResourceClaim' });
+    this.recorder = opts.recorder;
   }
 
   async reconcile(req: ReconcileRequest): Promise<ReconcileOutcome> {
@@ -59,6 +67,14 @@ export class ResourceClaimController extends Controller {
 
     const { name, namespace, uid } = claim.metadata;
     const key = `${namespace}/${name}`;
+
+    const drain = await handleDrain(this.applier, this.recorder, claim as K8sObject & { spec?: { consumers?: Array<{ name: string; namespace?: string }> } });
+    if (drain.blocked) {
+      return { requeueAfterMs: 5_000, reason: `${key}: drain pending — waiting for consumers: ${drain.consumers.join(', ')}` };
+    }
+    if (isDeletionPending(claim as K8sObject)) {
+      return { reason: `${key}: finalizer removed, deletion proceeding` };
+    }
 
     if (claim.metadata.annotations?.['distributed-core.dev/delete-requested'] === 'true') {
       return { reason: `${key}: delete-requested` };

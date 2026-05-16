@@ -1,7 +1,10 @@
-import { describe, test, expect } from '@jest/globals';
+import { describe, test, expect, beforeEach } from '@jest/globals';
 import { ResourceClaimController, type ResourceClaim } from '../ResourceClaimController';
+import { EventRecorder } from '../../operator/EventRecorder';
+import { FINALIZER } from '../../operator/Finalizers';
 import type { ReconcileRequest } from '../../operator/Controller';
 import { InMemoryObjectApplier } from '../../operator/__tests__/testHelpers';
+import type { K8sObject } from '../../workload/types';
 
 function makeClaim(type: ResourceClaim['spec']['type'], overrides?: Partial<ResourceClaim['metadata']>): ResourceClaim {
   return {
@@ -18,11 +21,13 @@ function makeReq(): ReconcileRequest {
 
 describe('ResourceClaimController', () => {
   let applier: InMemoryObjectApplier;
+  let recorder: EventRecorder;
   let ctrl: ResourceClaimController;
 
   beforeEach(() => {
     applier = new InMemoryObjectApplier();
-    ctrl = new ResourceClaimController({ name: 'resource-claim', applier });
+    recorder = new EventRecorder(applier, 'test');
+    ctrl = new ResourceClaimController({ name: 'resource-claim', applier, recorder });
   });
 
   describe('not-found handling', () => {
@@ -138,6 +143,49 @@ describe('ResourceClaimController', () => {
       expect(ready.type).toBe('Ready');
       expect(ready.status).toBe('False');
       expect(ready.reason).toBe('ProvisionFailed');
+    });
+  });
+
+  describe('drain / finalizer lifecycle', () => {
+    test('adds drain finalizer to newly reconciled claim', async () => {
+      applier.seed(makeClaim('redis'));
+      await ctrl.reconcile(makeReq());
+      const patched = applier.applied.find(
+        (o: K8sObject) => o.kind === 'ResourceClaim' &&
+          (o.metadata.finalizers ?? []).includes(FINALIZER.RESOURCE_CLAIM),
+      );
+      expect(patched).toBeDefined();
+    });
+
+    test('requeues when deletion is pending and a consumer Workload is still attached', async () => {
+      applier.seed({
+        apiVersion: 'distributed-core.dev/v1alpha1', kind: 'ResourceClaim',
+        metadata: { name: 'my-cache', namespace: 'app-ns', uid: 'claim-uid-1',
+          deletionTimestamp: new Date().toISOString(), finalizers: [FINALIZER.RESOURCE_CLAIM] },
+        spec: { workload: 'web-api', type: 'redis', consumers: [{ name: 'web-api' }] },
+      } as K8sObject);
+      applier.seed({ apiVersion: 'distributed-core.dev/v1alpha1', kind: 'Workload',
+        metadata: { name: 'web-api', namespace: 'app-ns' }, spec: {} });
+
+      const result = await ctrl.reconcile(makeReq());
+
+      expect(result.requeueAfterMs).toBe(5_000);
+      expect(result.reason).toContain('drain pending');
+    });
+
+    test('removes finalizer and skips provisioning when deletion pending with no consumers', async () => {
+      applier.seed({
+        apiVersion: 'distributed-core.dev/v1alpha1', kind: 'ResourceClaim',
+        metadata: { name: 'my-cache', namespace: 'app-ns', uid: 'claim-uid-1',
+          deletionTimestamp: new Date().toISOString(), finalizers: [FINALIZER.RESOURCE_CLAIM] },
+        spec: { workload: 'web-api', type: 'redis' },
+      } as K8sObject);
+
+      const result = await ctrl.reconcile(makeReq());
+
+      expect(result.reason).toContain('finalizer removed');
+      const sts = await applier.get('apps/v1', 'StatefulSet', 'app-ns', 'my-cache-redis');
+      expect(sts).toBeNull();
     });
   });
 
