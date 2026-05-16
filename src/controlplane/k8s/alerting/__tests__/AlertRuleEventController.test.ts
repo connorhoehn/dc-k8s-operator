@@ -1,6 +1,8 @@
 import { describe, test, expect, beforeEach } from '@jest/globals';
 import { AlertRuleEventController, type AlertmanagerWebhookPayload } from '../AlertRuleEventController';
 import type { EventRecorder, ObjectRef, EventType } from '../../../../operator/EventRecorder';
+import type * as http from 'node:http';
+import { Readable } from 'node:stream';
 
 interface RecordedEvent {
   subject: ObjectRef;
@@ -20,6 +22,30 @@ class FakeEventRecorder implements EventRecorder {
     const message = messageFmt.replace(/%s/g, () => String(args.shift() ?? ''));
     this.event(subject, type, reason, message);
   }
+}
+
+function mockRequest(body: unknown): http.IncomingMessage {
+  const readable = new Readable({
+    read() {
+      this.push(JSON.stringify(body));
+      this.push(null);
+    },
+  });
+  return readable as unknown as http.IncomingMessage;
+}
+
+function mockResponse(): http.ServerResponse & { _statusCode: number; _body: string } {
+  const chunks: string[] = [];
+  const res = {
+    _statusCode: 200,
+    _body: '',
+    writeHead(code: number) { res._statusCode = code; },
+    end(chunk?: string) {
+      if (chunk) chunks.push(chunk);
+      res._body = chunks.join('');
+    },
+  } as unknown as http.ServerResponse & { _statusCode: number; _body: string };
+  return res;
 }
 
 function makePayload(overrides: Partial<AlertmanagerWebhookPayload> = {}): AlertmanagerWebhookPayload {
@@ -116,5 +142,67 @@ describe('AlertRuleEventController', () => {
     expect(recorder.events[0]!.reason).toBe('ThresholdBreached');
     expect(recorder.events[1]!.reason).toBe('AlertResolved');
     expect(recorder.events[2]!.reason).toBe('ThresholdBreached');
+  });
+});
+
+describe('AlertRuleEventController.handleWebhook', () => {
+  let recorder: FakeEventRecorder;
+  let controller: AlertRuleEventController;
+
+  beforeEach(() => {
+    recorder = new FakeEventRecorder();
+    controller = new AlertRuleEventController(recorder, 'distributed-core');
+  });
+
+  test('invalid JSON body responds with 400', (done) => {
+    const readable = new Readable({ read() { this.push('not valid json'); this.push(null); } });
+    const req = readable as unknown as http.IncomingMessage;
+    const res = mockResponse();
+
+    controller.handleWebhook(req, res);
+
+    req.on('end', () => {
+      expect(res._statusCode).toBe(400);
+      const body = JSON.parse(res._body) as { error: string };
+      expect(body.error).toBe('invalid JSON');
+      done();
+    });
+  });
+
+  test('valid payload responds with 200 and processed count', (done) => {
+    const payload = makePayload({
+      alerts: [
+        { status: 'firing',   labels: { alertname: 'A', namespace: 'ns1' }, annotations: {} },
+        { status: 'resolved', labels: { alertname: 'B', namespace: 'ns2' }, annotations: {} },
+      ],
+    });
+    const req = mockRequest(payload);
+    const res = mockResponse();
+
+    controller.handleWebhook(req, res);
+
+    req.on('end', () => {
+      expect(res._statusCode).toBe(200);
+      const body = JSON.parse(res._body) as { ok: boolean; processed: number };
+      expect(body.ok).toBe(true);
+      expect(body.processed).toBe(2);
+      expect(recorder.events).toHaveLength(2);
+      done();
+    });
+  });
+
+  test('req error event responds with 500', (done) => {
+    const errStream = new Readable({ read() {} });
+    const req = errStream as unknown as http.IncomingMessage;
+    const res = mockResponse();
+
+    controller.handleWebhook(req, res);
+
+    setImmediate(() => errStream.destroy(new Error('network reset')));
+
+    req.on('close', () => {
+      expect(res._statusCode).toBe(500);
+      done();
+    });
   });
 });
