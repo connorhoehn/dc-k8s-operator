@@ -93,4 +93,11 @@ describe('buildStatefulSet (hub#1532)', () => {
     const s = buildStatefulSet(wl);
     expect(s.metadata.labels?.['distributed-core.dev/generation']).toBeUndefined();
   });
+
+  test('ownerReference uid defaults to empty string when uid absent from metadata (line 15 uid=\'\')', () => {
+    const wl = makeWorkload();
+    delete wl.metadata.uid;
+    const s = buildStatefulSet(wl);
+    expect(s.metadata.ownerReferences![0].uid).toBe('');
+  });
 });

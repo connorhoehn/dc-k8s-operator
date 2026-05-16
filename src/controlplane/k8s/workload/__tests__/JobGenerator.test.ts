@@ -69,4 +69,11 @@ describe('JobGenerator', () => {
     const result = buildJob(makeWorkload({ image: 'custom:3.1' }));
     expect(result.spec.template.spec.containers[0].image).toBe('custom:3.1');
   });
+
+  test('ownerReference uid defaults to empty string when uid absent from metadata (line 17 uid=\'\')', () => {
+    const wl = makeWorkload();
+    delete wl.metadata.uid;
+    const result = buildJob(wl);
+    expect(result.metadata.ownerReferences![0].uid).toBe('');
+  });
 });

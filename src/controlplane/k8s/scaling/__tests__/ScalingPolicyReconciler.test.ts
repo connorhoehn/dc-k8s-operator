@@ -139,4 +139,16 @@ describe('ScalingPolicyReconciler', () => {
     const hpa = applier.applied[0] as { spec: { behavior: { scaleDown: { stabilizationWindowSeconds: number } } } };
     expect(hpa.spec.behavior?.scaleDown?.stabilizationWindowSeconds).toBe(300);
   });
+
+  test('namespace falls back to \'default\' when absent from policy metadata (lines 24,87 ?? \'default\')', async () => {
+    const applier = makeApplier();
+    const reconciler = new ScalingPolicyReconciler(applier, makeResolver());
+    const policy = makePolicy();
+    delete (policy.metadata as { namespace?: string }).namespace;
+    const result = await reconciler.reconcile(policy);
+
+    expect(result.requeue).toBe(false);
+    const statusPatch = applier.applied[1] as { metadata: { namespace: string } };
+    expect(statusPatch.metadata.namespace).toBe('default');
+  });
 });

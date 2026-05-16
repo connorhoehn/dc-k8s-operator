@@ -73,4 +73,11 @@ describe('buildDeployment (hub#1531)', () => {
     const d = buildDeployment(wl);
     expect(d.metadata.labels?.['distributed-core.dev/generation']).toBeUndefined();
   });
+
+  test('ownerReference uid defaults to empty string when uid absent from metadata (line 15 uid=\'\')', () => {
+    const wl = makeWorkload();
+    delete wl.metadata.uid;
+    const d = buildDeployment(wl);
+    expect(d.metadata.ownerReferences![0].uid).toBe('');
+  });
 });
