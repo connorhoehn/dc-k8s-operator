@@ -39,7 +39,7 @@ export interface Application {
   };
 }
 
-export type ApplicationControllerOptions = ControllerOptions;
+export type ApplicationControllerOptions = Omit<ControllerOptions, 'apiVersion' | 'kind'>;
 
 export class ApplicationController extends Controller {
   constructor(opts: ApplicationControllerOptions) {

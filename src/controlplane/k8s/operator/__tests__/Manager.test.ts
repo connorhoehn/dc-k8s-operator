@@ -224,4 +224,20 @@ describe('Manager', () => {
     const last = leaseApplies[leaseApplies.length - 1];
     expect(last.spec.holderIdentity).toBe('');
   });
+
+  test('SIGTERM triggers stop() and resolves start()', async () => {
+    const applier = new InMemoryObjectApplier();
+    mgr = new Manager({ applier, leaderElection: false });
+
+    const startPromise = mgr.start();
+    // Give a tick so start() registers SIGTERM handler and enters the polling loop.
+    await new Promise((r) => setImmediate(r));
+
+    process.emit('SIGTERM');
+
+    // start() should resolve within the 500ms polling interval.
+    await startPromise;
+
+    expect(mgr['stopping']).toBe(true);
+  }, 2_000);
 });

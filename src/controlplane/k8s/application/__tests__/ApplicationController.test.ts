@@ -9,12 +9,7 @@ describe('ApplicationController', () => {
 
   beforeEach(() => {
     applier = new InMemoryObjectApplier();
-    controller = new ApplicationController({
-      name: 'application',
-      applier,
-      apiVersion: 'distributed-core.dev/v1alpha1',
-      kind: 'Application',
-    });
+    controller = new ApplicationController({ name: 'application', applier });
   });
 
   test('reconcile adds finalizer when missing', async () => {
