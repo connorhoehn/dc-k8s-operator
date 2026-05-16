@@ -69,6 +69,15 @@ describe('buildProbes (hub#1529)', () => {
       expect(livenessProbe.httpGet).toBeUndefined();
     });
 
+    test('timing-only readiness spec falls back to default httpGet action', () => {
+      // resolveAction(spec) returns undefined when no httpGet/tcpSocket/exec;
+      // fallback: resolveAction(defaults) supplies DEFAULT_READINESS.httpGet.
+      const { readinessProbe } = buildProbes({
+        readiness: { initialDelaySeconds: 30 },
+      });
+      expect(readinessProbe.httpGet).toEqual({ path: '/healthz', port: 8080 });
+    });
+
     test('startup can be overridden without affecting others', () => {
       const probes = buildProbes({
         startup: { httpGet: { path: '/started', port: 8080 }, failureThreshold: 60 },

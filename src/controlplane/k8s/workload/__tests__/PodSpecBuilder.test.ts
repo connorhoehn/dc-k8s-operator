@@ -52,6 +52,14 @@ describe('buildPodSpec (hub#1528)', () => {
     expect(envFrom[0].prefix).toBe('APP_');
   });
 
+  test('envFrom secretRef source is mapped correctly', () => {
+    const pod = buildPodSpec('app', baseSpec({
+      envFrom: [{ secretRef: { name: 'my-secret' } }],
+    }));
+    const envFrom = pod.containers[0].envFrom ?? [];
+    expect(envFrom[0].secretRef?.name).toBe('my-secret');
+  });
+
   test('resource requests/limits are set', () => {
     const pod = buildPodSpec('app', baseSpec({
       resources: { requests: { cpu: '100m', memory: '128Mi' }, limits: { cpu: '500m' } },
