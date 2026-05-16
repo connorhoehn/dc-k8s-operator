@@ -203,4 +203,55 @@ describe('ApplicationController', () => {
     const readyCond = statusPatch?.status?.conditions?.find((c) => c.type === 'Ready');
     expect(readyCond).toMatchObject({ status: 'False', reason: 'ReconcileFailed' });
   });
+
+  test('reconcile is idempotent — does not re-apply namespace or SA when both already exist', async () => {
+    const app: Application = {
+      apiVersion: 'distributed-core.dev/v1alpha1',
+      kind: 'Application',
+      metadata: {
+        name: 'idem-app',
+        namespace: 'default',
+        finalizers: ['distributed-core.dev/application-protection'],
+      },
+      spec: {},
+    };
+    applier.seed(app);
+    // Pre-seed the namespace and SA so ensureNamespace/ensureServiceAccount return early.
+    applier.seed({ apiVersion: 'v1', kind: 'Namespace', metadata: { name: 'dcore-app-idem-app', namespace: '' } });
+    applier.seed({ apiVersion: 'v1', kind: 'ServiceAccount', metadata: { name: 'default-workload', namespace: 'dcore-app-idem-app' } });
+
+    await controller.reconcile({
+      apiVersion: 'distributed-core.dev/v1alpha1',
+      kind: 'Application',
+      namespace: 'default',
+      name: 'idem-app',
+    });
+
+    expect(applier.applied.filter((o: K8sObject) => o.kind === 'Namespace')).toHaveLength(0);
+    expect(applier.applied.filter((o: K8sObject) => o.kind === 'ServiceAccount')).toHaveLength(0);
+  });
+
+  test('reconcile writes spec.owner as namespace label', async () => {
+    const app: Application = {
+      apiVersion: 'distributed-core.dev/v1alpha1',
+      kind: 'Application',
+      metadata: {
+        name: 'owned-app',
+        namespace: 'default',
+        finalizers: ['distributed-core.dev/application-protection'],
+      },
+      spec: { owner: 'team-platform' },
+    };
+    applier.seed(app);
+
+    await controller.reconcile({
+      apiVersion: 'distributed-core.dev/v1alpha1',
+      kind: 'Application',
+      namespace: 'default',
+      name: 'owned-app',
+    });
+
+    const ns = applier.applied.find((o: K8sObject) => o.kind === 'Namespace');
+    expect((ns?.metadata as { labels?: Record<string, string> }).labels?.['distributed-core.dev/owner']).toBe('team-platform');
+  });
 });
