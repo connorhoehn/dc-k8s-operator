@@ -202,6 +202,22 @@ describe('ConversionWebhook', () => {
     });
   });
 
+  test('handleConvert returns 500 when request stream emits error', (done) => {
+    const errStream = new Readable({ read() {} });
+    const req = errStream as unknown as IncomingMessage;
+    const res = mockResponse();
+
+    handleConvert(req, res);
+
+    // Emit error after binding so the handler catches it.
+    setImmediate(() => errStream.destroy(new Error('network reset')));
+
+    req.on('close', () => {
+      expect(res._statusCode).toBe(500);
+      done();
+    });
+  });
+
   test('handleConvert returns Failure on conversion error', (done) => {
     registerConverter('v1alpha1', 'v1fail', () => {
       throw new Error('conversion failed');

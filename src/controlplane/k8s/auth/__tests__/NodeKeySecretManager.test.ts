@@ -1,7 +1,7 @@
 import { describe, test, expect, beforeEach } from '@jest/globals';
 import { NodeKeySecretManager } from '../NodeKeySecretManager';
 import { InMemoryObjectApplier } from '../../operator/__tests__/testHelpers';
-import type { K8sObject } from '../../workload/types';
+import type { K8sObject, ObjectApplier } from '../../workload/types';
 
 describe('NodeKeySecretManager', () => {
   let applier: InMemoryObjectApplier;
@@ -80,6 +80,21 @@ describe('NodeKeySecretManager', () => {
       mountPath: '/var/run/dcore/keys',
       readOnly: true,
     });
+  });
+
+  test('ensureKeySecret treats applier.get() throw as not-found and creates Secret', async () => {
+    const throwingApplier: ObjectApplier = {
+      get: async () => { throw new Error('connection refused'); },
+      apply: applier.apply.bind(applier),
+      delete: applier.delete.bind(applier),
+    };
+    const throwingManager = new NodeKeySecretManager({ applier: throwingApplier });
+
+    const result = await throwingManager.ensureKeySecret('error-node');
+
+    expect(result.created).toBe(true);
+    const secrets = applier.applied.filter((o: K8sObject) => o.kind === 'Secret');
+    expect(secrets).toHaveLength(1);
   });
 
   test('created Secret has correct labels and annotations', async () => {
