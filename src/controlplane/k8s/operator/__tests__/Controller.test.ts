@@ -1,5 +1,6 @@
 import { describe, test, expect, afterEach } from '@jest/globals';
 import { Controller, ReconcileRequest, ReconcileOutcome } from '../Controller';
+import { Informer, type WatchFn, type WatchHandler, type KubeObject } from '../InformerFactory.js';
 import { InMemoryObjectApplier } from './testHelpers';
 
 class SuccessController extends Controller {
@@ -142,6 +143,43 @@ describe('Controller', () => {
     ctrl.start();
     ctrl.start(); // should not throw or double-start
     ctrl.stop();
+  });
+
+  test('watchWith enqueues reconciles on ADDED and MODIFIED events', async () => {
+    ctrl = new SuccessController({
+      name: 'watch-ctrl', applier, apiVersion: 'distributed-core.dev/v1alpha1', kind: 'Workload',
+    });
+
+    let triggerEvent: WatchHandler<KubeObject> = () => {};
+    const watchFn: WatchFn<KubeObject> = (_path, _ns, onEvent) => {
+      triggerEvent = onEvent;
+      return { stop: () => {} };
+    };
+    const informer = new Informer<KubeObject>({
+      apiVersion: 'distributed-core.dev/v1alpha1',
+      kind: 'Workload',
+      namespace: 'default',
+      watchFn,
+    });
+    informer.start();
+
+    ctrl.watchWith(informer);
+    ctrl.start();
+
+    const workload: KubeObject = { metadata: { name: 'my-workload', namespace: 'default' } };
+    triggerEvent('ADDED', workload);
+    await new Promise((r) => setTimeout(r, 20));
+    expect((ctrl as SuccessController).calls).toHaveLength(1);
+    expect((ctrl as SuccessController).calls[0]).toMatchObject({ namespace: 'default', name: 'my-workload' });
+
+    triggerEvent('MODIFIED', { metadata: { name: 'my-workload', namespace: 'default' } });
+    await new Promise((r) => setTimeout(r, 20));
+    expect((ctrl as SuccessController).calls).toHaveLength(2);
+
+    // DELETED events do NOT enqueue a reconcile.
+    triggerEvent('DELETED', workload);
+    await new Promise((r) => setTimeout(r, 20));
+    expect((ctrl as SuccessController).calls).toHaveLength(2);
   });
 
 });

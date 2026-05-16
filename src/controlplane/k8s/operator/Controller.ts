@@ -21,6 +21,7 @@
 //   ctrl.enqueue('default', 'my-object');
 
 import { Workqueue } from './Workqueue';
+import type { Informer, KubeObject } from './InformerFactory.js';
 import type { ObjectApplier } from '../workload/types';
 import type { MetricsRegistry } from 'distributed-core';
 
@@ -101,6 +102,13 @@ export abstract class Controller {
   // Enqueue after a delay (for requeue-after semantics).
   enqueueAfter(namespace: string, name: string, delayMs: number): void {
     this.queue.addAfter(`${namespace}/${name}`, delayMs);
+  }
+
+  // Wire an Informer so ADDED and MODIFIED events enqueue reconciles immediately.
+  watchWith<T extends KubeObject>(informer: Informer<T>): void {
+    const enq = (obj: T) => this.enqueue(obj.metadata?.namespace ?? '', obj.metadata?.name ?? '');
+    informer.onAdd(enq);
+    informer.onUpdate(enq);
   }
 
   // Start the worker loop(s). Safe to call once.
