@@ -19,7 +19,7 @@
 import { Controller, type ReconcileOutcome, type ReconcileRequest } from '../operator/Controller';
 import type { ControllerOptions } from '../operator/Controller';
 import type { ObjectApplier } from '../workload/types';
-import type { RunbookIndex, ParsedRunbook } from './RunbookController';
+import type { RunbookIndex } from './RunbookController';
 import { EventRecorder } from '../operator/EventRecorder';
 
 const RBE_API = 'distributed-core.dev/v1alpha1';

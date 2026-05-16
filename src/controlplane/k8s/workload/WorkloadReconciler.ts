@@ -23,7 +23,6 @@ import { buildJob } from './JobGenerator';
 import { buildCronJob } from './CronJobGenerator';
 
 const WORKLOAD_API_VERSION = 'distributed-core.dev/v1alpha1';
-const FIELD_MANAGER = 'distributed-core-operator';
 
 export interface WorkloadReconcilerOptions {
   applier: ObjectApplier;

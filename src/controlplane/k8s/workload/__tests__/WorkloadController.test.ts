@@ -96,9 +96,7 @@ describe('WorkloadController', () => {
     applier.seed(makeWorkload('fail-app'));
     // Override apply to throw after seeding so the reconcile hits an error.
     const originalApply = applier.apply.bind(applier);
-    let callCount = 0;
     applier.apply = async (obj: K8sObject) => {
-      callCount++;
       if (obj.kind === 'Deployment' || obj.kind === 'StatefulSet') {
         throw new Error('admission webhook rejected');
       }

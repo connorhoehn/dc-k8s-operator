@@ -12,6 +12,7 @@
 //   mgr.add(new ApplicationController({ name: 'application', applier }));
 //   await mgr.start();  // blocks until shutdown signal
 
+import { hostname } from 'node:os';
 import type { ObjectApplier } from '../workload/types';
 import type { Controller } from './Controller';
 
@@ -47,7 +48,7 @@ export class Manager {
   constructor(opts: ManagerOptions) {
     this.applier = opts.applier;
     this.namespace = opts.namespace ?? 'dcore-system';
-    this.identity = opts.identity ?? `${require('node:os').hostname()}-${process.pid}`;
+    this.identity = opts.identity ?? `${hostname()}-${process.pid}`;
     this.leaderElection = opts.leaderElection ?? true;
   }
 

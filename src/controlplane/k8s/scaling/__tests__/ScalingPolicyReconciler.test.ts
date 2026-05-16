@@ -102,10 +102,9 @@ describe('ScalingPolicyReconciler', () => {
   });
 
   test('requeues when applier.apply throws', async () => {
-    let applyCallCount = 0;
     const failingApplier = {
       applied: [] as unknown[],
-      apply: async () => { applyCallCount++; throw new Error('api server error'); },
+      apply: async () => { throw new Error('api server error'); },
       delete: async () => {},
       get: async () => null,
     };

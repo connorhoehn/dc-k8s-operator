@@ -87,7 +87,7 @@ describe('OperatorMetricsServer', () => {
   });
 
   test('durationSamples are not double-counted when source drains them between scrapes', () => {
-    let pending = [0.1, 0.2, 0.05];
+    const pending = [0.1, 0.2, 0.05];
     const src: ControllerMetricSource = {
       name: 'ctrl-drain',
       metrics: (): ControllerMetrics => ({

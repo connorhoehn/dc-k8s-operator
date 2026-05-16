@@ -13,6 +13,8 @@
 //   if (!result.authenticated) { res.writeHead(401); return; }
 //   // use result.username / result.groups for impersonation headers
 
+import * as fs from 'node:fs';
+
 export interface TokenReviewHttpClient {
   post(url: string, body: unknown, headers: Record<string, string>): Promise<{ status: number; body: unknown }>;
 }
@@ -113,8 +115,7 @@ export class TokenReviewer {
   // Read the mounted SA token from the standard projected volume path.
   static readMountedToken(): string {
     try {
-      const fs = require('node:fs') as typeof import('node:fs');
-      return fs.readFileSync('/var/run/secrets/kubernetes.io/serviceaccount/token', 'utf8').trim();
+        return fs.readFileSync('/var/run/secrets/kubernetes.io/serviceaccount/token', 'utf8').trim();
     } catch {
       return '';
     }

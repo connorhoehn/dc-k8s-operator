@@ -23,6 +23,8 @@
 //   });
 //   if (!allowed) { res.writeHead(403); return; }
 
+import * as fs from 'node:fs';
+
 export interface SarHttpClient {
   post(url: string, body: unknown, headers: Record<string, string>): Promise<{ status: number; body: unknown }>;
 }
@@ -126,7 +128,6 @@ export class SubjectAccessReviewError extends Error {
 
 function readMountedToken(): string {
   try {
-    const fs = require('node:fs') as typeof import('node:fs');
     return fs.readFileSync('/var/run/secrets/kubernetes.io/serviceaccount/token', 'utf8').trim();
   } catch {
     return '';

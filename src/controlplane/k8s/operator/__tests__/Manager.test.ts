@@ -10,29 +10,6 @@ class NoopController extends Controller {
   }
 }
 
-function makeApplier(): InMemoryObjectApplier & { leaseOps: string[] } {
-  const applier = new InMemoryObjectApplier() as InMemoryObjectApplier & { leaseOps: string[] };
-  applier.leaseOps = [];
-
-  // Override apply to track Lease operations
-  const original = applier.apply.bind(applier);
-  applier.apply = async (obj) => {
-    if (obj.apiVersion === 'coordination.k8s.io/v1' && obj.kind === 'Lease') {
-      applier.leaseOps.push(`apply:${obj.metadata.name}`);
-    }
-    return original(obj);
-  };
-
-  const originalGet = applier.get.bind(applier);
-  applier.get = async (apiVersion, kind, namespace, name) => {
-    if (apiVersion === 'coordination.k8s.io/v1' && kind === 'Lease') {
-      applier.leaseOps.push(`get:${name}`);
-    }
-    return originalGet(apiVersion, kind, namespace, name);
-  };
-  return applier;
-}
-
 describe('Manager', () => {
   let mgr: Manager;
 
@@ -130,8 +107,8 @@ describe('Manager', () => {
     const ctrl = new NoopController({ name: 'test', applier, apiVersion: 'v1', kind: 'X' });
     const stopSpy = jest.spyOn(ctrl, 'stop');
     mgr.add(ctrl);
-    mgr['renewTimer'] = setInterval(() => {}, 1000) as any;
-    mgr['acquireTimer'] = setTimeout(() => {}, 1000) as any;
+    mgr['renewTimer'] = setInterval(() => {}, 1000);
+    mgr['acquireTimer'] = setTimeout(() => {}, 1000);
 
     await mgr['stop']('test');
 
