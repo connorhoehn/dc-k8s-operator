@@ -98,6 +98,15 @@ describe('HpaBuilder', () => {
     expect(refs[0].controller).toBe(true);
   });
 
+  test('metric with no resource field produces resource: undefined in HpaMetricSpec', () => {
+    const hpa = buildHpa(makePolicy({
+      metrics: [{ type: 'External' } as unknown as ScalingPolicy['spec']['metrics'][0]],
+    }), 'Deployment');
+    expect(hpa.spec.metrics).toHaveLength(1);
+    expect(hpa.spec.metrics![0].type).toBe('External');
+    expect(hpa.spec.metrics![0].resource).toBeUndefined();
+  });
+
   test('defaults namespace to "default" when not set', () => {
     const policy = makePolicy();
     policy.metadata.namespace = undefined as unknown as string;

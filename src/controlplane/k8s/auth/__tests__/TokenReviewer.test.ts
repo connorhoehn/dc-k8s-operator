@@ -79,6 +79,32 @@ describe('TokenReviewer', () => {
     await expect(reviewer.review('tok')).rejects.toThrow('connection refused');
   });
 
+  test('authenticated=false with no error field falls back to "authentication failed" reason', async () => {
+    const httpClient = makeHttpClient({ authenticated: false }); // error field not set
+    const reviewer = new TokenReviewer({ httpClient, saToken: 'sa-tok' });
+
+    const result = await reviewer.review('stale-token');
+
+    expect(result.authenticated).toBe(false);
+    expect(result.reason).toBe('authentication failed');
+  });
+
+  test('empty audiences array is treated as no audiences — spec.audiences not sent', async () => {
+    let capturedBody: unknown;
+    const httpClient: TokenReviewHttpClient = {
+      post: async (_url, body) => {
+        capturedBody = body;
+        return { status: 201, body: { status: { authenticated: true, user: { username: 'svc' } } } };
+      },
+    };
+    const reviewer = new TokenReviewer({ httpClient, saToken: 'sa-tok', audiences: [] });
+
+    await reviewer.review('some-token');
+
+    // Empty audiences → the `if (this.audiences?.length)` guard is falsy — no override.
+    expect((capturedBody as { spec: { audiences?: string[] } }).spec.audiences).toBeUndefined();
+  });
+
   test('includes audiences in the request spec when configured', async () => {
     let capturedBody: unknown;
     const httpClient: TokenReviewHttpClient = {
