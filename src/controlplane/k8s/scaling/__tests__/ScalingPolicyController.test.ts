@@ -188,4 +188,20 @@ describe('ScalingPolicyController', () => {
 
     expect(outcome.reason).toContain('reconciled');
   });
+
+  test('catch block uses String(err) when a non-Error value is thrown (String(err) branch)', async () => {
+    applier.seed(makePolicy('non-error-throw', 'hpa'));
+    applier.seed(makeWorkload('my-workload'));
+    const original = applier.apply.bind(applier);
+    applier.apply = async (obj: K8sObject) => {
+      // eslint-disable-next-line @typescript-eslint/only-throw-error
+      if (obj.kind === 'HorizontalPodAutoscaler') throw 'quota string error';
+      return original(obj);
+    };
+
+    const outcome = await controller.reconcile(REQ('non-error-throw'));
+
+    expect(outcome.requeueAfterMs).toBe(15_000);
+    expect(outcome.reason).toContain('quota string error');
+  });
 });

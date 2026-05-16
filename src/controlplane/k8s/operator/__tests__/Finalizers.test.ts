@@ -83,4 +83,10 @@ describe('Finalizers', () => {
       expect(val).toMatch(/^dcore\.io\/\w+-finalizer$/);
     }
   });
+
+  test('removeFinalizer with undefined finalizers returns empty array (?? [] branch)', () => {
+    const obj = makeObj(undefined);
+    const result = removeFinalizer(obj, FINALIZER.WORKLOAD);
+    expect(result).toEqual([]);
+  });
 });

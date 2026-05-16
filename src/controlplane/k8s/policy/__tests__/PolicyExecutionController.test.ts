@@ -158,6 +158,27 @@ describe('PolicyExecutionController', () => {
 
     expect(outcome.reason).toContain('Succeeded');
   });
+
+  test('reconcile with null spec falls back to empty spec via ?? {} branch (missing policyRef path)', async () => {
+    applier.seed({ ...makeExecution('null-spec'), spec: null });
+
+    const outcome = await controller.reconcile(REQ('null-spec'));
+
+    expect(outcome.reason).toContain('missing policyRef');
+  });
+
+  test('skips Pending→Running transition when phase is already Running (else branch of if-Pending)', async () => {
+    // Seed a Running execution — phase !== 'Pending' so the patchStatus for Running is skipped.
+    cache.set('default', 'scale-up', COMPILED);
+    applier.seed({
+      ...makeExecution('already-running', { spec: { policyRef: { name: 'scale-up' }, metricValue: 95 } }),
+      status: { phase: 'Running' },
+    });
+
+    const outcome = await controller.reconcile(REQ('already-running'));
+
+    expect(outcome.reason).toContain('Succeeded');
+  });
 });
 
 describe('PolicyExecutionController — evaluate() operator branches', () => {

@@ -101,4 +101,18 @@ describe('HealthServer', () => {
     await expect(server.stop()).resolves.toBeUndefined();
     expect(closeFn).not.toHaveBeenCalled();
   });
+
+  test('request with url=undefined falls through to 404 (req.url ?? "" branch)', () => {
+    const { factory, request } = makeTestFactory();
+    const server = new HealthServer(8081, factory);
+    server.start();
+    // url is undefined → req.url ?? '' gives '' → no route matches → 404
+    expect(request(undefined as unknown as string).status).toBe(404);
+  });
+
+  test('constructor accepts no factory argument and uses http.createServer default (default-param branch)', () => {
+    const server = new HealthServer(9999);
+    expect(server).toBeInstanceOf(HealthServer);
+    // No start() — just verifies the default parameter branch is reachable.
+  });
 });

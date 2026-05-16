@@ -335,4 +335,22 @@ describe('PolicyController', () => {
 
     expect(cache.all()).toHaveLength(2);
   });
+
+  test('reconcile with null spec falls back to empty spec object via ?? {} branch', async () => {
+    applier.seed({
+      apiVersion: 'distributed-core.dev/v1alpha1',
+      kind: 'Policy',
+      metadata: { name: 'null-spec', namespace: 'default' },
+      spec: null,
+    });
+
+    const outcome = await controller.reconcile({
+      apiVersion: 'distributed-core.dev/v1alpha1',
+      kind: 'Policy',
+      namespace: 'default',
+      name: 'null-spec',
+    });
+
+    expect(outcome.reason).toContain('invalid');
+  });
 });

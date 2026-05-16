@@ -243,5 +243,12 @@ describe('ResourceClaimController', () => {
       expect(result.reason).toContain('provisioned redis');
       expect(result.requeueAfterMs).toBeUndefined();
     });
+
+    test('connectionString default branch returns "" for unknown type', () => {
+      const claim = makeClaim('unknown' as unknown as ResourceClaim['spec']['type']);
+      type WithConnectionString = { connectionString: (c: ResourceClaim, ns: string) => string };
+      const result = (ctrl as unknown as WithConnectionString).connectionString(claim, 'app-ns');
+      expect(result).toBe('');
+    });
   });
 });

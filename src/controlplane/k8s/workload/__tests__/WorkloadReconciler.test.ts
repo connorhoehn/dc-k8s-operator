@@ -189,5 +189,19 @@ describe('WorkloadReconciler', () => {
       expect(applier.applied).toHaveLength(0);
       expect(result.reason).toContain('GC will handle');
     });
+
+    test('catch block uses String(err) when a non-Error value is thrown (String(err) branch)', async () => {
+      const failingApplier: ObjectApplier = {
+        // eslint-disable-next-line @typescript-eslint/only-throw-error
+        async apply() { throw 42; },
+        async delete() { /* no-op */ },
+        async get() { return null; },
+      };
+      const rec = new WorkloadReconciler({ applier: failingApplier });
+      const result = await rec.reconcile(makeWorkload());
+
+      expect(result.requeueAfterMs).toBe(10_000);
+      expect(result.reason).toContain('42');
+    });
   });
 });

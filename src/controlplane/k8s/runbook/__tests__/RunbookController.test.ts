@@ -276,4 +276,23 @@ describe('RunbookController', () => {
     expect(outcome.reason).toContain('indexed');
     expect(index.get('default', 'patch-throws')).toBeDefined();
   });
+
+  test('reconcile with null spec falls back to empty steps via ?? {} branch', async () => {
+    applier.seed({
+      apiVersion: 'distributed-core.dev/v1alpha1',
+      kind: 'Runbook',
+      metadata: { name: 'null-spec', namespace: 'default' },
+      spec: null,
+    });
+
+    const outcome = await controller.reconcile({
+      apiVersion: 'distributed-core.dev/v1alpha1',
+      kind: 'Runbook',
+      namespace: 'default',
+      name: 'null-spec',
+    });
+
+    expect(outcome.reason).toContain('indexed 0 steps');
+    expect(index.get('default', 'null-spec')).toBeDefined();
+  });
 });
