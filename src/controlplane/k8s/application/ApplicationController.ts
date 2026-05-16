@@ -35,7 +35,7 @@ export interface Application {
   };
   status?: {
     observedGeneration?: number;
-    conditions?: unknown[];
+    conditions?: Array<{ type: string; status: 'True' | 'False' | 'Unknown'; reason: string; message: string; lastTransitionTime: string }>;
   };
 }
 
@@ -61,28 +61,34 @@ export class ApplicationController extends Controller {
 
     // ── Normal reconcile path ─────────────────────────────────────────────────
 
-    // Ensure finalizer is registered.
-    if (!app.metadata.finalizers?.includes(APP_FINALIZER)) {
-      await this.applier.apply({
-        ...app,
-        metadata: {
-          ...app.metadata,
-          finalizers: [...(app.metadata.finalizers ?? []), APP_FINALIZER],
-        },
-      } as K8sObject);
+    try {
+      // Ensure finalizer is registered.
+      if (!app.metadata.finalizers?.includes(APP_FINALIZER)) {
+        await this.applier.apply({
+          ...app,
+          metadata: {
+            ...app.metadata,
+            finalizers: [...(app.metadata.finalizers ?? []), APP_FINALIZER],
+          },
+        } as K8sObject);
+      }
+
+      // Ensure namespace exists.
+      const nsName = `dcore-app-${app.metadata.name}`;
+      await this.ensureNamespace(nsName, app);
+
+      // Ensure default ServiceAccount in the namespace.
+      await this.ensureServiceAccount(nsName, app);
+
+      // Patch status with Ready=True.
+      await this.patchStatus(app, 'True', 'Reconciled', `namespace=${nsName} provisioned`);
+
+      return { reason: `${key}: namespace=${nsName} SA provisioned` };
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      await this.patchStatus(app, 'False', 'ReconcileFailed', msg);
+      return { reason: `${key}: reconcile failed — ${msg}`, requeueAfterMs: 15_000 };
     }
-
-    // Ensure namespace exists.
-    const nsName = `dcore-app-${app.metadata.name}`;
-    await this.ensureNamespace(nsName, app);
-
-    // Ensure default ServiceAccount in the namespace.
-    await this.ensureServiceAccount(nsName, app);
-
-    // Patch status.
-    await this.patchStatus(app);
-
-    return { reason: `${key}: namespace=${nsName} SA provisioned` };
   }
 
   private async handleDeletion(app: Application): Promise<ReconcileOutcome> {
@@ -152,13 +158,27 @@ export class ApplicationController extends Controller {
     } as K8sObject);
   }
 
-  private async patchStatus(app: Application): Promise<void> {
+  private async patchStatus(
+    app: Application,
+    readyStatus: 'True' | 'False',
+    readyReason: string,
+    readyMessage: string,
+  ): Promise<void> {
     try {
       await this.applier.apply({
         apiVersion: APP_API_VERSION,
         kind: 'Application',
         metadata: { name: app.metadata.name, namespace: app.metadata.namespace },
-        status: { observedGeneration: app.metadata.generation },
+        status: {
+          observedGeneration: app.metadata.generation,
+          conditions: [{
+            type: 'Ready',
+            status: readyStatus,
+            reason: readyReason,
+            message: readyMessage,
+            lastTransitionTime: new Date().toISOString(),
+          }],
+        },
       } as K8sObject);
     } catch {
       // Best-effort.

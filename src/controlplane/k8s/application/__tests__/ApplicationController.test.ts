@@ -164,6 +164,43 @@ describe('ApplicationController', () => {
         o.kind === 'Application' && o.metadata.name === 'status-app' && (o as Application).status
     );
     expect(statusPatches.length).toBeGreaterThan(0);
-    expect((statusPatches[statusPatches.length - 1] as Application).status?.observedGeneration).toBe(5);
+    const last = statusPatches[statusPatches.length - 1] as Application;
+    expect(last.status?.observedGeneration).toBe(5);
+    const readyCond = last.status?.conditions?.find((c) => c.type === 'Ready');
+    expect(readyCond).toMatchObject({ status: 'True', reason: 'Reconciled' });
+  });
+
+  test('writes Ready=False and requeues when apply throws during reconcile', async () => {
+    const app: Application = {
+      apiVersion: 'distributed-core.dev/v1alpha1',
+      kind: 'Application',
+      metadata: {
+        name: 'fail-app',
+        namespace: 'default',
+        finalizers: ['distributed-core.dev/application-protection'],
+      },
+      spec: {},
+    };
+    applier.seed(app);
+
+    const original = applier.apply.bind(applier);
+    applier.apply = async (obj: K8sObject) => {
+      if (obj.kind === 'Namespace') throw new Error('quota exceeded');
+      return original(obj);
+    };
+
+    const outcome = await controller.reconcile({
+      apiVersion: 'distributed-core.dev/v1alpha1',
+      kind: 'Application',
+      namespace: 'default',
+      name: 'fail-app',
+    });
+
+    expect(outcome.requeueAfterMs).toBe(15_000);
+    const statusPatch = applier.applied.find(
+      (o: K8sObject) => o.kind === 'Application' && (o as Application).status
+    ) as Application | undefined;
+    const readyCond = statusPatch?.status?.conditions?.find((c) => c.type === 'Ready');
+    expect(readyCond).toMatchObject({ status: 'False', reason: 'ReconcileFailed' });
   });
 });
