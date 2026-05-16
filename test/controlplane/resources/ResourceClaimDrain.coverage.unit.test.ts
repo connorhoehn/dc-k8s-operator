@@ -214,3 +214,26 @@ describe('handleDrain — mixed consumer attachment state', () => {
     expect(recorder.record).not.toHaveBeenCalled();
   });
 });
+
+// ---------------------------------------------------------------------------
+// Error resilience: get() throws for a consumer
+// ---------------------------------------------------------------------------
+
+describe('handleDrain — get() error resilience', () => {
+  it('treats a consumer as still-attached when get() throws, preventing premature finalizer removal', async () => {
+    const applier = makeApplier({
+      get: jest.fn().mockRejectedValue(new Error('network error')),
+    });
+    const recorder = makeRecorder();
+    const claim = makeClaim({
+      deletionTimestamp: new Date().toISOString(),
+      consumers: [{ name: 'worker-a' }],
+    });
+
+    const result = await handleDrain(applier, recorder as any, claim);
+
+    expect(result.blocked).toBe(true);
+    expect(result.consumers).toContain('default/worker-a');
+    expect(applier.apply).not.toHaveBeenCalled();
+  });
+});
