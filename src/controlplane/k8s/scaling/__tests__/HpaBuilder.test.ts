@@ -59,6 +59,20 @@ describe('HpaBuilder', () => {
     expect(hpa.spec.metrics).toBeUndefined();
   });
 
+  test('metrics is undefined when empty array passed', () => {
+    const hpa = buildHpa(makePolicy({ metrics: [] }), 'Deployment');
+    expect(hpa.spec.metrics).toBeUndefined();
+  });
+
+  test('non-Resource metric type (External) produces resource: undefined', () => {
+    const hpa = buildHpa(makePolicy({
+      metrics: [{ type: 'External' }],
+    }), 'Deployment');
+    expect(hpa.spec.metrics).toHaveLength(1);
+    expect(hpa.spec.metrics![0].type).toBe('External');
+    expect(hpa.spec.metrics![0].resource).toBeUndefined();
+  });
+
   test('behavior is undefined when no scale directions set', () => {
     const hpa = buildHpa(makePolicy(), 'Deployment');
     expect(hpa.spec.behavior).toBeUndefined();
