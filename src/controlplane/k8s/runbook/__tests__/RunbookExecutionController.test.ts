@@ -224,6 +224,23 @@ describe('RunbookExecutionController', () => {
       spy.mockRestore();
     });
 
+    test('Kubectl step with no command uses ?? "" fallback (line 207)', async () => {
+      setRunbook([{ type: 'Kubectl', name: 'kubectl-no-cmd' }]); // no command field
+      applier.seed(makeExecution('exec-kubectl-nocmd'));
+
+      const outcome = await controller.reconcile(REQ('exec-kubectl-nocmd'));
+
+      const resultsPatch = applier.applied.filter(
+        (o: K8sObject) => o.kind === 'RunbookExecution' &&
+          ((o as { status?: { stepResults?: unknown[] } }).status?.stepResults ?? []).length > 0,
+      ).at(-1);
+      const output = (resultsPatch!.status as { stepResults: Array<{ output?: string }> }).stepResults[0]?.output ?? '';
+      // command='' → output contains 'kubectl' and 'deferred'
+      expect(output).toContain('kubectl');
+      expect(output).toContain('deferred');
+      expect(outcome.requeue).toBe(true);
+    });
+
     test('Kubectl step records deferred output and requeues', async () => {
       setRunbook([{ type: 'Kubectl', name: 'kubectl-step', command: 'rollout status deploy/app' }]);
       applier.seed(makeExecution('exec-kubectl'));
@@ -484,6 +501,183 @@ describe('RunbookExecutionController', () => {
     const output = (resultsPatch!.status as { stepResults: Array<{ output?: string }> }).stepResults[0]?.output ?? '';
     expect(output).toContain('no branch');
     expect(outcome.requeue).toBe(true);
+  });
+
+  test('patchStatus best-effort: status patch failure does not block reconcile (catch {} handler)', async () => {
+    index.set('default', 'incident-response', {
+      name: 'incident-response', namespace: 'default',
+      steps: [{ type: 'Kubectl', name: 'k', command: 'get pods' }], parameters: [], timeoutSeconds: 600,
+    });
+    applier.seed(makeExecution('exec-patch-fail'));
+    const originalApply = applier.apply.bind(applier);
+    applier.apply = async (obj) => {
+      if ((obj as { kind?: string }).kind === 'RunbookExecution') throw new Error('patch refused');
+      return originalApply(obj);
+    };
+
+    const outcome = await controller.reconcile(REQ('exec-patch-fail'));
+
+    expect(outcome).toBeDefined();
+    applier.apply = originalApply;
+  });
+
+  test('catch block uses String(err) when thrown value is not an Error instance (line 139 false branch)', async () => {
+    index.set('default', 'incident-response', {
+      name: 'incident-response', namespace: 'default',
+      steps: [{ type: 'Wait', name: 'step', durationSeconds: 10 }], parameters: [], timeoutSeconds: 600,
+    });
+    applier.seed(makeExecution('exec-str-throw'));
+    // Throw a plain string (not Error) from executeStep to exercise String(err) branch
+    jest.spyOn(
+      controller as unknown as { executeStep: () => Promise<void> },
+      'executeStep',
+    ).mockRejectedValueOnce('plain string error' as unknown as Error);
+
+    const outcome = await controller.reconcile(REQ('exec-str-throw'));
+
+    expect(outcome.reason).toContain('failed');
+    expect(outcome.reason).toContain('plain string error');
+  });
+
+  test('step with no type and no name: stepType=Unknown, stepName=Unknown-0, executeStep type="" → Failed (lines 127,128,171)', async () => {
+    index.set('default', 'incident-response', {
+      name: 'incident-response', namespace: 'default',
+      steps: [{}], parameters: [], timeoutSeconds: 600,
+    });
+    applier.seed(makeExecution('exec-no-type-name'));
+
+    const outcome = await controller.reconcile(REQ('exec-no-type-name'));
+
+    // type='' in executeStep → default case → throw → Failed
+    expect(outcome.reason).toContain('failed');
+    const failedPatch = applier.applied.find(
+      (o: K8sObject) => o.kind === 'RunbookExecution' &&
+        (o as { status?: { phase?: string } }).status?.phase === 'Failed',
+    );
+    expect(failedPatch).toBeDefined();
+  });
+
+  test('Pending patch uses "step-0" currentStep when first step has no type (line 103 inner ?? fallback)', async () => {
+    index.set('default', 'incident-response', {
+      name: 'incident-response', namespace: 'default',
+      steps: [{ name: 'no-type-first' }], // step exists but has no type → ['type'] ?? 'step-0'
+      parameters: [], timeoutSeconds: 600,
+    });
+    applier.seed(makeExecution('exec-first-notype'));
+
+    await controller.reconcile(REQ('exec-first-notype'));
+
+    const runningPatch = applier.applied.find(
+      (o: K8sObject) => o.kind === 'RunbookExecution' &&
+        (o as { status?: { phase?: string } }).status?.phase === 'Running',
+    );
+    expect((runningPatch as { status: { currentStep: string } }).status.currentStep).toBe('step-0');
+  });
+
+  describe('Scale step branch gaps', () => {
+    function setScaleRunbook(step: Record<string, unknown>) {
+      index.set('default', 'incident-response', {
+        name: 'incident-response', namespace: 'default',
+        steps: [step], parameters: [], timeoutSeconds: 600,
+      });
+    }
+
+    test('Scale step defaults replicas to 1 when replicas is absent (line 181 ?? 1)', async () => {
+      setScaleRunbook({ type: 'Scale', name: 'scale-default', targetRef: { name: 'my-app' } });
+      applier.seed({
+        apiVersion: API, kind: 'Workload',
+        metadata: { name: 'my-app', namespace: 'default' },
+        spec: { replicas: 5 },
+      });
+      applier.seed(makeExecution('exec-scale-noreplicas'));
+
+      await controller.reconcile(REQ('exec-scale-noreplicas'));
+
+      const wl = await applier.get(API, 'Workload', 'default', 'my-app');
+      expect((wl!.spec as Record<string, unknown>)['replicas']).toBe(1);
+    });
+
+    test('Scale step spreads ?? {} when Workload has no spec (line 186)', async () => {
+      setScaleRunbook({ type: 'Scale', name: 'scale-bare', targetRef: { name: 'bare-wl' }, replicas: 3 });
+      applier.seed({
+        apiVersion: API, kind: 'Workload',
+        metadata: { name: 'bare-wl', namespace: 'default' },
+        // no spec field → (wl.spec as object) ?? {} → {} spread
+      });
+      applier.seed(makeExecution('exec-scale-nospec'));
+
+      await controller.reconcile(REQ('exec-scale-nospec'));
+
+      const wl = await applier.get(API, 'Workload', 'default', 'bare-wl');
+      expect((wl!.spec as Record<string, unknown>)['replicas']).toBe(3);
+    });
+  });
+
+  test('Conditional step with no condition field defaults to "" → evaluates false (line 212 ?? "")', async () => {
+    index.set('default', 'incident-response', {
+      name: 'incident-response', namespace: 'default',
+      steps: [{
+        type: 'Conditional', name: 'no-cond',
+        // no condition field → step['condition'] ?? '' → ''
+        ifTrue: { type: 'Kubectl', name: 'cmd', command: 'get pods' },
+      }],
+      parameters: [], timeoutSeconds: 600,
+    });
+    applier.seed(makeExecution('exec-no-cond'));
+
+    const outcome = await controller.reconcile(REQ('exec-no-cond'));
+
+    const resultsPatch = applier.applied.filter(
+      (o: K8sObject) => o.kind === 'RunbookExecution' &&
+        ((o as { status?: { stepResults?: unknown[] } }).status?.stepResults ?? []).length > 0,
+    ).at(-1);
+    const output = (resultsPatch!.status as { stepResults: Array<{ output?: string }> }).stepResults[0]?.output ?? '';
+    expect(output).toContain('no branch');
+    expect(outcome.requeue).toBe(true);
+  });
+
+  test('!= condition with missing input key uses ?? "" fallback → "" !== value → conditionMet (line 274)', async () => {
+    index.set('default', 'incident-response', {
+      name: 'incident-response', namespace: 'default',
+      steps: [{
+        type: 'Conditional', name: 'neq-missing',
+        condition: 'env != prod',
+        ifTrue:  { type: 'Kubectl', name: 'not-prod', command: 'get pods -n staging' },
+        ifFalse: { type: 'Kubectl', name: 'is-prod',  command: 'get pods -n prod' },
+      }],
+      parameters: [], timeoutSeconds: 600,
+    });
+    // inputs missing → {} → inputs['env'] ?? '' → '' !== 'prod' → true → ifTrue
+    applier.seed(makeExecution('exec-neq-missing'));
+
+    await controller.reconcile(REQ('exec-neq-missing'));
+
+    const patch = applier.applied.filter(
+      (o: K8sObject) => o.kind === 'RunbookExecution' &&
+        ((o as { status?: { stepResults?: unknown[] } }).status?.stepResults ?? []).length > 0,
+    ).at(-1);
+    const output = (patch!.status as { stepResults: Array<{ output?: string }> }).stepResults[0]?.output ?? '';
+    expect(output).toContain('-n staging');
+  });
+
+  test('next step without type uses ?? "step-N" in advancement patch (line 152 inner fallback)', async () => {
+    index.set('default', 'incident-response', {
+      name: 'incident-response', namespace: 'default',
+      steps: [
+        { type: 'Wait', name: 'pause', durationSeconds: 0 },
+        { name: 'no-type-second' }, // next step has no type → nextStep['type'] ?? 'step-1'
+      ],
+      parameters: [], timeoutSeconds: 600,
+    });
+    applier.seed(makeExecution('exec-next-notype'));
+
+    await controller.reconcile(REQ('exec-next-notype'));
+
+    const statusPatch = applier.applied.filter(
+      (o: K8sObject) => o.kind === 'RunbookExecution' &&
+        (o as { status?: { currentStepIndex?: number } }).status?.currentStepIndex === 1,
+    ).at(-1);
+    expect((statusPatch as { status: { currentStep: string } }).status.currentStep).toBe('step-1');
   });
 
   test('sets phase Failed when execution exceeds timeoutSeconds', async () => {
