@@ -85,4 +85,25 @@ describe('OperatorMetricsServer', () => {
     server.setLeader(false);
     expect(server.getRegistry().gauge('leader_status', {}).get()).toBe(0);
   });
+
+  test('durationSamples are not double-counted when source drains them between scrapes', () => {
+    let pending = [0.1, 0.2, 0.05];
+    const src: ControllerMetricSource = {
+      name: 'ctrl-drain',
+      metrics: (): ControllerMetrics => ({
+        reconcileTotal: 0,
+        reconcileErrors: 0,
+        queueDepth: 0,
+        durationSamples: pending.splice(0),
+      }),
+    };
+    server.registerController(src);
+
+    scrape(server);
+    const hist = server.getRegistry().histogram('reconcile_duration_seconds', { controller: 'ctrl-drain' }, 1000);
+    expect(hist.getCount()).toBe(3);
+
+    scrape(server); // source drained; no new samples
+    expect(hist.getCount()).toBe(3);
+  });
 });
