@@ -315,4 +315,57 @@ describe('ConversionWebhook', () => {
       done();
     });
   });
+
+  test('versionOf ?? fallback fires when desiredAPIVersion has no slash (line 79)', (done) => {
+    // 'v1alpha1'.split('/')[1] === undefined → ?? 'v1alpha1' fires
+    const review: ConversionReview = {
+      apiVersion: 'apiextensions.k8s.io/v1',
+      kind: 'ConversionReview',
+      request: {
+        uid: 'req-noslash',
+        desiredAPIVersion: 'v1alpha1',   // no group prefix → no slash
+        objects: [
+          { apiVersion: 'distributed-core.dev/v1alpha1', kind: 'Workload', metadata: { name: 'w1' } },
+        ],
+      },
+    };
+    const req = mockRequest(review);
+    const res = mockResponse();
+    handleConvert(req, res);
+    req.on('end', () => {
+      const response = JSON.parse(res._body) as ConversionReview;
+      expect(response.response?.result.status).toBe('Success');
+      // toVersion resolved via ?? to 'v1alpha1'; same-version → identity
+      const converted = response.response?.convertedObjects[0] as { apiVersion: string };
+      expect(converted.apiVersion).toContain('v1alpha1');
+      done();
+    });
+  });
+
+  test('converter returning null hits the : {} spread branch (line 121)', (done) => {
+    // typeof null === 'object' && null !== null → false → spread uses {}
+    registerConverter('v1alpha1', 'vnull', () => null);
+    const review: ConversionReview = {
+      apiVersion: 'apiextensions.k8s.io/v1',
+      kind: 'ConversionReview',
+      request: {
+        uid: 'req-null-conv',
+        desiredAPIVersion: 'distributed-core.dev/vnull',
+        objects: [
+          { apiVersion: 'distributed-core.dev/v1alpha1', kind: 'Workload', metadata: { name: 'n1' } },
+        ],
+      },
+    };
+    const req = mockRequest(review);
+    const res = mockResponse();
+    handleConvert(req, res);
+    req.on('end', () => {
+      const response = JSON.parse(res._body) as ConversionReview;
+      expect(response.response?.result.status).toBe('Success');
+      // Spread of {} with apiVersion override — only apiVersion key present
+      const converted = response.response?.convertedObjects[0] as { apiVersion: string };
+      expect(converted.apiVersion).toBe('distributed-core.dev/vnull');
+      done();
+    });
+  });
 });
