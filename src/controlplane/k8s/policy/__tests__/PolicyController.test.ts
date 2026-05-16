@@ -231,6 +231,29 @@ describe('PolicyController', () => {
     expect(cache.get('default', 'no-action')).toBeUndefined();
   });
 
+  test('reconcile rejects Policy with missing threshold', async () => {
+    // Prior missing-field tests fail before threshold (at !operator).
+    // This test reaches the `threshold == null` branch in compilePolicy.
+    const policy: K8sObject = {
+      apiVersion: 'distributed-core.dev/v1alpha1',
+      kind: 'Policy',
+      metadata: { name: 'no-threshold', namespace: 'default' },
+      spec: { metric: 'cpu_usage', operator: '>', action: 'scale' }, // threshold omitted
+    };
+    applier.seed(policy);
+
+    const outcome = await controller.reconcile({
+      apiVersion: 'distributed-core.dev/v1alpha1',
+      kind: 'Policy',
+      namespace: 'default',
+      name: 'no-threshold',
+    });
+
+    expect(outcome.reason).toContain('invalid');
+    expect(outcome.reason).toContain('threshold');
+    expect(cache.get('default', 'no-threshold')).toBeUndefined();
+  });
+
   test('PolicyCache forMetric returns policies matching metric', () => {
     cache.set('default', 'p1', {
       namespace: 'default',

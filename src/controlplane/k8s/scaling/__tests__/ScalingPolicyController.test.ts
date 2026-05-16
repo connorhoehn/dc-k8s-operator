@@ -121,6 +121,24 @@ describe('ScalingPolicyController', () => {
     expect(scaleRef?.kind).toBe('Deployment');
   });
 
+  test('defaults to hpa mode when spec.mode is undefined', async () => {
+    // mode ?? 'hpa' — spec.mode is unset, so the hpa path is taken.
+    const policyNoMode: K8sObject = {
+      apiVersion: API,
+      kind: 'ScalingPolicy',
+      metadata: { name: 'no-mode', namespace: 'default' },
+      spec: { workload: 'my-workload', maxReplicas: 5 }, // no mode field
+    };
+    applier.seed(policyNoMode);
+    applier.seed(makeWorkload('my-workload'));
+
+    const outcome = await controller.reconcile(REQ('no-mode'));
+
+    expect(outcome.reason).toContain('reconciled');
+    const hpa = applier.applied.find((o: K8sObject) => o.kind === 'HorizontalPodAutoscaler');
+    expect(hpa).toBeDefined();
+  });
+
   test('hpa mode sets Ready=False and requeues when HPA apply throws', async () => {
     applier.seed(makePolicy('hpa-fail', 'hpa'));
     applier.seed(makeWorkload('my-workload'));

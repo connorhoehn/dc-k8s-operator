@@ -143,6 +143,25 @@ describe('AlertRuleEventController', () => {
     expect(recorder.events[1]!.reason).toBe('AlertResolved');
     expect(recorder.events[2]!.reason).toBe('ThresholdBreached');
   });
+
+  test('firing alert appends description when annotations.description is present', () => {
+    // Exercises the truthy branch: `alert.annotations.description ? ` — ${description}` : ''`
+    controller.processPayload(makePayload({
+      alerts: [{
+        status: 'firing',
+        labels: { alertname: 'PodCrashLooping', severity: 'warning', namespace: 'prod' },
+        annotations: {
+          summary: 'Pod restart threshold exceeded',
+          description: 'Pod web-api-0 has restarted 5 times in the last 10 minutes',
+        },
+      }],
+    }));
+
+    expect(recorder.events).toHaveLength(1);
+    const message = recorder.events[0]!.message;
+    expect(message).toContain('Pod restart threshold exceeded');
+    expect(message).toContain(' — Pod web-api-0 has restarted 5 times in the last 10 minutes');
+  });
 });
 
 describe('AlertRuleEventController.handleWebhook', () => {
