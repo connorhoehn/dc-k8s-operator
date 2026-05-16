@@ -163,6 +163,74 @@ describe('PolicyController', () => {
     expect(cache.get('default', 'to-delete')).toBeUndefined();
   });
 
+  test('reconcile preserves alertRuleRef in compiled policy', async () => {
+    const policy: K8sObject = {
+      apiVersion: 'distributed-core.dev/v1alpha1',
+      kind: 'Policy',
+      metadata: { name: 'with-alert-ref', namespace: 'default' },
+      spec: {
+        metric: 'cpu_usage',
+        operator: '>',
+        threshold: 80,
+        action: 'scale',
+        alertRuleRef: { name: 'high-cpu-rule', namespace: 'monitoring' },
+      },
+    };
+    applier.seed(policy);
+
+    await controller.reconcile({
+      apiVersion: 'distributed-core.dev/v1alpha1',
+      kind: 'Policy',
+      namespace: 'default',
+      name: 'with-alert-ref',
+    });
+
+    const compiled = cache.get('default', 'with-alert-ref');
+    expect(compiled?.alertRuleRef).toEqual({ name: 'high-cpu-rule', namespace: 'monitoring' });
+  });
+
+  test('reconcile rejects Policy with missing metric', async () => {
+    const policy: K8sObject = {
+      apiVersion: 'distributed-core.dev/v1alpha1',
+      kind: 'Policy',
+      metadata: { name: 'no-metric', namespace: 'default' },
+      spec: { operator: '>', threshold: 80, action: 'scale' },
+    };
+    applier.seed(policy);
+
+    const outcome = await controller.reconcile({
+      apiVersion: 'distributed-core.dev/v1alpha1',
+      kind: 'Policy',
+      namespace: 'default',
+      name: 'no-metric',
+    });
+
+    expect(outcome.reason).toContain('invalid');
+    expect(outcome.reason).toContain('metric');
+    expect(cache.get('default', 'no-metric')).toBeUndefined();
+  });
+
+  test('reconcile rejects Policy with missing action', async () => {
+    const policy: K8sObject = {
+      apiVersion: 'distributed-core.dev/v1alpha1',
+      kind: 'Policy',
+      metadata: { name: 'no-action', namespace: 'default' },
+      spec: { metric: 'cpu_usage', operator: '>', threshold: 80 },
+    };
+    applier.seed(policy);
+
+    const outcome = await controller.reconcile({
+      apiVersion: 'distributed-core.dev/v1alpha1',
+      kind: 'Policy',
+      namespace: 'default',
+      name: 'no-action',
+    });
+
+    expect(outcome.reason).toContain('invalid');
+    expect(outcome.reason).toContain('action');
+    expect(cache.get('default', 'no-action')).toBeUndefined();
+  });
+
   test('PolicyCache forMetric returns policies matching metric', () => {
     cache.set('default', 'p1', {
       namespace: 'default',
