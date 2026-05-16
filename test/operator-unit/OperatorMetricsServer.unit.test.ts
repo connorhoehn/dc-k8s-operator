@@ -134,6 +134,11 @@ describe('OperatorMetricsServer', () => {
       expect(exporterInstance.stop).toHaveBeenCalledTimes(1);
     });
 
+    it('port getter returns the exporter port value (line 86)', async () => {
+      await server.start();
+      expect(server.port).toBe(0); // mock exporter has port: 0
+    });
+
     it('start() is idempotent (calling twice does not create duplicate timers)', async () => {
       await server.start();
       await server.start(); // second call should be ignored

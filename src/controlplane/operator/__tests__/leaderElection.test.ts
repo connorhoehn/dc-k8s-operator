@@ -134,4 +134,60 @@ describe('LeaderElector', () => {
     expect(onStoppedLeading).toHaveBeenCalledTimes(1);
     expect((elector as unknown as Priv).isLeader).toBe(false);
   });
+
+  test('scheduleRenew callback does nothing when renewal succeeds (line 70 false branch)', async () => {
+    const readFn = jest.fn<() => Promise<LeaseBody>>();
+    const { elector, onStoppedLeading } = makeElector(readFn);
+    (elector as unknown as Priv).isLeader = true;
+
+    jest.spyOn(elector as unknown as Priv, 'tryAcquireOrRenew').mockResolvedValue(true);
+
+    jest.useFakeTimers();
+    (elector as unknown as { scheduleRenew(): void }).scheduleRenew();
+    await jest.advanceTimersByTimeAsync(11_000);
+    jest.useRealTimers();
+
+    expect(onStoppedLeading).not.toHaveBeenCalled();
+    expect((elector as unknown as Priv).isLeader).toBe(true);
+  });
+
+  test('tryAcquireOrRenew uses opts.leaseDurationSeconds when spec field absent (line 114 ?? fallback)', async () => {
+    // spec.leaseDurationSeconds omitted → falls back to elector opts value (DURATION=15)
+    // spec.leaseTransitions omitted AND holder===identity → covers line 124 ?? 0 fallback
+    const leaseMinSpec = {
+      body: {
+        spec: {
+          holderIdentity: 'pod-1',
+          renewTime: new Date(Date.now() - 1_000), // fresh → not expired
+        },
+      },
+    };
+    const readFn = jest.fn<() => Promise<LeaseBody>>().mockResolvedValue(leaseMinSpec as unknown as LeaseBody);
+    const { elector, replaceFn } = makeElector(readFn);
+
+    const ok = await (elector as unknown as Priv).tryAcquireOrRenew();
+
+    expect(ok).toBe(true);
+    expect(replaceFn).toHaveBeenCalledTimes(1);
+  });
+
+  test('tryAcquireOrRenew uses 0 as leaseTransitions base when spec field absent during steal (line 123 ?? fallback)', async () => {
+    // holder !== identity AND expired → steal path; spec.leaseTransitions omitted → ?? 0 fallback
+    // spec.leaseDurationSeconds omitted too → covers line 114 again via steal path
+    const expiredForeignLease = {
+      body: {
+        spec: {
+          holderIdentity: 'pod-other',
+          renewTime: new Date(Date.now() - 60_000), // 60s ago > DURATION=15s → expired
+        },
+      },
+    };
+    const readFn = jest.fn<() => Promise<LeaseBody>>().mockResolvedValue(expiredForeignLease as unknown as LeaseBody);
+    const { elector, replaceFn } = makeElector(readFn);
+
+    const ok = await (elector as unknown as Priv).tryAcquireOrRenew();
+
+    expect(ok).toBe(true);
+    expect(replaceFn).toHaveBeenCalledTimes(1);
+  });
 });
