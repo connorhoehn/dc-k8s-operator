@@ -32,7 +32,7 @@ export interface OperatorConfig {
   healthPort: number;
 }
 
-function loadConfig(): OperatorConfig {
+export function loadConfig(): OperatorConfig {
   const namespace =
     process.env.OPERATOR_NAMESPACE ??
     readDownwardApiFile('/var/run/secrets/kubernetes.io/serviceaccount/namespace') ??
