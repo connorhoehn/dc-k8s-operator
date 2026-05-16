@@ -140,6 +140,29 @@ describe('AlertRuleController', () => {
     expect((statusUpdates[0] as { status: { state: string } }).status.state).toBe('Pending');
   });
 
+  test('parseDurationMs hours — rule with 1h duration stays Pending on first breach', async () => {
+    applier.seed({
+      apiVersion: 'distributed-core.dev/v1alpha1',
+      kind: 'AlertRule',
+      metadata: { name: 'slow-burn', namespace: 'default' },
+      spec: { metric: 'disk_usage', operator: '>', threshold: 80, duration: '1h' },
+    });
+    metricsReader.setValue('disk_usage', 95);
+
+    const outcome = await controller.reconcile({
+      apiVersion: 'distributed-core.dev/v1alpha1',
+      kind: 'AlertRule',
+      namespace: 'default',
+      name: 'slow-burn',
+    });
+
+    expect(outcome.reason).toContain('Pending');
+    const patch = applier.applied.find(
+      (o: K8sObject) => o.kind === 'AlertRule' && (o as { status?: unknown }).status
+    ) as { status: { state: string } };
+    expect(patch.status.state).toBe('Pending');
+  });
+
   test('reconcile resolves Firing alert when condition clears', async () => {
     const alertRule: K8sObject = {
       apiVersion: 'distributed-core.dev/v1alpha1',
