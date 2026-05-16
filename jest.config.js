@@ -1,6 +1,12 @@
+// Bound worker concurrency to keep ts-jest from OOM'ing the dev box.
+// Override with JEST_MAX_WORKERS=N for CI machines with dedicated RAM.
+const maxWorkers = process.env.JEST_MAX_WORKERS || '25%';
+
 module.exports = {
   preset: 'ts-jest',
   testEnvironment: 'node',
+  maxWorkers,
+  workerIdleMemoryLimit: '512MB',
   roots: ['<rootDir>/src', '<rootDir>/test'],
   testMatch: [
     '**/__tests__/**/*.ts',
