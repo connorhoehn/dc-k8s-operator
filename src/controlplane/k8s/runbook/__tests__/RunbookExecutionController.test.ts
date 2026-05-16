@@ -1,4 +1,4 @@
-import { describe, test, expect, beforeEach } from '@jest/globals';
+import { describe, test, expect, beforeEach, jest } from '@jest/globals';
 import { RunbookExecutionController } from '../RunbookExecutionController';
 import { RunbookIndex } from '../RunbookController';
 import { InMemoryObjectApplier } from '../../operator/__tests__/testHelpers';
@@ -94,6 +94,79 @@ describe('RunbookExecutionController', () => {
         (o as { status?: { phase?: string } }).status?.phase === 'Running',
     );
     expect(runningPatch).toBeDefined();
+  });
+
+  describe('step handlers', () => {
+    function setRunbook(steps: Record<string, unknown>[]) {
+      index.set('default', 'incident-response', {
+        name: 'incident-response', namespace: 'default',
+        steps, parameters: [], timeoutSeconds: 600,
+      });
+    }
+
+    test('Scale step patches Workload.spec.replicas', async () => {
+      setRunbook([{ type: 'Scale', name: 'scale-up', targetRef: { name: 'my-app' }, replicas: 3 }]);
+      applier.seed({
+        apiVersion: 'distributed-core.dev/v1alpha1', kind: 'Workload',
+        metadata: { name: 'my-app', namespace: 'default' },
+        spec: { image: 'app:latest', replicas: 1 },
+      });
+      applier.seed(makeExecution('exec-scale'));
+
+      await controller.reconcile(REQ('exec-scale'));
+
+      const wl = await applier.get('distributed-core.dev/v1alpha1', 'Workload', 'default', 'my-app');
+      expect((wl!.spec as Record<string, unknown>)['replicas']).toBe(3);
+    });
+
+    test('HTTP step calls fetch with the configured url and method', async () => {
+      setRunbook([{ type: 'HTTP', name: 'notify', url: 'http://hook.test/ping', method: 'POST' }]);
+      applier.seed(makeExecution('exec-http'));
+      const spy = jest.spyOn(global, 'fetch').mockResolvedValueOnce({ status: 200, ok: true } as Response);
+
+      await controller.reconcile(REQ('exec-http'));
+
+      expect(spy).toHaveBeenCalledWith('http://hook.test/ping', expect.objectContaining({ method: 'POST' }));
+      spy.mockRestore();
+    });
+
+    test('Conditional step takes ifTrue branch when condition matches', async () => {
+      setRunbook([{
+        type: 'Conditional', name: 'branch', condition: 'env == prod',
+        ifTrue:  { type: 'Kubectl', name: 'prod-step', command: 'rollout restart deploy/app' },
+        ifFalse: { type: 'Kubectl', name: 'dev-step',  command: 'get pods -n dev' },
+      }]);
+      applier.seed({ ...makeExecution('exec-true'), spec: { runbookRef: { name: 'incident-response' }, inputs: { env: 'prod' } } });
+
+      await controller.reconcile(REQ('exec-true'));
+
+      const patch = applier.applied.filter(
+        (o: K8sObject) =>
+          o.kind === 'RunbookExecution' &&
+          ((o as { status?: { stepResults?: unknown[] } }).status?.stepResults ?? []).length > 0,
+      ).at(-1);
+      const output = (patch!.status as { stepResults: Array<{ output?: string }> }).stepResults[0]?.output ?? '';
+      expect(output).toContain('rollout restart');
+    });
+
+    test('Conditional step takes ifFalse branch when condition does not match', async () => {
+      setRunbook([{
+        type: 'Conditional', name: 'branch', condition: 'env == prod',
+        ifTrue:  { type: 'Kubectl', name: 'prod-step', command: 'rollout restart deploy/app' },
+        ifFalse: { type: 'Kubectl', name: 'dev-step',  command: 'get pods -n dev' },
+      }]);
+      applier.seed({ ...makeExecution('exec-false'), spec: { runbookRef: { name: 'incident-response' }, inputs: { env: 'staging' } } });
+
+      await controller.reconcile(REQ('exec-false'));
+
+      const patch = applier.applied.filter(
+        (o: K8sObject) =>
+          o.kind === 'RunbookExecution' &&
+          ((o as { status?: { stepResults?: unknown[] } }).status?.stepResults ?? []).length > 0,
+      ).at(-1);
+      const output = (patch!.status as { stepResults: Array<{ output?: string }> }).stepResults[0]?.output ?? '';
+      expect(output).toContain('-n dev');
+    });
   });
 
   test('sets phase Succeeded when all steps are complete', async () => {
