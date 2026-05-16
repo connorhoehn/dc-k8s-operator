@@ -240,6 +240,27 @@ describe('RunbookController', () => {
     expect(parsed?.steps).toHaveLength(0);
   });
 
+  test('runbook without spec falls back to {} and [] (lines 95-96 spec??{} steps??[])', async () => {
+    applier.seed({
+      apiVersion: 'distributed-core.dev/v1alpha1',
+      kind: 'Runbook',
+      metadata: { name: 'no-spec-runbook', namespace: 'default' },
+      // no spec field → raw.spec undefined → ?? {} on line 95; steps undefined → ?? [] on line 96
+    });
+
+    const outcome = await controller.reconcile({
+      apiVersion: 'distributed-core.dev/v1alpha1',
+      kind: 'Runbook',
+      namespace: 'default',
+      name: 'no-spec-runbook',
+    });
+
+    expect(outcome.reason).toContain('indexed 0 steps');
+    const parsed = index.get('default', 'no-spec-runbook');
+    expect(parsed).toBeDefined();
+    expect(parsed?.steps).toHaveLength(0);
+  });
+
   test('reconcile handles parameters and uses default timeout', async () => {
     const runbook: K8sObject = {
       apiVersion: 'distributed-core.dev/v1alpha1',

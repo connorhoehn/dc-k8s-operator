@@ -63,6 +63,12 @@ describe('Finalizers', () => {
     expect(result).toEqual(['other']);
   });
 
+  test('removeFinalizer handles undefined finalizers — falls back to [] (line 44 ?? [])', () => {
+    const obj = makeObj(undefined);
+    const result = removeFinalizer(obj, FINALIZER.WORKLOAD);
+    expect(result).toEqual([]);
+  });
+
   test('isDeletionPending returns true with non-null timestamp', () => {
     const obj = makeObj([], '2026-01-01T00:00:00Z');
     expect(isDeletionPending(obj)).toBe(true);

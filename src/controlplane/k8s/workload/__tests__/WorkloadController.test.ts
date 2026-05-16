@@ -133,4 +133,18 @@ describe('WorkloadController', () => {
     );
     expect(readyCondition(statusPatch!)).toMatchObject({ status: 'False', reason: 'ReconcileFailed', message: 'quota exceeded' });
   });
+
+  test('String(err) branch: catch uses String(err) when a non-Error is thrown (line 64 false branch)', async () => {
+    applier.seed(makeWorkload('string-throw'));
+    const originalApply = applier.apply.bind(applier);
+    applier.apply = async (obj: K8sObject) => {
+      if (obj.kind === 'Deployment') throw 'raw string error' as unknown as Error;
+      return originalApply(obj);
+    };
+
+    const outcome = await controller.reconcile(REQ('string-throw'));
+
+    expect(outcome.requeueAfterMs).toBe(15_000);
+    expect(outcome.reason).toContain('raw string error');
+  });
 });

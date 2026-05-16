@@ -127,4 +127,12 @@ describe('HpaBuilder', () => {
     const hpa = buildHpa(policy, 'Deployment');
     expect(hpa.metadata.namespace).toBe('default');
   });
+
+  test('buildPolicies returns undefined when scaleUp has no policies (line 17 !policies branch)', () => {
+    const hpa = buildHpa(makePolicy({
+      scaleUp: { stabilizationWindowSeconds: 60 },
+    }), 'Deployment');
+    expect(hpa.spec.behavior!.scaleUp!.stabilizationWindowSeconds).toBe(60);
+    expect(hpa.spec.behavior!.scaleUp!.policies).toBeUndefined();
+  });
 });

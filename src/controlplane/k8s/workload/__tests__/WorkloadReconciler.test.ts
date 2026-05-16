@@ -181,6 +181,19 @@ describe('WorkloadReconciler', () => {
       expect(result.reason).toContain('API unavailable');
     });
 
+    test('String(err) branch: uses String(err) when a non-Error is thrown (line 77 false branch)', async () => {
+      const nonErrorApplier: ObjectApplier = {
+        async apply() { throw 'plain string throw' as unknown as Error; },
+        async delete() { /* no-op */ },
+        async get() { return null; },
+      };
+      const rec = new WorkloadReconciler({ applier: nonErrorApplier });
+      const result = await rec.reconcile(makeWorkload());
+
+      expect(result.requeueAfterMs).toBe(10_000);
+      expect(result.reason).toContain('plain string throw');
+    });
+
     test('no-ops for delete-requested workloads', async () => {
       const workload = makeWorkload();
       workload.metadata.annotations = { 'distributed-core.dev/delete-requested': 'true' };
