@@ -67,6 +67,20 @@ describe('Workqueue', () => {
     expect(q.length).toBe(1);
   });
 
+  test('addAfter cancels the previous timer when called twice for the same key', async () => {
+    q = new Workqueue({ name: 'test' });
+    q.addAfter('ns/key', 5_000); // long timer — should be cancelled
+    q.addAfter('ns/key', 50);    // short timer wins
+    await new Promise((r) => setTimeout(r, 150));
+    // Key fires exactly once from the short timer; the long timer was cancelled.
+    expect(q.length).toBe(1);
+    const k = await q.get();
+    expect(k).toBe('ns/key');
+    // Should not be in the queue a second time.
+    await new Promise((r) => setTimeout(r, 50));
+    expect(q.length).toBe(0);
+  });
+
   test('shutdown cancels pending timers', () => {
     q = new Workqueue({ name: 'test' });
     q.addAfter('ns/delayed', 10_000);

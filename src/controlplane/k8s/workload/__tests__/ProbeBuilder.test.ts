@@ -61,6 +61,14 @@ describe('buildProbes (hub#1529)', () => {
       expect(typeof readinessProbe.timeoutSeconds).toBe('number');
     });
 
+    test('liveness custom tcpSocket uses specified port', () => {
+      const { livenessProbe } = buildProbes({
+        liveness: { tcpSocket: { port: 9090 } },
+      });
+      expect(livenessProbe.tcpSocket).toEqual({ port: 9090 });
+      expect(livenessProbe.httpGet).toBeUndefined();
+    });
+
     test('startup can be overridden without affecting others', () => {
       const probes = buildProbes({
         startup: { httpGet: { path: '/started', port: 8080 }, failureThreshold: 60 },
