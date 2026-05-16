@@ -16,9 +16,11 @@ import { RunbookIndex, RunbookController } from '../../k8s/runbook/RunbookContro
 import { RunbookExecutionController } from '../../k8s/runbook/RunbookExecutionController.js';
 import { ScalingPolicyController } from '../../k8s/scaling/ScalingPolicyController.js';
 import { ResourceClaimController } from '../../k8s/resources/ResourceClaimController.js';
+import { Controller } from '../../k8s/operator/Controller.js';
 import { wireInformer } from '../../k8s/operator/KubeInformer.js';
 import { OperatorMetricsServer } from '../../../operator/OperatorMetricsServer.js';
 import { HealthServer } from '../HealthServer.js';
+import type { ObjectApplier } from '../../k8s/workload/types.js';
 
 export interface OperatorConfig {
   namespace: string;
@@ -67,27 +69,14 @@ export interface ManagerBundle {
   healthServer: HealthServer;
 }
 
-export async function buildManager(config: OperatorConfig): Promise<ManagerBundle> {
-  const kc = new KubeConfig();
-  if (config.kubeconfig) {
-    kc.loadFromFile(config.kubeconfig);
-  } else {
-    kc.loadFromCluster();
-  }
-
-  const applier = new KubeObjectApplier(kc);
-  const recorder = new EventRecorder(applier, 'distributed-core-operator');
+/** Instantiates all 10 operator controllers. Exported for unit testing. */
+export function createControllers(
+  applier: ObjectApplier,
+  recorder: EventRecorder,
+): Record<string, Controller> {
   const policyCache = new PolicyCache();
   const runbookIndex = new RunbookIndex();
-
-  const mgr = new Manager({
-    applier,
-    namespace: config.leaderElectionNamespace,
-    leaderElection: config.leaderElection,
-  });
-
-  const ns = config.namespace;
-  const controllers = {
+  return {
     workload:          new WorkloadController({ name: 'workload', applier }),
     application:       new ApplicationController({ name: 'application', applier }),
     alertRule:         new AlertRuleController({ name: 'alert-rule', applier, metricsReader: noopMetricsReader, recorder }),
@@ -99,6 +88,27 @@ export async function buildManager(config: OperatorConfig): Promise<ManagerBundl
     scalingPolicy:     new ScalingPolicyController({ name: 'scaling-policy', applier }),
     resourceClaim:     new ResourceClaimController({ name: 'resource-claim', applier }),
   };
+}
+
+export async function buildManager(config: OperatorConfig): Promise<ManagerBundle> {
+  const kc = new KubeConfig();
+  if (config.kubeconfig) {
+    kc.loadFromFile(config.kubeconfig);
+  } else {
+    kc.loadFromCluster();
+  }
+
+  const applier = new KubeObjectApplier(kc);
+  const recorder = new EventRecorder(applier, 'distributed-core-operator');
+
+  const mgr = new Manager({
+    applier,
+    namespace: config.leaderElectionNamespace,
+    leaderElection: config.leaderElection,
+  });
+
+  const ns = config.namespace;
+  const controllers = createControllers(applier, recorder);
 
   for (const ctrl of Object.values(controllers)) {
     mgr.add(ctrl);
