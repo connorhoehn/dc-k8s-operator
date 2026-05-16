@@ -150,3 +150,14 @@ describe('CrdMetricEmitter — RunbookExecution', () => {
     expect(failed?.value).toBe(1);
   });
 });
+
+describe('CrdMetricEmitter — formatPrometheus', () => {
+  test('formatPrometheus returns non-empty Prometheus text after emitting metrics', () => {
+    const { emitter } = makeEmitter();
+    emitter.onWorkload({ name: 'api', namespace: 'ns', phase: 'Running' });
+
+    const output = emitter.formatPrometheus();
+    expect(typeof output).toBe('string');
+    expect(output).toContain('dc_workload_status');
+  });
+});
