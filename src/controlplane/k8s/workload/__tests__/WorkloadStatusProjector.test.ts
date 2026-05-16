@@ -83,4 +83,25 @@ describe('WorkloadStatusProjector', () => {
     const wl = await applier.get('distributed-core.dev/v1alpha1', 'Workload', 'ns', 'new');
     expect(wl!.status.conditions).toBeUndefined();
   });
+
+  test('preserves existing Ready condition from child — does not add synthetic duplicate', async () => {
+    applier.seed({
+      apiVersion: 'apps/v1',
+      kind: 'Deployment',
+      metadata: { name: 'ready-app', namespace: 'default' },
+      status: {
+        availableReplicas: 2,
+        conditions: [
+          { type: 'Available', status: 'True' },
+          { type: 'Ready', status: 'True', reason: 'MinimumReplicasAvailable' },
+        ],
+      },
+    });
+
+    await projector.project('ready-app', 'default', 'Deployment', 'ready-app', 4);
+
+    const wl = await applier.get('distributed-core.dev/v1alpha1', 'Workload', 'default', 'ready-app');
+    const readyConditions = wl!.status.conditions.filter((c: { type: string }) => c.type === 'Ready');
+    expect(readyConditions).toHaveLength(1);
+  });
 });
