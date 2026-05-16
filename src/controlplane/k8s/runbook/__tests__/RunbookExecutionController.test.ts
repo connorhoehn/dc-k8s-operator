@@ -150,6 +150,22 @@ describe('RunbookExecutionController', () => {
       expect((wl!.spec as Record<string, unknown>)['replicas']).toBe(3);
     });
 
+    test('Scale step uses targetRef.namespace when explicitly set (cross-namespace)', async () => {
+      // targetRef.namespace = 'infra' → wlNs = 'infra', not execution namespace 'default'
+      setRunbook([{ type: 'Scale', name: 'scale-cross', targetRef: { name: 'shared-svc', namespace: 'infra' }, replicas: 2 }]);
+      applier.seed({
+        apiVersion: 'distributed-core.dev/v1alpha1', kind: 'Workload',
+        metadata: { name: 'shared-svc', namespace: 'infra' },
+        spec: { image: 'svc:latest', replicas: 1 },
+      });
+      applier.seed(makeExecution('exec-cross-ns'));
+
+      await controller.reconcile(REQ('exec-cross-ns'));
+
+      const wl = await applier.get('distributed-core.dev/v1alpha1', 'Workload', 'infra', 'shared-svc');
+      expect((wl!.spec as Record<string, unknown>)['replicas']).toBe(2);
+    });
+
     test('HTTP step calls fetch with the configured url and method', async () => {
       setRunbook([{ type: 'HTTP', name: 'notify', url: 'http://hook.test/ping', method: 'POST' }]);
       applier.seed(makeExecution('exec-http'));
@@ -197,6 +213,26 @@ describe('RunbookExecutionController', () => {
       ).at(-1);
       const output = (patch!.status as { stepResults: Array<{ output?: string }> }).stepResults[0]?.output ?? '';
       expect(output).toContain('-n dev');
+    });
+
+    test('Conditional step with != operator takes ifFalse when both sides are equal', async () => {
+      // evaluateCondition('env != prod', { env: 'prod' }) → neqMatch, 'prod' !== 'prod' = false → ifFalse
+      setRunbook([{
+        type: 'Conditional', name: 'branch', condition: 'env != prod',
+        ifTrue:  { type: 'Kubectl', name: 'non-prod', command: 'deploy-staging' },
+        ifFalse: { type: 'Kubectl', name: 'prod',     command: 'deploy-prod' },
+      }]);
+      applier.seed({ ...makeExecution('exec-neq-false'), spec: { runbookRef: { name: 'incident-response' }, inputs: { env: 'prod' } } });
+
+      await controller.reconcile(REQ('exec-neq-false'));
+
+      const patch = applier.applied.filter(
+        (o: K8sObject) =>
+          o.kind === 'RunbookExecution' &&
+          ((o as { status?: { stepResults?: unknown[] } }).status?.stepResults ?? []).length > 0,
+      ).at(-1);
+      const output = (patch!.status as { stepResults: Array<{ output?: string }> }).stepResults[0]?.output ?? '';
+      expect(output).toContain('deploy-prod');
     });
 
     test('Conditional step with != operator takes ifTrue when condition is true', async () => {
