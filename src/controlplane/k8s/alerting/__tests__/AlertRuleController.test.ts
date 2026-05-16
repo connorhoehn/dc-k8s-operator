@@ -1,4 +1,4 @@
-import { describe, test, expect, beforeEach } from '@jest/globals';
+import { describe, test, expect, beforeEach, jest } from '@jest/globals';
 import { AlertRuleController, MetricsReader } from '../AlertRuleController';
 import { InMemoryObjectApplier } from '../../operator/__tests__/testHelpers';
 import { EventRecorder } from '../../operator/EventRecorder';
@@ -241,5 +241,96 @@ describe('AlertRuleController', () => {
       (o: K8sObject) => o.kind === 'AlertRule' && (o as { status?: unknown }).status
     );
     expect((statusUpdates[0] as { status: { state: string } }).status.state).toBe('Unknown');
+  });
+
+  test('fires when value drops below threshold (< operator)', async () => {
+    const alertRule: K8sObject = {
+      apiVersion: 'distributed-core.dev/v1alpha1',
+      kind: 'AlertRule',
+      metadata: { name: 'low-cpu', namespace: 'default', uid: 'rule-lt' },
+      spec: { metric: 'cpu_idle', operator: '<', threshold: 20, duration: '0s' },
+    };
+    applier.seed(alertRule);
+    metricsReader.setValue('cpu_idle', 10);
+
+    const outcome = await controller.reconcile({
+      apiVersion: 'distributed-core.dev/v1alpha1',
+      kind: 'AlertRule',
+      namespace: 'default',
+      name: 'low-cpu',
+    });
+
+    expect(outcome.reason).toContain('Firing');
+    const firingEvents = applier.applied.filter(
+      (o: K8sObject) => o.kind === 'Event' && (o as { spec: { reason: string } }).spec.reason === 'AlertFiring'
+    );
+    expect(firingEvents.length).toBeGreaterThan(0);
+  });
+
+  test('transitions from Pending to Firing when breach duration expires', async () => {
+    const t0 = 1_000_000;
+    const dateSpy = jest.spyOn(Date, 'now').mockReturnValue(t0);
+
+    const alertRule: K8sObject = {
+      apiVersion: 'distributed-core.dev/v1alpha1',
+      kind: 'AlertRule',
+      metadata: { name: 'sustained', namespace: 'default', uid: 'rule-pending' },
+      spec: { metric: 'cpu_usage', operator: '>', threshold: 80, duration: '1s' },
+    };
+    applier.seed(alertRule);
+    metricsReader.setValue('cpu_usage', 95);
+
+    // First reconcile at t0: breach starts, duration not elapsed → Pending
+    const pending = await controller.reconcile({
+      apiVersion: 'distributed-core.dev/v1alpha1',
+      kind: 'AlertRule',
+      namespace: 'default',
+      name: 'sustained',
+    });
+    expect(pending.reason).toContain('Pending');
+
+    // Advance clock past 1 s; re-seed full spec so get() returns a valid object
+    dateSpy.mockReturnValue(t0 + 2000);
+    applier.seed({ ...alertRule, status: { state: 'Pending' } });
+
+    // Second reconcile at t0+2 s: breach duration elapsed → Firing
+    const firing = await controller.reconcile({
+      apiVersion: 'distributed-core.dev/v1alpha1',
+      kind: 'AlertRule',
+      namespace: 'default',
+      name: 'sustained',
+    });
+    expect(firing.reason).toContain('Firing');
+    const firingEvents = applier.applied.filter(
+      (o: K8sObject) => o.kind === 'Event' && (o as { spec: { reason: string } }).spec.reason === 'AlertFiring'
+    );
+    expect(firingEvents.length).toBeGreaterThan(0);
+
+    dateSpy.mockRestore();
+  });
+
+  test('stays Firing without emitting duplicate AlertFiring event', async () => {
+    const alertRule: K8sObject = {
+      apiVersion: 'distributed-core.dev/v1alpha1',
+      kind: 'AlertRule',
+      metadata: { name: 'already-firing', namespace: 'default', uid: 'rule-dup' },
+      spec: { metric: 'error_rate', operator: '>', threshold: 5, duration: '0s' },
+      status: { state: 'Firing' },
+    };
+    applier.seed(alertRule);
+    metricsReader.setValue('error_rate', 10);
+
+    const outcome = await controller.reconcile({
+      apiVersion: 'distributed-core.dev/v1alpha1',
+      kind: 'AlertRule',
+      namespace: 'default',
+      name: 'already-firing',
+    });
+
+    expect(outcome.reason).toContain('Firing');
+    const firingEvents = applier.applied.filter(
+      (o: K8sObject) => o.kind === 'Event' && (o as { spec: { reason: string } }).spec.reason === 'AlertFiring'
+    );
+    expect(firingEvents).toHaveLength(0);
   });
 });
