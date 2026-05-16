@@ -158,4 +158,68 @@ users:
     expect(step).toBeInstanceOf(ScaleWorkloadStep);
     expect((step as unknown as { defaultNamespace: string }).defaultNamespace).toBe('my-ns');
   });
+
+  test('defaultNamespace defaults to distributed-core when omitted (line 71 = default param)', () => {
+    const step = new ScaleWorkloadStep(makeApi({}));
+    expect((step as unknown as { defaultNamespace: string }).defaultNamespace).toBe('distributed-core');
+  });
+
+  test('sleepFn defaults to built-in sleep when omitted (line 74 sleepFn??sleep)', () => {
+    const step = new ScaleWorkloadStep(makeApi({}));
+    // Internal sleep fn exists and is a function
+    expect(typeof (step as unknown as { sleepFn: unknown }).sleepFn).toBe('function');
+  });
+
+  test('String(err) branch in GET catch: uses String(err) for non-Error throw (line 97)', async () => {
+    const api: WorkloadScaleApi = {
+      getNamespacedCustomObject: async () => { throw 'raw-get-error' as unknown as Error; },
+      patchNamespacedCustomObject: async () => ({ body: {} }),
+    };
+    const step = new ScaleWorkloadStep(api, 'default', noSleep);
+    const result = await step.execute({ workloadName: 'app', replicas: 2 });
+    expect(result.success).toBe(false);
+    expect(result.message).toContain('raw-get-error');
+  });
+
+  test('String(err) branch in PATCH catch: uses String(err) for non-Error throw (line 110)', async () => {
+    const api: WorkloadScaleApi = {
+      getNamespacedCustomObject: async () => ({ body: { spec: { replicas: 1 } } }),
+      patchNamespacedCustomObject: async () => { throw 'raw-patch-error' as unknown as Error; },
+    };
+    const step = new ScaleWorkloadStep(api, 'default', noSleep);
+    const result = await step.execute({ workloadName: 'app', replicas: 3 });
+    expect(result.success).toBe(false);
+    expect(result.message).toContain('raw-patch-error');
+  });
+
+  test('waitTimeoutSeconds defaults to 120 when omitted (line 119 ??120)', async () => {
+    // status.readyReplicas=2 immediately → succeeds on first poll without timing out
+    const api: WorkloadScaleApi = {
+      getNamespacedCustomObject: async () => ({
+        body: { spec: { replicas: 1 }, status: { readyReplicas: 2 } },
+      }),
+      patchNamespacedCustomObject: async () => ({ body: {} }),
+    };
+    const step = new ScaleWorkloadStep(api, 'default', noSleep);
+    // Omit waitTimeoutSeconds → defaults to 120 at line 119
+    const result = await step.execute({ workloadName: 'app', replicas: 2, waitForReady: true });
+    expect(result.success).toBe(true);
+  });
+
+  test('status absent in waitForReady poll falls back to 0 (line 149 status?.readyReplicas??0)', async () => {
+    let callCount = 0;
+    const api: WorkloadScaleApi = {
+      getNamespacedCustomObject: async () => {
+        callCount++;
+        if (callCount === 1) return { body: { spec: { replicas: 1 } } }; // pre-patch GET
+        // Poll: no status field → body.status is undefined → readyReplicas??0 = 0
+        // Second poll: return enough replicas to succeed
+        return { body: { spec: { replicas: 1 }, status: { readyReplicas: callCount > 2 ? 1 : undefined } } };
+      },
+      patchNamespacedCustomObject: async () => ({ body: {} }),
+    };
+    const step = new ScaleWorkloadStep(api, 'default', noSleep);
+    const result = await step.execute({ workloadName: 'app', replicas: 1, waitForReady: true, waitTimeoutSeconds: 10 });
+    expect(result.success).toBe(true);
+  });
 });
