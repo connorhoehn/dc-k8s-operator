@@ -25,7 +25,7 @@ module.exports = {
     '.*/__tests__/testHelpers\\.ts$',
   ],
   transform: {
-    '^.+\\.ts$': ['ts-jest', { tsconfig: 'tsconfig.test.json' }]
+    '^.+\\.ts$': ['ts-jest', { tsconfig: 'tsconfig.test.json', diagnostics: { ignoreCodes: [151002] } }]
   },
   // node16 moduleResolution requires .js extensions in source; strip them so
   // ts-jest can resolve the underlying .ts files during test runs.
