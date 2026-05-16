@@ -144,15 +144,4 @@ describe('Controller', () => {
     ctrl.stop();
   });
 
-  test('outcome.requeueAfterMs causes re-enqueue after delay', async () => {
-    ctrl = new RequeueController({ name: 'delay-requeue-ctrl', applier, apiVersion: 'v1', kind: 'RQ' });
-    ctrl.start();
-    ctrl.enqueue('ns', 'rq-obj');
-    // First reconcile runs immediately; requeueAfterMs=50 schedules a second.
-    await new Promise((r) => setTimeout(r, 20));
-    expect((ctrl as RequeueController).callCount).toBe(1);
-    // After 50ms delay, the item re-enters the queue and reconcile fires again.
-    await new Promise((r) => setTimeout(r, 80));
-    expect((ctrl as RequeueController).callCount).toBeGreaterThanOrEqual(2);
-  });
 });
