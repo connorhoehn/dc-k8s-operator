@@ -250,4 +250,28 @@ describe('AnomalyRuleController', () => {
     const events = applier.applied.filter((o: K8sObject) => o.kind === 'Event');
     expect(events).toHaveLength(0);
   });
+
+  test('ewma algorithm stays Inactive when deviation is within 20% threshold', async () => {
+    applier.seed(makeRule('ewma-stable', 'ewma'));
+    // EWMA([10,10,10,10,10]) = 10; latest=10 → deviation=0 ≤ 0.2 → no anomaly (line 82)
+    metricsSeries.setSeries('cpu_usage', [10, 10, 10, 10, 10]);
+    metricsSeries.setLatest('cpu_usage', 10);
+
+    const outcome = await controller.reconcile(REQ('ewma-stable'));
+
+    expect(outcome.reason).toContain('Inactive');
+    expect(applier.applied.filter((o: K8sObject) => o.kind === 'AnomalyRule')).toHaveLength(0);
+  });
+
+  test('iqr algorithm stays Inactive when value is within IQR bounds', async () => {
+    applier.seed(makeRule('iqr-stable', 'iqr'));
+    // Q1=2, Q3=6, IQR=4, lower=-4, upper=12 (k=1.5); latest=4 is within bounds (line 96)
+    metricsSeries.setSeries('cpu_usage', [1, 2, 3, 4, 5, 6, 7, 8]);
+    metricsSeries.setLatest('cpu_usage', 4);
+
+    const outcome = await controller.reconcile(REQ('iqr-stable'));
+
+    expect(outcome.reason).toContain('Inactive');
+    expect(applier.applied.filter((o: K8sObject) => o.kind === 'AnomalyRule')).toHaveLength(0);
+  });
 });

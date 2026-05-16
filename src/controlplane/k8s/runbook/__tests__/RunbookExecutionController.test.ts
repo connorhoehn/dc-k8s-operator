@@ -415,6 +415,77 @@ describe('RunbookExecutionController', () => {
     });
   });
 
+  test('?? {} fallback: execution without spec transitions to Failed (missing runbookRef)', async () => {
+    // raw.spec is undefined → ?? {} kicks in (line 74); runbookRef is then also undefined
+    applier.seed({
+      apiVersion: API, kind: 'RunbookExecution',
+      metadata: { name: 'no-spec', namespace: 'default', uid: 'uid-no-spec' },
+    });
+    const outcome = await controller.reconcile(REQ('no-spec'));
+    expect(outcome.reason).toContain('missing runbookRef');
+    const failPatch = applier.applied.find(
+      (o: K8sObject) => o.kind === 'RunbookExecution' &&
+        (o as { status?: { phase?: string } }).status?.phase === 'Failed',
+    );
+    expect(failPatch).toBeDefined();
+  });
+
+  test('Pending → Succeeded when runbook has 0 steps (empty currentStep via false branch line 103)', async () => {
+    index.set('default', 'incident-response', {
+      name: 'incident-response', namespace: 'default',
+      steps: [], parameters: [], timeoutSeconds: 600,
+    });
+    applier.seed(makeExecution('exec-empty-steps'));
+
+    const outcome = await controller.reconcile(REQ('exec-empty-steps'));
+
+    expect(outcome.reason).toContain('all steps done');
+    const succeededPatch = applier.applied.find(
+      (o: K8sObject) => o.kind === 'RunbookExecution' &&
+        (o as { status?: { phase?: string } }).status?.phase === 'Succeeded',
+    );
+    expect(succeededPatch).toBeDefined();
+  });
+
+  test('Wait step without durationSeconds defaults secs to 0 (line 175 ?? 0 fallback)', async () => {
+    index.set('default', 'incident-response', {
+      name: 'incident-response', namespace: 'default',
+      steps: [{ type: 'Wait', name: 'no-duration' }], parameters: [], timeoutSeconds: 600,
+    });
+    applier.seed(makeExecution('exec-wait-nodur'));
+
+    const outcome = await controller.reconcile(REQ('exec-wait-nodur'));
+
+    // requeueAfterMs = 0 * 1000 = 0; falls through to requeue=true path
+    expect(outcome.requeue).toBe(true);
+  });
+
+  test('Conditional step ?? {} and ?? "" fallbacks: missing inputs and undefined key (lines 213, 272)', async () => {
+    index.set('default', 'incident-response', {
+      name: 'incident-response', namespace: 'default',
+      steps: [{
+        type: 'Conditional', name: 'check',
+        condition: 'env == prod',
+        ifTrue: { type: 'Kubectl', name: 'prod-cmd', command: 'get pods' },
+      }],
+      parameters: [], timeoutSeconds: 600,
+    });
+    // No inputs in spec → execSpec['inputs'] ?? {} kicks in (line 213)
+    // inputs['env'] is undefined → ?? '' kicks in on line 272 → '' === 'prod' → false
+    applier.seed(makeExecution('exec-no-inputs'));
+
+    const outcome = await controller.reconcile(REQ('exec-no-inputs'));
+
+    // condition is false, no ifFalse branch → 'no branch defined' output
+    const resultsPatch = applier.applied.filter(
+      (o: K8sObject) => o.kind === 'RunbookExecution' &&
+        ((o as { status?: { stepResults?: unknown[] } }).status?.stepResults ?? []).length > 0,
+    ).at(-1);
+    const output = (resultsPatch!.status as { stepResults: Array<{ output?: string }> }).stepResults[0]?.output ?? '';
+    expect(output).toContain('no branch');
+    expect(outcome.requeue).toBe(true);
+  });
+
   test('sets phase Failed when execution exceeds timeoutSeconds', async () => {
     index.set('default', 'incident-response', {
       name: 'incident-response', namespace: 'default',
