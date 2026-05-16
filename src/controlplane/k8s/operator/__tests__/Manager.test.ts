@@ -337,4 +337,75 @@ describe('Manager', () => {
     // Cleanup the re-acquire timer
     if (mgr['acquireTimer']) { clearTimeout(mgr['acquireTimer']); mgr['acquireTimer'] = null; }
   });
+
+  test('tryAcquire returns immediately when stopping=true', async () => {
+    // Exercises the `if (this.stopping) return` guard at the top of tryAcquire().
+    const applier = new InMemoryObjectApplier();
+    mgr = new Manager({ applier, leaderElection: true });
+    mgr['stopping'] = true;
+
+    await mgr['tryAcquire']();
+
+    expect(mgr['isLeader']).toBe(false);
+    expect(applier.applied.filter((o: K8sObject) => o.kind === 'Lease')).toHaveLength(0);
+  });
+
+  test('tryAcquire renews own lease when holderIdentity matches and lease is not expired', async () => {
+    // Exercises `spec.holderIdentity === this.identity` (left-side of ||, non-expired case).
+    // Distinct from the expired-lease test which uses a foreign holderIdentity.
+    const applier = new InMemoryObjectApplier();
+    mgr = new Manager({ applier, leaderElection: true, identity: 'self' });
+
+    // Seed our own fresh lease (not expired).
+    await applier.apply({
+      apiVersion: 'coordination.k8s.io/v1',
+      kind: 'Lease',
+      metadata: { name: 'dcore-operator-leader', namespace: 'dcore-system', generation: 2 },
+      spec: {
+        holderIdentity: 'self',
+        acquireTime: new Date().toISOString(),
+        renewTime: new Date().toISOString(),
+        leaseDurationSeconds: 15,
+      },
+    });
+
+    await mgr['tryAcquire']();
+
+    expect(mgr['isLeader']).toBe(true);
+    // Should have applied an updated lease (generation bumped).
+    const leases = applier.applied.filter((o: K8sObject) => o.kind === 'Lease');
+    expect(leases.length).toBeGreaterThan(0);
+    const last = leases[leases.length - 1];
+    expect(last.spec.holderIdentity).toBe('self');
+  });
+
+  test('becomeLeader is idempotent — calling twice does not double-start controllers', async () => {
+    // Exercises the `if (this.isLeader) return` guard in becomeLeader().
+    const applier = new InMemoryObjectApplier();
+    mgr = new Manager({ applier, leaderElection: false });
+    const ctrl = new NoopController({ name: 'test', applier, apiVersion: 'v1', kind: 'X' });
+    const startSpy = jest.spyOn(ctrl, 'start');
+    mgr.add(ctrl);
+
+    mgr['becomeLeader']();
+    mgr['becomeLeader'](); // second call must no-op
+
+    expect(startSpy).toHaveBeenCalledTimes(1);
+    // Clean up renew timer from becomeLeader.
+    if (mgr['renewTimer']) { clearInterval(mgr['renewTimer']); mgr['renewTimer'] = null; }
+  });
+
+  test('renewLease returns immediately when stopping=true', async () => {
+    // Exercises the `this.stopping` half of `if (!this.isLeader || this.stopping) return`
+    // (isLeader=true, stopping=true — different from the isLeader=false test).
+    const applier = new InMemoryObjectApplier();
+    mgr = new Manager({ applier, leaderElection: true });
+    mgr['isLeader'] = true;
+    mgr['stopping'] = true;
+
+    const leasesBefore = applier.applied.filter((o: K8sObject) => o.kind === 'Lease').length;
+    await mgr['renewLease']();
+
+    expect(applier.applied.filter((o: K8sObject) => o.kind === 'Lease').length).toBe(leasesBefore);
+  });
 });
