@@ -251,6 +251,98 @@ describe('AnomalyRuleController', () => {
     expect(events).toHaveLength(0);
   });
 
+  test('uses DEFAULT_EVAL_INTERVAL_MS (30s) when evalIntervalMs is omitted (line 119 ?? fallback)', () => {
+    const recorder = new EventRecorder(applier, 'test');
+    const ctrl = new AnomalyRuleController({ name: 'default-interval', applier, series: metricsSeries, recorder });
+    expect((ctrl as unknown as { evalIntervalMs: number }).evalIntervalMs).toBe(30_000);
+  });
+
+  test('zscore sd=0 guard: identical baseline stays Inactive regardless of latest value (line 67)', async () => {
+    applier.seed(makeRule('zscore-flat', 'zscore', { minZScore: 2 }));
+    // All identical values → stddev=0 → sd===0 guard fires → anomaly:false (line 67)
+    metricsSeries.setSeries('cpu_usage', [50, 50, 50, 50, 50]);
+    metricsSeries.setLatest('cpu_usage', 200);
+
+    const outcome = await controller.reconcile(REQ('zscore-flat'));
+
+    expect(outcome.reason).toContain('Inactive');
+    expect(applier.applied.filter((o: K8sObject) => o.kind === 'AnomalyRule')).toHaveLength(0);
+  });
+
+  test('ewma e=0 guard: all-zero baseline stays Inactive (line 77)', async () => {
+    applier.seed(makeRule('ewma-zeros', 'ewma'));
+    // ewma([0,0,0,0,0]) = 0 → e===0 guard fires → anomaly:false early-return (line 77)
+    metricsSeries.setSeries('cpu_usage', [0, 0, 0, 0, 0]);
+    metricsSeries.setLatest('cpu_usage', 0);
+
+    const outcome = await controller.reconcile(REQ('ewma-zeros'));
+
+    expect(outcome.reason).toContain('Inactive');
+    expect(applier.applied.filter((o: K8sObject) => o.kind === 'AnomalyRule')).toHaveLength(0);
+  });
+
+  test('iqr lower-bound outlier: latest < lower → dist=lower-latest branch (line 93)', async () => {
+    applier.seed(makeRule('iqr-low', 'iqr'));
+    // Q1=110, Q3=130, IQR=20, lower=80; latest=10 < 80 → dist=lower-latest=70 (line 93 left branch)
+    metricsSeries.setSeries('cpu_usage', [100, 110, 120, 130, 140]);
+    metricsSeries.setLatest('cpu_usage', 10);
+
+    const outcome = await controller.reconcile(REQ('iqr-low'));
+
+    expect(outcome.reason).toContain('AnomalyDetected');
+  });
+
+  test('AnomalyRule without spec field falls back ?? {} and reports invalid spec (line 131)', async () => {
+    applier.seed({
+      apiVersion: API, kind: 'AnomalyRule',
+      metadata: { name: 'no-spec-rule', namespace: 'default' },
+      // no spec field → raw.spec is undefined → ?? {} (line 131)
+    });
+
+    const outcome = await controller.reconcile(REQ('no-spec-rule'));
+
+    expect(outcome.reason).toContain('invalid spec');
+    const unknownPatch = applier.applied.find(
+      (o: K8sObject) => o.kind === 'AnomalyRule' &&
+        (o as { status?: { state?: string } }).status?.state === 'Unknown',
+    );
+    expect(unknownPatch).toBeDefined();
+  });
+
+  test('already-Detecting: skips re-patch when state is already Detecting (line 154 false branch)', async () => {
+    applier.seed({
+      ...makeRule('detecting-again', 'zscore'),
+      status: { state: 'Detecting' },
+    });
+    // Fewer than MIN_WINDOW_POINTS (5) — still accumulating
+    metricsSeries.setSeries('cpu_usage', [50, 60, 70]);
+    metricsSeries.setLatest('cpu_usage', 65);
+
+    await controller.reconcile(REQ('detecting-again'));
+
+    // currentState === 'Detecting' → false branch of line 154 → no patchState call
+    expect(applier.applied.filter((o: K8sObject) => o.kind === 'AnomalyRule')).toHaveLength(0);
+  });
+
+  test('already-AnomalyDetected: anomaly stays without re-emitting event (line 175 false branch)', async () => {
+    applier.seed({
+      ...makeRule('anomaly-persist', 'zscore', { minZScore: 2 }),
+      status: { state: 'AnomalyDetected' },
+    });
+    // Anomaly still present — baseline tight, spike high
+    metricsSeries.setSeries('cpu_usage', [50, 50, 50, 50, 50]);
+    // sd=0 → anomaly:false... need some variance
+    metricsSeries.setSeries('cpu_usage', [50, 51, 49, 50, 50]);
+    metricsSeries.setLatest('cpu_usage', 150);
+
+    const outcome = await controller.reconcile(REQ('anomaly-persist'));
+
+    expect(outcome.reason).toContain('AnomalyDetected');
+    // currentState === 'AnomalyDetected' → false branch (line 175) → no new event emitted
+    const events = applier.applied.filter((o: K8sObject) => o.kind === 'Event');
+    expect(events).toHaveLength(0);
+  });
+
   test('ewma algorithm stays Inactive when deviation is within 20% threshold', async () => {
     applier.seed(makeRule('ewma-stable', 'ewma'));
     // EWMA([10,10,10,10,10]) = 10; latest=10 → deviation=0 ≤ 0.2 → no anomaly (line 82)
