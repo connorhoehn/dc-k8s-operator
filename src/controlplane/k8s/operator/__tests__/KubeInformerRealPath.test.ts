@@ -35,4 +35,20 @@ describe('wireInformer — real KubeConfig path (no createInformer)', () => {
     const informerInstance = (makeInformer as unknown as jest.Mock).mock.results[0]?.value as { on: jest.Mock };
     expect(informerInstance.on).toHaveBeenCalledTimes(4);
   });
+
+  test('listFn passed to makeInformer delegates to api.listNamespacedCustomObject (line 63)', () => {
+    const applier = new InMemoryObjectApplier();
+    const ctrl = new MinimalController({ name: 'real2', applier, apiVersion: 'v1alpha1', kind: 'Workload' });
+    const kc = new KubeConfig();
+    wireInformer(kc, ctrl, 'Workload', 'default');
+
+    // listFn is the third argument passed to makeInformer — call it to cover the function body
+    const makeInformerMock = makeInformer as unknown as jest.Mock;
+    const listFn = makeInformerMock.mock.calls[makeInformerMock.mock.calls.length - 1]?.[2] as (() => unknown) | undefined;
+    expect(typeof listFn).toBe('function');
+    listFn!();
+    const makeApiClientMock = (kc as unknown as { makeApiClient: jest.Mock }).makeApiClient;
+    const api = makeApiClientMock.mock.results[0]?.value as { listNamespacedCustomObject: jest.Mock };
+    expect(api.listNamespacedCustomObject).toHaveBeenCalled();
+  });
 });
