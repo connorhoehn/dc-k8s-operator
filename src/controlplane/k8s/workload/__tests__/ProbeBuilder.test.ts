@@ -88,5 +88,15 @@ describe('buildProbes (hub#1529)', () => {
       expect(probes.livenessProbe.tcpSocket).toBeDefined();
       expect(probes.readinessProbe.httpGet?.path).toBe('/healthz');
     });
+
+    test('timing-only readiness spec retains default httpGet action', () => {
+      // spec has only timing fields — resolveAction(spec) returns undefined,
+      // so the action falls back to resolveAction(defaults) = httpGet /healthz:8080.
+      const { readinessProbe } = buildProbes({
+        readiness: { initialDelaySeconds: 10 },
+      });
+      expect(readinessProbe.httpGet).toEqual({ path: '/healthz', port: 8080 });
+      expect(readinessProbe.initialDelaySeconds).toBe(10);
+    });
   });
 });

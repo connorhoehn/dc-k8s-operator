@@ -219,6 +219,27 @@ describe('RunbookController', () => {
     expect(statusUpdates.length).toBeGreaterThan(0);
   });
 
+  test('reconcile with 0 steps indexes runbook successfully', async () => {
+    applier.seed({
+      apiVersion: 'distributed-core.dev/v1alpha1',
+      kind: 'Runbook',
+      metadata: { name: 'empty-runbook', namespace: 'default' },
+      spec: { steps: [] },
+    });
+
+    const outcome = await controller.reconcile({
+      apiVersion: 'distributed-core.dev/v1alpha1',
+      kind: 'Runbook',
+      namespace: 'default',
+      name: 'empty-runbook',
+    });
+
+    expect(outcome.reason).toContain('indexed 0 steps');
+    const parsed = index.get('default', 'empty-runbook');
+    expect(parsed).toBeDefined();
+    expect(parsed?.steps).toHaveLength(0);
+  });
+
   test('reconcile handles parameters and uses default timeout', async () => {
     const runbook: K8sObject = {
       apiVersion: 'distributed-core.dev/v1alpha1',
