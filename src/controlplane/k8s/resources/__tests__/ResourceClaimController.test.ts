@@ -213,5 +213,18 @@ describe('ResourceClaimController', () => {
       const sts = await applier.get('apps/v1', 'StatefulSet', 'app-ns', 'my-cache-redis');
       expect(sts!.metadata.ownerReferences).toEqual([]);
     });
+
+    test('unsupported spec.type triggers Ready=False with ProvisionFailed reason', async () => {
+      applier.seed(makeClaim('mongo' as unknown as ResourceClaim['spec']['type']));
+      const result = await ctrl.reconcile(makeReq());
+      expect(result.requeueAfterMs).toBe(15_000);
+      const statusPatch = applier.applied.find(
+        (o) => o.kind === 'ResourceClaim' && (o as { status?: unknown }).status,
+      );
+      const ready = (statusPatch!.status as { conditions: Array<{ type: string; status: string; reason: string }> }).conditions[0];
+      expect(ready.type).toBe('Ready');
+      expect(ready.status).toBe('False');
+      expect(ready.reason).toBe('ProvisionFailed');
+    });
   });
 });
