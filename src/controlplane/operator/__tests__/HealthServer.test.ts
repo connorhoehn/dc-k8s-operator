@@ -101,4 +101,21 @@ describe('HealthServer', () => {
     await expect(server.stop()).resolves.toBeUndefined();
     expect(closeFn).not.toHaveBeenCalled();
   });
+
+  test('undefined req.url falls back to empty string, returning 404 (line 23 ?? branch)', () => {
+    let captured: http.RequestListener | undefined;
+    const fakeServer = { listen: jest.fn() } as unknown as http.Server;
+    const factory: ServerFactory = (h) => { captured = h; return fakeServer; };
+    const server = new HealthServer(8081, factory);
+    server.start();
+
+    let status = 0;
+    const req = {} as http.IncomingMessage; // url is undefined
+    const res = {
+      writeHead: (code: number) => { status = code; },
+      end: jest.fn(),
+    } as unknown as http.ServerResponse;
+    captured!(req, res);
+    expect(status).toBe(404);
+  });
 });
