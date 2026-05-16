@@ -82,6 +82,22 @@ describe('KubeObjectApplier.apply', () => {
     const plural = ((api.patchNamespacedCustomObject as jest.Mock).mock.calls[0] as string[])[3];
     expect(plural).toBe('policies');
   });
+
+  test('core apiVersion (no slash) sends empty group to the API', async () => {
+    const coreObj: K8sObject = {
+      apiVersion: 'v1',
+      kind: 'ConfigMap',
+      metadata: { name: 'cfg', namespace: 'default' },
+      spec: {},
+    };
+    const api = makeApi();
+    await makeApplier(api).apply(coreObj);
+
+    const [group, version, , plural] = (api.patchNamespacedCustomObject as jest.Mock).mock.calls[0] as string[];
+    expect(group).toBe('');
+    expect(version).toBe('v1');
+    expect(plural).toBe('configmaps');
+  });
 });
 
 describe('KubeObjectApplier.get', () => {
