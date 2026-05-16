@@ -159,4 +159,19 @@ describe('ScalingPolicyController', () => {
     );
     expect(failPatch).toBeDefined();
   });
+
+  test('manual mode uses minReplicas when replicas is absent', async () => {
+    // targetReplicas = policy.spec.replicas ?? policy.spec.minReplicas ?? 1
+    // This exercises the minReplicas fallback branch.
+    applier.seed(makePolicy('manual-minreplicas', 'manual', { minReplicas: 2 }));
+    applier.seed(makeWorkload('my-workload'));
+
+    const outcome = await controller.reconcile(REQ('manual-minreplicas'));
+
+    expect(outcome.reason).toContain('reconciled');
+    const workloadPatch = applier.applied.find(
+      (o: K8sObject) => o.kind === 'Workload' && (o.spec as { replicas?: number })?.replicas === 2,
+    );
+    expect(workloadPatch).toBeDefined();
+  });
 });

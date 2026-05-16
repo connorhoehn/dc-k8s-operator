@@ -209,4 +209,45 @@ describe('AnomalyRuleController', () => {
     const patches = applier.applied.filter((o: K8sObject) => o.kind === 'AnomalyRule');
     expect(patches).toHaveLength(0);
   });
+
+  test('ewma algorithm returns no-anomaly (Inactive) when deviation is within 20% threshold', async () => {
+    // detectEwma: deviation <= 0.2 → { anomaly: false } → stays Inactive
+    applier.seed(makeRule('ewma-normal', 'ewma'));
+    // EWMA of [100,100,100,100,100] ≈ 100; latest=105 → deviation=0.05 ≤ 0.2 → no anomaly
+    metricsSeries.setSeries('cpu_usage', [100, 100, 100, 100, 100]);
+    metricsSeries.setLatest('cpu_usage', 105);
+
+    const outcome = await controller.reconcile(REQ('ewma-normal'));
+
+    expect(outcome.reason).toContain('Inactive');
+    const events = applier.applied.filter((o: K8sObject) => o.kind === 'Event');
+    expect(events).toHaveLength(0);
+  });
+
+  test('ewma algorithm returns no-anomaly when EWMA value is zero (all-zero series)', async () => {
+    // detectEwma: e === 0 → early return { anomaly: false } without dividing by zero
+    applier.seed(makeRule('ewma-zero', 'ewma'));
+    metricsSeries.setSeries('cpu_usage', [0, 0, 0, 0, 0]);
+    metricsSeries.setLatest('cpu_usage', 0);
+
+    const outcome = await controller.reconcile(REQ('ewma-zero'));
+
+    expect(outcome.reason).toContain('Inactive');
+    const events = applier.applied.filter((o: K8sObject) => o.kind === 'Event');
+    expect(events).toHaveLength(0);
+  });
+
+  test('iqr algorithm returns no-anomaly (Inactive) when latest is within IQR bounds', async () => {
+    // detectIqr: latest within [Q1-k*IQR, Q3+k*IQR] → { anomaly: false }
+    applier.seed(makeRule('iqr-normal', 'iqr'));
+    // [10,20,30,40,50]: Q1=10, Q3=40, IQR=30, bounds=[10-45, 40+45]=[-35,85]; latest=25 is within
+    metricsSeries.setSeries('cpu_usage', [10, 20, 30, 40, 50]);
+    metricsSeries.setLatest('cpu_usage', 25);
+
+    const outcome = await controller.reconcile(REQ('iqr-normal'));
+
+    expect(outcome.reason).toContain('Inactive');
+    const events = applier.applied.filter((o: K8sObject) => o.kind === 'Event');
+    expect(events).toHaveLength(0);
+  });
 });

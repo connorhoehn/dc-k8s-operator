@@ -251,4 +251,68 @@ describe('ConversionWebhook', () => {
       done();
     });
   });
+
+  test('versionOf uses full apiVersion as version when there is no group separator', (done) => {
+    // versionOf: apiVersion.split('/')[1] ?? apiVersion — when desiredAPIVersion has no slash,
+    // split returns ['v1alpha1'] and [1] is undefined, so the apiVersion itself is used as version.
+    const review: ConversionReview = {
+      apiVersion: 'apiextensions.k8s.io/v1',
+      kind: 'ConversionReview',
+      request: {
+        uid: 'req-noslash',
+        desiredAPIVersion: 'v1alpha1', // no group prefix
+        objects: [
+          {
+            apiVersion: 'distributed-core.dev/v1alpha1',
+            kind: 'Workload',
+            metadata: { name: 'wl-noslash' },
+          },
+        ],
+      },
+    };
+
+    const req = mockRequest(review);
+    const res = mockResponse();
+
+    handleConvert(req, res);
+
+    req.on('end', () => {
+      const response = JSON.parse(res._body) as ConversionReview;
+      expect(response.response?.result.status).toBe('Success');
+      // The converted apiVersion should include the object's group plus the target version token
+      const converted = response.response?.convertedObjects[0] as { apiVersion: string };
+      expect(converted.apiVersion).toContain('v1alpha1');
+      done();
+    });
+  });
+
+  test('apiVersionOf falls back to v1alpha1 when object has no apiVersion property', (done) => {
+    // apiVersionOf: obj without 'apiVersion' key → returns 'distributed-core.dev/v1alpha1'
+    const review: ConversionReview = {
+      apiVersion: 'apiextensions.k8s.io/v1',
+      kind: 'ConversionReview',
+      request: {
+        uid: 'req-noapiversion',
+        desiredAPIVersion: 'distributed-core.dev/v1alpha1',
+        objects: [
+          // Object intentionally missing apiVersion — exercises the fallback branch
+          { kind: 'Workload', metadata: { name: 'wl-noav' } },
+        ],
+      },
+    };
+
+    const req = mockRequest(review);
+    const res = mockResponse();
+
+    handleConvert(req, res);
+
+    req.on('end', () => {
+      const response = JSON.parse(res._body) as ConversionReview;
+      expect(response.response?.result.status).toBe('Success');
+      // The converted object should have the desired apiVersion applied
+      const converted = response.response?.convertedObjects[0] as { apiVersion: string };
+      expect(converted.apiVersion).toBe('distributed-core.dev/v1alpha1');
+      done();
+    });
+  });
 });
