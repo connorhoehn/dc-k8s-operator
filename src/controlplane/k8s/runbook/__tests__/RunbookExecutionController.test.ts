@@ -236,6 +236,21 @@ describe('RunbookExecutionController', () => {
       const output = (patch!.status as { stepResults: Array<{ output?: string }> }).stepResults[0]?.output ?? '';
       expect(output).toContain('--watch');
     });
+
+    test('unknown step type transitions execution to Failed', async () => {
+      setRunbook([{ type: 'Webhook', name: 'bad-step', url: 'http://hook.test' }]);
+      applier.seed(makeExecution('exec-unknown-type'));
+
+      const outcome = await controller.reconcile(REQ('exec-unknown-type'));
+
+      expect(outcome.reason).toContain('failed');
+      const failedPatch = applier.applied.find(
+        (o: K8sObject) =>
+          o.kind === 'RunbookExecution' &&
+          (o as { status?: { phase?: string } }).status?.phase === 'Failed',
+      );
+      expect(failedPatch).toBeDefined();
+    });
   });
 
   test('sets phase Failed when execution exceeds timeoutSeconds', async () => {
