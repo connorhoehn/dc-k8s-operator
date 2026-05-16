@@ -107,4 +107,25 @@ describe('ScalingPolicyController', () => {
     const scaleRef = (hpa?.spec as { scaleTargetRef?: { kind?: string } })?.scaleTargetRef;
     expect(scaleRef?.kind).toBe('StatefulSet');
   });
+
+  test('hpa mode sets Ready=False and requeues when HPA apply throws', async () => {
+    applier.seed(makePolicy('hpa-fail', 'hpa'));
+    applier.seed(makeWorkload('my-workload'));
+    const originalApply = applier.apply.bind(applier);
+    applier.apply = async (obj: K8sObject) => {
+      if (obj.kind === 'HorizontalPodAutoscaler') throw new Error('quota exceeded');
+      return originalApply(obj);
+    };
+
+    const outcome = await controller.reconcile(REQ('hpa-fail'));
+
+    expect(outcome.requeueAfterMs).toBe(15_000);
+    const failPatch = applier.applied.find(
+      (o: K8sObject) =>
+        o.kind === 'ScalingPolicy' &&
+        (o.spec as { status?: { conditions?: Array<{ type: string; status: string }> } })
+          ?.status?.conditions?.some((c) => c.type === 'Ready' && c.status === 'False'),
+    );
+    expect(failPatch).toBeDefined();
+  });
 });
