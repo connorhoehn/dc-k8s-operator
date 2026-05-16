@@ -15,6 +15,7 @@ import { PolicyExecutionController } from '../../k8s/policy/PolicyExecutionContr
 import { RunbookIndex, RunbookController } from '../../k8s/runbook/RunbookController.js';
 import { RunbookExecutionController } from '../../k8s/runbook/RunbookExecutionController.js';
 import { ScalingPolicyController } from '../../k8s/scaling/ScalingPolicyController.js';
+import { wireInformer } from '../../k8s/operator/KubeInformer.js';
 
 export interface OperatorConfig {
   namespace: string;
@@ -76,15 +77,38 @@ export async function buildManager(config: OperatorConfig): Promise<Manager> {
     leaderElection: config.leaderElection,
   });
 
-  mgr.add(new WorkloadController({ name: 'workload', applier }));
-  mgr.add(new ApplicationController({ name: 'application', applier }));
-  mgr.add(new AlertRuleController({ name: 'alert-rule', applier, metricsReader: noopMetricsReader, recorder }));
-  mgr.add(new AnomalyRuleController({ name: 'anomaly-rule', applier, series: noopMetricsSeries, recorder }));
-  mgr.add(new PolicyController({ name: 'policy', applier }, policyCache));
-  mgr.add(new PolicyExecutionController({ name: 'policy-execution', applier }, policyCache));
-  mgr.add(new RunbookController({ name: 'runbook', applier }, runbookIndex));
-  mgr.add(new RunbookExecutionController({ name: 'runbook-execution', applier, index: runbookIndex, recorder }));
-  mgr.add(new ScalingPolicyController({ name: 'scaling-policy', applier }));
+  const ns = config.namespace;
+  const controllers = {
+    workload:          new WorkloadController({ name: 'workload', applier }),
+    application:       new ApplicationController({ name: 'application', applier }),
+    alertRule:         new AlertRuleController({ name: 'alert-rule', applier, metricsReader: noopMetricsReader, recorder }),
+    anomalyRule:       new AnomalyRuleController({ name: 'anomaly-rule', applier, series: noopMetricsSeries, recorder }),
+    policy:            new PolicyController({ name: 'policy', applier }, policyCache),
+    policyExecution:   new PolicyExecutionController({ name: 'policy-execution', applier }, policyCache),
+    runbook:           new RunbookController({ name: 'runbook', applier }, runbookIndex),
+    runbookExecution:  new RunbookExecutionController({ name: 'runbook-execution', applier, index: runbookIndex, recorder }),
+    scalingPolicy:     new ScalingPolicyController({ name: 'scaling-policy', applier }),
+  };
+
+  for (const ctrl of Object.values(controllers)) {
+    mgr.add(ctrl);
+  }
+
+  // Wire event-driven reconciles: informers call controller.enqueue() on watch events.
+  // Informers are started only after leader election succeeds so non-leaders stay idle.
+  const informers = [
+    wireInformer(kc, controllers.workload,         'Workload',         ns),
+    wireInformer(kc, controllers.application,      'Application',      ns),
+    wireInformer(kc, controllers.alertRule,        'AlertRule',        ns),
+    wireInformer(kc, controllers.anomalyRule,      'AnomalyRule',      ns),
+    wireInformer(kc, controllers.policy,           'Policy',           ns),
+    wireInformer(kc, controllers.policyExecution,  'PolicyExecution',  ns),
+    wireInformer(kc, controllers.runbook,          'Runbook',          ns),
+    wireInformer(kc, controllers.runbookExecution, 'RunbookExecution', ns),
+    wireInformer(kc, controllers.scalingPolicy,    'ScalingPolicy',    ns),
+  ];
+
+  mgr.onLeader(() => void Promise.all(informers.map((i) => i.start())));
 
   return mgr;
 }
