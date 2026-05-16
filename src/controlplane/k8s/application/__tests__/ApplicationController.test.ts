@@ -280,6 +280,53 @@ describe('ApplicationController', () => {
     expect(applier.deleted.filter((d) => d.kind === 'Workload')).toHaveLength(0);
   });
 
+  test('reconcile catch block uses String(err) when a non-Error value is thrown (line 88 branch)', async () => {
+    const app: Application = {
+      apiVersion: 'distributed-core.dev/v1alpha1',
+      kind: 'Application',
+      metadata: { name: 'non-error-app', namespace: 'default',
+        finalizers: ['distributed-core.dev/application-protection'] },
+      spec: {},
+    };
+    applier.seed(app);
+    const originalApply = applier.apply.bind(applier);
+    applier.apply = async (obj: K8sObject) => {
+      // eslint-disable-next-line @typescript-eslint/only-throw-error
+      if (obj.kind === 'Namespace') throw 'quota exceeded';
+      return originalApply(obj);
+    };
+
+    const outcome = await controller.reconcile({
+      apiVersion: 'distributed-core.dev/v1alpha1', kind: 'Application',
+      namespace: 'default', name: 'non-error-app',
+    });
+
+    expect(outcome.requeueAfterMs).toBe(15_000);
+    expect(outcome.reason).toContain('quota exceeded');
+  });
+
+  test('handleDeletion with no metadata.finalizers uses ?? [] fallback (line 111 branch)', async () => {
+    const app: Application = {
+      apiVersion: 'distributed-core.dev/v1alpha1',
+      kind: 'Application',
+      metadata: {
+        name: 'no-fins',
+        namespace: 'default',
+        deletionTimestamp: new Date().toISOString(),
+        // No finalizers field — exercises the ?? [] fallback
+      },
+      spec: {},
+    };
+    applier.seed(app);
+
+    const outcome = await controller.reconcile({
+      apiVersion: 'distributed-core.dev/v1alpha1', kind: 'Application',
+      namespace: 'default', name: 'no-fins',
+    });
+
+    expect(outcome.reason).toContain('finalizer removed');
+  });
+
   test('handleDeletion when delete() throws still removes finalizer (catch is a no-op)', async () => {
     const app: Application = {
       apiVersion: 'distributed-core.dev/v1alpha1',

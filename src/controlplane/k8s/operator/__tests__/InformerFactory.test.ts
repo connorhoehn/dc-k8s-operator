@@ -137,6 +137,40 @@ describe('Informer', () => {
     expect(capturedPath).toBe('/apis/example.com/v1/widgets');
   });
 
+  test('key(): uses opts.namespace fallback when obj.metadata.namespace is absent (line 107 branch)', () => {
+    const { watchFn, emit } = makeFakeWatch();
+    const inf = new Informer<FakeObj>({
+      apiVersion: 'v1', kind: 'X', namespace: 'fallback-ns', watchFn,
+    });
+    inf.start();
+    // Object has no metadata.namespace — triggers ?? this.opts.namespace
+    emit('ADDED', { metadata: { name: 'no-ns' } } as unknown as FakeObj);
+    expect(inf.getByKey('fallback-ns/no-ns')?.metadata.name).toBe('no-ns');
+  });
+
+  test('key(): uses "" name fallback when obj.metadata.name is absent (line 108 branch)', () => {
+    const { watchFn, emit } = makeFakeWatch();
+    const inf = new Informer<FakeObj>({
+      apiVersion: 'v1', kind: 'X', namespace: 'ns', watchFn,
+    });
+    inf.start();
+    // Object has no metadata.name — triggers ?? '' default for name
+    emit('ADDED', { metadata: { namespace: 'ns' } } as unknown as FakeObj);
+    expect(inf.getByKey('ns/')?.metadata.namespace).toBe('ns');
+  });
+
+  test('key(): returns bare name when ns is falsy (cluster-scoped object, line 109 branch)', () => {
+    const { watchFn, emit } = makeFakeWatch();
+    // Cluster-scoped informer (namespace: '') + object with no metadata.namespace
+    const inf = new Informer<FakeObj>({
+      apiVersion: 'v1', kind: 'Node', namespace: '', watchFn,
+    });
+    inf.start();
+    // ns = undefined ?? '' = '' → falsy → return just name
+    emit('ADDED', { metadata: { name: 'node-1' } } as unknown as FakeObj);
+    expect(inf.getByKey('node-1')?.metadata.name).toBe('node-1');
+  });
+
   test('apiPath: cluster-scoped core API (no group, no namespace)', () => {
     let capturedPath = '';
     const watchFn: WatchFn<FakeObj> = (path, _ns, _handler) => {

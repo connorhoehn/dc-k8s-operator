@@ -250,4 +250,43 @@ describe('AnomalyRuleController', () => {
     const events = applier.applied.filter((o: K8sObject) => o.kind === 'Event');
     expect(events).toHaveLength(0);
   });
+
+  test('iqr algorithm lower-bound violation uses lower-latest distance (line 93 left branch)', async () => {
+    // detectIqr: latest < lower → dist = lower - latest (left side of ternary)
+    applier.seed(makeRule('iqr-lower', 'iqr'));
+    // [10,20,30,40,50]: Q1=10, Q3=40, IQR=30, lower=10-45=-35; latest=-100 < -35
+    metricsSeries.setSeries('cpu_usage', [10, 20, 30, 40, 50]);
+    metricsSeries.setLatest('cpu_usage', -100);
+
+    const outcome = await controller.reconcile(REQ('iqr-lower'));
+
+    expect(outcome.reason).toContain('AnomalyDetected');
+  });
+
+  test('reconcile with null spec falls back to empty spec via ?? {} (line 131 branch)', async () => {
+    applier.seed({
+      apiVersion: API, kind: 'AnomalyRule',
+      metadata: { name: 'null-spec', namespace: 'default' },
+      spec: null,
+    });
+
+    const outcome = await controller.reconcile(REQ('null-spec'));
+
+    expect(outcome.reason).toContain('invalid spec');
+  });
+
+  test('evalIntervalMs defaults to 30s via ?? DEFAULT_EVAL_INTERVAL_MS when not provided (line 119 branch)', async () => {
+    const recorder = new EventRecorder(applier, 'test');
+    const ctrl = new AnomalyRuleController({
+      name: 'anomaly-default-interval',
+      applier,
+      series: metricsSeries,
+      recorder,
+      // No evalIntervalMs — exercises opts.evalIntervalMs ?? DEFAULT_EVAL_INTERVAL_MS
+    });
+    applier.seed(makeRule('default-interval', 'zscore'));
+    // metric unavailable → requeue at default interval (30 000)
+    const outcome = await ctrl.reconcile(REQ('default-interval'));
+    expect(outcome.requeueAfterMs).toBe(30_000);
+  });
 });
