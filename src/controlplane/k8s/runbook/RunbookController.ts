@@ -99,7 +99,7 @@ export class RunbookController extends Controller {
     const errors: string[] = [];
     for (let i = 0; i < steps.length; i++) {
       const result = validateStep(steps[i], i);
-      if (!result.valid) errors.push(result.message);
+      if (result.valid === false) errors.push(result.message);
     }
 
     if (errors.length > 0) {
