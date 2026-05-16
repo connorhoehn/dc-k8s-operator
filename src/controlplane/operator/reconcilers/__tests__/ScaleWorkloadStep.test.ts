@@ -108,4 +108,24 @@ describe('ScaleWorkloadStep', () => {
     expect(result.success).toBe(false);
     expect(result.message).toMatch(/timed out/i);
   });
+
+  test('waitForReady: swallows transient GET error and succeeds on retry', async () => {
+    let callCount = 0;
+    const api: WorkloadScaleApi = {
+      getNamespacedCustomObject: async () => {
+        callCount++;
+        if (callCount === 1) return { body: { spec: { replicas: 1 } } }; // pre-patch GET
+        if (callCount === 2) throw new Error('transient network error');  // first poll — swallowed
+        return { body: { spec: { replicas: 1 }, status: { readyReplicas: 3 } } }; // second poll
+      },
+      patchNamespacedCustomObject: async () => ({ body: {} }),
+    };
+    const step = new ScaleWorkloadStep(api, 'default', noSleep);
+    const result = await step.execute({
+      workloadName: 'app', replicas: 3,
+      waitForReady: true,
+      waitTimeoutSeconds: 1,
+    });
+    expect(result.success).toBe(true);
+  });
 });
