@@ -98,4 +98,19 @@ describe('Workqueue', () => {
     await q.get(); // moves a/1 to processing
     expect(q.length).toBe(1);
   });
+
+  test('addAfter called twice for same key cancels the first timer', async () => {
+    // Exercises the `if (existing) clearTimeout(existing)` branch in addAfter().
+    // The first timer fires at 10 000ms (never fires in test); the second at 0ms
+    // (immediate enqueue). The key should appear exactly once.
+    q = new Workqueue({ name: 'test' });
+    q.addAfter('ns/obj', 10_000);  // schedules but does not enqueue yet
+    expect(q.length).toBe(0);     // not yet enqueued
+
+    q.addAfter('ns/obj', 0);      // cancels first timer, enqueues immediately
+    expect(q.length).toBe(1);     // now enqueued once
+    const key = await q.get();
+    expect(key).toBe('ns/obj');
+    expect(q.length).toBe(0);    // only one copy was ever enqueued
+  });
 });

@@ -150,4 +150,22 @@ describe('LeaderElector', () => {
     const ok = await (elector as unknown as { tryAcquireOrRenew(): Promise<boolean> }).tryAcquireOrRenew();
     expect(ok).toBe(false);
   });
+
+  test('release() stops the elector and calls onStoppedLeading', () => {
+    // release() is the private method called via onStartedLeading().catch(release).
+    // Test it directly to verify: isLeader=false, running=false, onStoppedLeading called.
+    const onStopped = jest.fn();
+    const elector = makeElector(mockApi(null, { createOk: true }), { onStoppedLeading: onStopped });
+
+    // Simulate being in leader state before release() fires.
+    const e = elector as unknown as { isLeader: boolean; running: boolean; release(): void };
+    e.isLeader = true;
+    e.running = true;
+
+    e.release();
+
+    expect(onStopped).toHaveBeenCalledTimes(1);
+    expect(e.isLeader).toBe(false);
+    expect(e.running).toBe(false);
+  });
 });
