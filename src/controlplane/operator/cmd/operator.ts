@@ -18,6 +18,7 @@ import { ScalingPolicyController } from '../../k8s/scaling/ScalingPolicyControll
 import { ResourceClaimController } from '../../k8s/resources/ResourceClaimController.js';
 import { wireInformer } from '../../k8s/operator/KubeInformer.js';
 import { OperatorMetricsServer } from '../../../operator/OperatorMetricsServer.js';
+import { HealthServer } from '../HealthServer.js';
 
 export interface OperatorConfig {
   namespace: string;
@@ -63,6 +64,7 @@ const noopMetricsSeries: MetricsSeries = { getValue: () => undefined, getSeries:
 export interface ManagerBundle {
   manager: Manager;
   metricsServer: OperatorMetricsServer;
+  healthServer: HealthServer;
 }
 
 export async function buildManager(config: OperatorConfig): Promise<ManagerBundle> {
@@ -122,21 +124,26 @@ export async function buildManager(config: OperatorConfig): Promise<ManagerBundl
     metricsServer.registerController(ctrl);
   }
 
+  const healthServer = new HealthServer(config.healthPort);
+
   mgr.onLeader(() => {
     metricsServer.setLeader(true);
+    healthServer.setReady(true);
     void Promise.all(informers.map((i) => i.start()));
   });
 
-  return { manager: mgr, metricsServer };
+  return { manager: mgr, metricsServer, healthServer };
 }
 
 async function main(): Promise<void> {
   const config = loadConfig();
   console.log(JSON.stringify({ level: 'info', msg: 'operator starting', config }));
 
-  const { manager: mgr, metricsServer } = await buildManager(config);
+  const { manager: mgr, metricsServer, healthServer } = await buildManager(config);
   await metricsServer.start();
+  healthServer.start();
   await mgr.start();
+  await healthServer.stop();
 }
 
 if (require.main === module) {
