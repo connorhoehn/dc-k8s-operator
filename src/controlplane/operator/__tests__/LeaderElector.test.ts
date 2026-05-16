@@ -142,4 +142,12 @@ describe('LeaderElector', () => {
     await runP;
     expect(onStopped).not.toHaveBeenCalled();
   });
+
+  test('tryAcquireOrRenew returns false when replaceNamespacedLease throws', async () => {
+    // Lease exists and belongs to 'me' (not expired) but replace fails.
+    // Exercises the catch { return false } branch in tryAcquireOrRenew().
+    const elector = makeElector(mockApi(makeLease('me', 1), { replaceOk: false }));
+    const ok = await (elector as unknown as { tryAcquireOrRenew(): Promise<boolean> }).tryAcquireOrRenew();
+    expect(ok).toBe(false);
+  });
 });

@@ -136,3 +136,18 @@ describe('KubeObjectApplier.delete', () => {
     ).rejects.toThrow('server error');
   });
 });
+
+describe('KubeObjectApplier — parseApiVersion no-slash path', () => {
+  test('get() with core apiVersion "v1" passes group="" and version="v1" to the API', async () => {
+    // parseApiVersion('v1'): slash=-1 → { group: '', version: 'v1' }
+    // All prior tests use 'distributed-core.dev/v1alpha1' (has a slash); this covers
+    // the group='' branch used for core Kubernetes resources (Secret, Namespace, etc.).
+    const api = makeApi();
+    await makeApplier(api).get('v1', 'Secret', 'default', 'my-secret');
+
+    expect(api.getNamespacedCustomObject).toHaveBeenCalledTimes(1);
+    const [group, version] = (api.getNamespacedCustomObject as jest.Mock).mock.calls[0] as string[];
+    expect(group).toBe('');
+    expect(version).toBe('v1');
+  });
+});

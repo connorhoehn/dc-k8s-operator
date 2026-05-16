@@ -191,4 +191,22 @@ describe('AnomalyRuleController', () => {
     const events = applier.applied.filter((o: K8sObject) => o.kind === 'Event');
     expect(events).toHaveLength(0);
   });
+
+  test('stays Detecting without re-patching when already in Detecting state and still insufficient data', async () => {
+    // currentState='Detecting' AND windowSeries.length < MIN_WINDOW_POINTS →
+    // the `if (currentState !== 'Detecting')` guard prevents a redundant patchState call.
+    applier.seed({
+      ...makeRule('still-detecting', 'zscore'),
+      status: { state: 'Detecting' },
+    });
+    metricsSeries.setLatest('cpu_usage', 70);
+    metricsSeries.setSeries('cpu_usage', [65, 68, 70]); // only 3 points, < 5 required
+
+    const outcome = await controller.reconcile(REQ('still-detecting'));
+
+    expect(outcome.reason).toContain('Detecting');
+    // No patchState call should be made — already Detecting, no need to re-patch.
+    const patches = applier.applied.filter((o: K8sObject) => o.kind === 'AnomalyRule');
+    expect(patches).toHaveLength(0);
+  });
 });
