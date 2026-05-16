@@ -26,6 +26,14 @@ class RequeueController extends Controller {
   }
 }
 
+class ImmediateRequeueController extends Controller {
+  callCount = 0;
+  async reconcile(_req: ReconcileRequest): Promise<ReconcileOutcome> {
+    this.callCount++;
+    return { reason: 'requeue', requeue: this.callCount < 3 };
+  }
+}
+
 describe('Controller', () => {
   const applier = new InMemoryObjectApplier();
   let ctrl: Controller;
@@ -103,6 +111,28 @@ describe('Controller', () => {
     ctrl.enqueue('ns', 'after-stop');
     await new Promise((r) => setTimeout(r, 30));
     expect((ctrl as SuccessController).calls.length).toBe(countBefore);
+  });
+
+  test('outcome.requeueAfterMs re-enqueues the item after the delay', async () => {
+    ctrl = new RequeueController({
+      name: 'requeue-ms-ctrl', applier, apiVersion: 'v1', kind: 'R',
+    });
+    ctrl.start();
+    ctrl.enqueue('ns', 'obj');
+    // Wait > 2× the 50ms requeue delay so at least one re-enqueue fires.
+    await new Promise((r) => setTimeout(r, 200));
+    expect((ctrl as RequeueController).callCount).toBeGreaterThanOrEqual(2);
+  });
+
+  test('outcome.requeue=true triggers immediate re-enqueue', async () => {
+    ctrl = new ImmediateRequeueController({
+      name: 'requeue-true-ctrl', applier, apiVersion: 'v1', kind: 'I',
+    });
+    ctrl.start();
+    ctrl.enqueue('ns', 'obj');
+    // ImmediateRequeueController sets requeue=true for first 2 calls → called ≥ 3 times.
+    await new Promise((r) => setTimeout(r, 100));
+    expect((ctrl as ImmediateRequeueController).callCount).toBeGreaterThanOrEqual(3);
   });
 
   test('start is idempotent', () => {
