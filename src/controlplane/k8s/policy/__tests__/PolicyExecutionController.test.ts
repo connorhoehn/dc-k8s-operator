@@ -116,3 +116,43 @@ describe('PolicyExecutionController', () => {
     expect(succeededPatch).toBeDefined();
   });
 });
+
+describe('PolicyExecutionController — evaluate() operator branches', () => {
+  let applier: InMemoryObjectApplier;
+  let cache: PolicyCache;
+  let controller: PolicyExecutionController;
+
+  beforeEach(() => {
+    applier = new InMemoryObjectApplier();
+    cache = new PolicyCache();
+    controller = new PolicyExecutionController({ name: 'policy-execution', applier }, cache);
+  });
+
+  type Case = { op: string; value: number; expectedPhase: 'Succeeded' | 'Failed' };
+  const CASES: Case[] = [
+    { op: '>=', value: 90, expectedPhase: 'Succeeded' },
+    { op: '<',  value: 50, expectedPhase: 'Succeeded' },
+    { op: '<=', value: 80, expectedPhase: 'Succeeded' },
+    { op: '==', value: 80, expectedPhase: 'Succeeded' },
+    { op: '!=', value: 81, expectedPhase: 'Succeeded' },
+    { op: '???', value: 90, expectedPhase: 'Failed' },
+  ];
+
+  test.each(CASES)('operator "$op" with value $value → $expectedPhase', async ({ op, value, expectedPhase }) => {
+    const compiled = {
+      namespace: 'default', name: 'op-test', metric: 'cpu',
+      operator: op, threshold: 80, duration: '0s', action: 'noop',
+    } as unknown as CompiledPolicy;
+    applier.seed(makeExecution('op-exec', { spec: { policyRef: { name: 'op-test' }, metricValue: value } }));
+    cache.set('default', 'op-test', compiled);
+
+    const outcome = await controller.reconcile(REQ('op-exec'));
+
+    expect(outcome.reason).toContain(expectedPhase);
+    const patch = applier.applied.find(
+      (o: K8sObject) => o.kind === 'PolicyExecution' &&
+        (o as { status?: { phase?: string } }).status?.phase === expectedPhase,
+    );
+    expect(patch).toBeDefined();
+  });
+});
