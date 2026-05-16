@@ -67,6 +67,31 @@ describe('WorkloadController', () => {
     expect(readyCondition(statusPatch!)).toMatchObject({ status: 'True' });
   });
 
+  test('child Deployment carries Workload uid as ownerReference', async () => {
+    applier.seed(makeWorkload('owned-app')); // uid = 'uid-owned-app'
+
+    await controller.reconcile(REQ('owned-app'));
+
+    const deployment = applier.applied.find((o: K8sObject) => o.kind === 'Deployment');
+    expect(deployment?.metadata.ownerReferences).toHaveLength(1);
+    expect(deployment?.metadata.ownerReferences![0].uid).toBe('uid-owned-app');
+    expect(deployment?.metadata.ownerReferences![0].kind).toBe('Workload');
+    expect(deployment?.metadata.ownerReferences![0].controller).toBe(true);
+  });
+
+  test('ownerReferences is empty when Workload has no uid', async () => {
+    const workloadNoUid = {
+      ...makeWorkload('no-uid-app'),
+      metadata: { name: 'no-uid-app', namespace: 'default' }, // no uid field
+    };
+    applier.seed(workloadNoUid);
+
+    await controller.reconcile(REQ('no-uid-app'));
+
+    const deployment = applier.applied.find((o: K8sObject) => o.kind === 'Deployment');
+    expect(deployment?.metadata.ownerReferences).toEqual([]);
+  });
+
   test('writes Ready=False and requeues when applier.apply throws', async () => {
     applier.seed(makeWorkload('fail-app'));
     // Override apply to throw after seeding so the reconcile hits an error.
