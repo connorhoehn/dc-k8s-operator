@@ -444,6 +444,58 @@ describe('AlertRuleController', () => {
     expect(inactivePatch).toBeDefined();
   });
 
+  test('stays Pending without re-patching when already in Pending state and duration not elapsed', async () => {
+    // Exercises the `if (currentState !== 'Pending')` guard inside the pending-window branch.
+    const alertRule: K8sObject = {
+      apiVersion: 'distributed-core.dev/v1alpha1',
+      kind: 'AlertRule',
+      metadata: { name: 'still-pending', namespace: 'default', uid: 'rule-still-pending' },
+      spec: { metric: 'cpu_usage', operator: '>', threshold: 80, duration: '5m' },
+      status: { state: 'Pending' },
+    };
+    applier.seed(alertRule);
+    metricsReader.setValue('cpu_usage', 95); // condition true, breach just started
+
+    const outcome = await controller.reconcile({
+      apiVersion: 'distributed-core.dev/v1alpha1',
+      kind: 'AlertRule',
+      namespace: 'default',
+      name: 'still-pending',
+    });
+
+    expect(outcome.reason).toContain('Pending');
+    // No patchState should be called — already Pending, inner guard prevents re-patch.
+    const alertRulePatches = applier.applied.filter((o: K8sObject) => o.kind === 'AlertRule');
+    expect(alertRulePatches).toHaveLength(0);
+  });
+
+  test('parseDurationMs returns 0 for unrecognized format (e.g. "5d") — rule fires immediately', async () => {
+    // Exercises the `if (!match) return 0` branch: regex /^(\d+)(s|m|h)$/ does not match '5d',
+    // so parseDurationMs returns 0, durationMs=0, and the pending window is skipped.
+    const alertRule: K8sObject = {
+      apiVersion: 'distributed-core.dev/v1alpha1',
+      kind: 'AlertRule',
+      metadata: { name: 'bad-duration', namespace: 'default', uid: 'rule-bad-dur' },
+      spec: { metric: 'cpu_usage', operator: '>', threshold: 80, duration: '5d' },
+    };
+    applier.seed(alertRule);
+    metricsReader.setValue('cpu_usage', 95);
+
+    const outcome = await controller.reconcile({
+      apiVersion: 'distributed-core.dev/v1alpha1',
+      kind: 'AlertRule',
+      namespace: 'default',
+      name: 'bad-duration',
+    });
+
+    // durationMs=0 → fires immediately rather than entering Pending window.
+    expect(outcome.reason).toContain('Firing');
+    const firingEvents = applier.applied.filter(
+      (o: K8sObject) => o.kind === 'Event' && (o as { spec: { reason: string } }).spec.reason === 'AlertFiring',
+    );
+    expect(firingEvents.length).toBeGreaterThan(0);
+  });
+
   test('stays Firing without emitting duplicate AlertFiring event', async () => {
     const alertRule: K8sObject = {
       apiVersion: 'distributed-core.dev/v1alpha1',

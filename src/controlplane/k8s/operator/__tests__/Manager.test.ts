@@ -299,6 +299,20 @@ describe('Manager', () => {
     if (mgr['acquireTimer']) { clearTimeout(mgr['acquireTimer']); mgr['acquireTimer'] = null; }
   });
 
+  test('renewLease returns immediately without applying lease when not leader', async () => {
+    // Exercises the `if (!this.isLeader || this.stopping) return` early-return in renewLease()
+    // when isLeader=false.
+    const applier = new InMemoryObjectApplier();
+    mgr = new Manager({ applier, leaderElection: true });
+    // isLeader is false by default — never became leader.
+
+    const leasesBefore = applier.applied.filter((o: K8sObject) => o.kind === 'Lease').length;
+    await mgr['renewLease']();
+
+    const leasesAfter = applier.applied.filter((o: K8sObject) => o.kind === 'Lease').length;
+    expect(leasesAfter).toBe(leasesBefore); // no lease apply issued
+  });
+
   test('renewLease failure relinquishes leadership and stops controllers', async () => {
     const applier = new InMemoryObjectApplier();
     mgr = new Manager({ applier, leaderElection: true, identity: 'me' });
