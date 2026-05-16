@@ -103,6 +103,27 @@ describe('CrdMetricEmitter — AlertRule', () => {
     const gauge = snap.find(m => m.name === 'dc_alertrule_active' && m.labels?.name === 'high-latency');
     expect(gauge?.value).toBe(0);
   });
+
+  test('clearAlertRule zeroes the gauge', () => {
+    const { emitter, registry } = makeEmitter();
+    emitter.onAlertRule({ name: 'high-latency', namespace: 'ns', severity: 'warning', active: true });
+    emitter.clearAlertRule('high-latency', 'ns', 'warning');
+
+    const snap = registry.getSnapshot().metrics;
+    const gauge = snap.find(m => m.name === 'dc_alertrule_active' && m.labels?.name === 'high-latency');
+    expect(gauge?.value).toBe(0);
+  });
+});
+
+describe('CrdMetricEmitter — formatPrometheus', () => {
+  test('formatPrometheus returns Prometheus text containing dc_workload_status', () => {
+    const { emitter } = makeEmitter();
+    emitter.onWorkload({ name: 'svc', namespace: 'ns', phase: 'Running' });
+
+    const output = emitter.formatPrometheus();
+    expect(typeof output).toBe('string');
+    expect(output).toContain('dc_workload_status');
+  });
 });
 
 describe('CrdMetricEmitter — RunbookExecution', () => {
