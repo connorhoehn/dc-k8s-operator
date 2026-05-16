@@ -84,24 +84,25 @@ describe('WorkloadStatusProjector', () => {
     expect(wl!.status.conditions).toBeUndefined();
   });
 
-  test('preserves existing Ready condition from child — does not add synthetic duplicate', async () => {
+  test('does not add synthetic Ready when child already reports one', async () => {
     applier.seed({
       apiVersion: 'apps/v1',
       kind: 'Deployment',
-      metadata: { name: 'ready-app', namespace: 'default' },
+      metadata: { name: 'rdy', namespace: 'ns' },
       status: {
         availableReplicas: 2,
         conditions: [
-          { type: 'Available', status: 'True' },
-          { type: 'Ready', status: 'True', reason: 'MinimumReplicasAvailable' },
+          { type: 'Ready', status: 'True', reason: 'DeploymentAvailable' },
+          { type: 'Progressing', status: 'True' },
         ],
       },
     });
 
-    await projector.project('ready-app', 'default', 'Deployment', 'ready-app', 4);
+    await projector.project('rdy', 'ns', 'Deployment', 'rdy', 3);
 
-    const wl = await applier.get('distributed-core.dev/v1alpha1', 'Workload', 'default', 'ready-app');
-    const readyConditions = wl!.status.conditions.filter((c: { type: string }) => c.type === 'Ready');
-    expect(readyConditions).toHaveLength(1);
+    const wl = await applier.get('distributed-core.dev/v1alpha1', 'Workload', 'ns', 'rdy');
+    const readyConditions = (wl!.status.conditions as Array<{ type: string }>).filter((c) => c.type === 'Ready');
+    expect(readyConditions).toHaveLength(1); // existing one preserved, no synthetic added
+    expect((readyConditions[0] as unknown as { reason: string }).reason).toBe('DeploymentAvailable');
   });
 });

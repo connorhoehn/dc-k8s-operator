@@ -390,6 +390,60 @@ describe('AlertRuleController', () => {
     expect(outcome.reason).toContain('Pending');
   });
 
+  test('invalid operator in evaluate() defaults to false — stays Inactive without patch', async () => {
+    const alertRule: K8sObject = {
+      apiVersion: 'distributed-core.dev/v1alpha1',
+      kind: 'AlertRule',
+      metadata: { name: 'bad-op', namespace: 'default', uid: 'rule-badop' },
+      spec: { metric: 'cpu_usage', operator: '~~~', threshold: 50, duration: '0s' },
+      status: { state: 'Inactive' },
+    };
+    applier.seed(alertRule);
+    metricsReader.setValue('cpu_usage', 90);
+
+    const outcome = await controller.reconcile({
+      apiVersion: 'distributed-core.dev/v1alpha1',
+      kind: 'AlertRule',
+      namespace: 'default',
+      name: 'bad-op',
+    });
+
+    expect(outcome.reason).toContain('Inactive');
+    const events = applier.applied.filter((o: K8sObject) => o.kind === 'Event');
+    expect(events).toHaveLength(0);
+    const statePatches = applier.applied.filter((o: K8sObject) => o.kind === 'AlertRule');
+    expect(statePatches).toHaveLength(0); // no state change — already Inactive
+  });
+
+  test('Pending→Inactive: emits AlertResolved when condition clears before duration elapses', async () => {
+    const alertRule: K8sObject = {
+      apiVersion: 'distributed-core.dev/v1alpha1',
+      kind: 'AlertRule',
+      metadata: { name: 'clearing-pending', namespace: 'default', uid: 'rule-cp' },
+      spec: { metric: 'cpu_usage', operator: '>', threshold: 80, duration: '5m' },
+      status: { state: 'Pending' },
+    };
+    applier.seed(alertRule);
+    metricsReader.setValue('cpu_usage', 50); // condition no longer true
+
+    const outcome = await controller.reconcile({
+      apiVersion: 'distributed-core.dev/v1alpha1',
+      kind: 'AlertRule',
+      namespace: 'default',
+      name: 'clearing-pending',
+    });
+
+    expect(outcome.reason).toContain('Inactive');
+    const resolved = applier.applied.find(
+      (o: K8sObject) => o.kind === 'Event' && (o as { spec: { reason: string } }).spec.reason === 'AlertResolved',
+    );
+    expect(resolved).toBeDefined();
+    const inactivePatch = applier.applied.find(
+      (o: K8sObject) => o.kind === 'AlertRule' && (o as { status?: { state?: string } }).status?.state === 'Inactive',
+    );
+    expect(inactivePatch).toBeDefined();
+  });
+
   test('stays Firing without emitting duplicate AlertFiring event', async () => {
     const alertRule: K8sObject = {
       apiVersion: 'distributed-core.dev/v1alpha1',

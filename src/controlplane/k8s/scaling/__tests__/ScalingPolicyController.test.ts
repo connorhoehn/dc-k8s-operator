@@ -108,6 +108,19 @@ describe('ScalingPolicyController', () => {
     expect(scaleRef?.kind).toBe('StatefulSet');
   });
 
+  test('hpa mode defaults scaleTargetRef to Deployment when Workload is absent', async () => {
+    applier.seed(makePolicy('hpa-no-wl', 'hpa'));
+    // Workload NOT seeded — applier.get returns null → workloadKind falls back to Deployment
+
+    const outcome = await controller.reconcile(REQ('hpa-no-wl'));
+
+    expect(outcome.reason).toContain('reconciled');
+    const hpa = applier.applied.find((o: K8sObject) => o.kind === 'HorizontalPodAutoscaler');
+    expect(hpa).toBeDefined();
+    const scaleRef = (hpa?.spec as { scaleTargetRef?: { kind?: string } })?.scaleTargetRef;
+    expect(scaleRef?.kind).toBe('Deployment');
+  });
+
   test('hpa mode sets Ready=False and requeues when HPA apply throws', async () => {
     applier.seed(makePolicy('hpa-fail', 'hpa'));
     applier.seed(makeWorkload('my-workload'));
