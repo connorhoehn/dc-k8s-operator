@@ -169,6 +169,30 @@ describe('RunbookExecutionController', () => {
     });
   });
 
+  test('sets phase Failed when execution exceeds timeoutSeconds', async () => {
+    index.set('default', 'incident-response', {
+      name: 'incident-response', namespace: 'default',
+      steps: [{ type: 'Kubectl', name: 'k', command: 'get pods' }],
+      parameters: [], timeoutSeconds: 600,
+    });
+    // startedAt 1000s ago — well past the 600s timeout
+    const startedAt = new Date(Date.now() - 1_000_000).toISOString();
+    applier.seed({
+      ...makeExecution('exec-timeout'),
+      status: { phase: 'Running', startedAt, currentStepIndex: 0, stepResults: [] },
+    });
+
+    const outcome = await controller.reconcile(REQ('exec-timeout'));
+
+    expect(outcome.reason).toContain('timed out');
+    const failedPatch = applier.applied.find(
+      (o: K8sObject) =>
+        o.kind === 'RunbookExecution' &&
+        (o as { status?: { phase?: string } }).status?.phase === 'Failed',
+    );
+    expect(failedPatch).toBeDefined();
+  });
+
   test('sets phase Succeeded when all steps are complete', async () => {
     index.set('default', 'incident-response', {
       name: 'incident-response',
