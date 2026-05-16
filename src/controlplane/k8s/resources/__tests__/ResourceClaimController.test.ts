@@ -226,5 +226,22 @@ describe('ResourceClaimController', () => {
       expect(ready.status).toBe('False');
       expect(ready.reason).toBe('ProvisionFailed');
     });
+
+    test('patchStatus apply() throws — reconcile still returns provisioned outcome', async () => {
+      // Pre-seed finalizer so handleDrain skips the apply() that adds it.
+      const claim = makeClaim('redis');
+      (claim.metadata as Record<string, unknown>)['finalizers'] = ['dcore.io/resourceclaim-finalizer'];
+      applier.seed(claim);
+      const originalApply = applier.apply.bind(applier);
+      applier.apply = async (obj: K8sObject) => {
+        if (obj.kind === 'ResourceClaim') throw new Error('status subresource unavailable');
+        return originalApply(obj);
+      };
+
+      const result = await ctrl.reconcile(makeReq());
+
+      expect(result.reason).toContain('provisioned redis');
+      expect(result.requeueAfterMs).toBeUndefined();
+    });
   });
 });
