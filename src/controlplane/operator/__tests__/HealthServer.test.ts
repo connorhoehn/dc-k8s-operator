@@ -93,4 +93,12 @@ describe('HealthServer', () => {
     await server.stop();
     expect(closeFn).toHaveBeenCalled();
   });
+
+  test('stop() resolves immediately when never started (server is null)', async () => {
+    const { factory, closeFn } = makeTestFactory();
+    const server = new HealthServer(8081, factory);
+    // No start() call — this.server stays null.
+    await expect(server.stop()).resolves.toBeUndefined();
+    expect(closeFn).not.toHaveBeenCalled();
+  });
 });

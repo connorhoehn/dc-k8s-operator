@@ -75,6 +75,27 @@ describe('RunbookExecutionController', () => {
     expect(outcome.requeueAfterMs).toBeGreaterThan(0);
   });
 
+  test('resolves runbook from runbookRef.namespace when it differs from execution namespace', async () => {
+    // runbookRef.namespace ?? namespace — exercises the explicit-namespace branch of the index lookup.
+    index.set('ops', 'shared-runbook', {
+      name: 'shared-runbook',
+      namespace: 'ops',
+      steps: [{ type: 'Kubectl', name: 'k', command: 'get pods' }],
+      parameters: [],
+      timeoutSeconds: 600,
+    });
+    applier.seed({
+      ...makeExecution('cross-ns-exec'),
+      spec: { runbookRef: { name: 'shared-runbook', namespace: 'ops' } },
+    });
+
+    const outcome = await controller.reconcile(REQ('cross-ns-exec'));
+
+    // Should reach step execution (not the requeue-not-indexed path).
+    expect(outcome.reason).not.toContain('not indexed');
+    expect(outcome.requeueAfterMs).toBeUndefined();
+  });
+
   test('transitions Pending → Running and requeues for Wait step', async () => {
     index.set('default', 'incident-response', {
       name: 'incident-response',

@@ -115,6 +115,35 @@ describe('PolicyExecutionController', () => {
     );
     expect(succeededPatch).toBeDefined();
   });
+
+  test('resolves policy from policyRef.namespace when it differs from execution namespace', async () => {
+    // policyRef.namespace ?? namespace — exercises the explicit-namespace branch of the lookup.
+    cache.set('policies', 'shared-policy', {
+      namespace: 'policies',
+      name: 'shared-policy',
+      metric: 'latency',
+      operator: '>',
+      threshold: 500,
+      duration: '1m',
+      action: 'alert',
+    });
+    const execWithCrossNsRef: K8sObject = {
+      apiVersion: API,
+      kind: 'PolicyExecution',
+      metadata: { name: 'cross-ns-exec', namespace: 'default' },
+      spec: { policyRef: { name: 'shared-policy', namespace: 'policies' }, metricValue: 600 },
+    };
+    applier.seed(execWithCrossNsRef);
+
+    const outcome = await controller.reconcile(REQ('cross-ns-exec'));
+
+    expect(outcome.reason).toContain('Succeeded');
+    const succeededPatch = applier.applied.find(
+      (o: K8sObject) => o.kind === 'PolicyExecution' &&
+        (o as { status?: { phase?: string } }).status?.phase === 'Succeeded',
+    );
+    expect(succeededPatch).toBeDefined();
+  });
 });
 
 describe('PolicyExecutionController — evaluate() operator branches', () => {
