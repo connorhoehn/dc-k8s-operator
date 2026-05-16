@@ -135,4 +135,15 @@ describe('AnomalyRuleController', () => {
 
     expect(outcome.reason).toContain('AnomalyDetected');
   });
+
+  test('iqr algorithm detects outlier outside Q1-k*IQR / Q3+k*IQR bounds', async () => {
+    applier.seed(makeRule('iqr-rule', 'iqr'));
+    // Window [1..8]: Q1=2, Q3=6, IQR=4, upper=6+6=12; latest=50 > 12 → anomaly
+    metricsSeries.setSeries('cpu_usage', [1, 2, 3, 4, 5, 6, 7, 8]);
+    metricsSeries.setLatest('cpu_usage', 50);
+
+    const outcome = await controller.reconcile(REQ('iqr-rule'));
+
+    expect(outcome.reason).toContain('AnomalyDetected');
+  });
 });
