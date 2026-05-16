@@ -35,10 +35,7 @@ function makeApiClient(overrides: Partial<FakeApiClient> = {}): FakeApiClient {
 }
 
 function makeStep(apiClient: FakeApiClient, defaultNamespace = 'test-ns'): ScaleWorkloadStep {
-  const kc = {
-    makeApiClient: jest.fn().mockReturnValue(apiClient),
-  } as unknown as KubeConfig;
-  return new ScaleWorkloadStep(kc, defaultNamespace);
+  return new ScaleWorkloadStep(apiClient as unknown as import('../../../src/controlplane/operator/reconcilers/ScaleWorkloadStep').WorkloadScaleApi, defaultNamespace);
 }
 
 // ---------------------------------------------------------------------------

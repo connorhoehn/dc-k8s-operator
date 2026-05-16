@@ -32,6 +32,18 @@ const GROUP = 'distributed-core.dev';
 const VERSION = 'v1alpha1';
 const PLURAL = 'workloads';
 
+/** Minimal subset of CustomObjectsApi used by ScaleWorkloadStep — injectable for tests. */
+export interface WorkloadScaleApi {
+  getNamespacedCustomObject(
+    group: string, version: string, namespace: string, plural: string, name: string,
+  ): Promise<{ body: object }>;
+  patchNamespacedCustomObject(
+    group: string, version: string, namespace: string, plural: string, name: string,
+    body: object, dryRun?: string, fieldManager?: string, force?: boolean,
+    options?: { headers: Record<string, string> },
+  ): Promise<{ body: object }>;
+}
+
 export interface ScaleWorkloadParams {
   workloadName: string;
   /** Target replica count. Minimum: 0 */
@@ -52,12 +64,18 @@ export interface StepResult {
 }
 
 export class ScaleWorkloadStep {
-  private readonly api: CustomObjectsApi;
+  private readonly api: WorkloadScaleApi;
   private readonly defaultNamespace: string;
+  private readonly sleepFn: (ms: number) => Promise<void>;
 
-  constructor(kc: KubeConfig, defaultNamespace = 'distributed-core') {
-    this.api = kc.makeApiClient(CustomObjectsApi);
+  constructor(api: WorkloadScaleApi, defaultNamespace = 'distributed-core', sleepFn?: (ms: number) => Promise<void>) {
+    this.api = api;
     this.defaultNamespace = defaultNamespace;
+    this.sleepFn = sleepFn ?? sleep;
+  }
+
+  static fromKubeConfig(kc: KubeConfig, defaultNamespace = 'distributed-core'): ScaleWorkloadStep {
+    return new ScaleWorkloadStep(kc.makeApiClient(CustomObjectsApi), defaultNamespace);
   }
 
   async execute(params: ScaleWorkloadParams): Promise<StepResult> {
@@ -133,7 +151,7 @@ export class ScaleWorkloadStep {
       } catch {
         // transient — retry
       }
-      await sleep(2_000);
+      await this.sleepFn(2_000);
     }
     return false;
   }
