@@ -198,6 +198,49 @@ describe('RunbookExecutionController', () => {
       spy.mockRestore();
     });
 
+    test('HTTP step with missing url transitions execution to Failed', async () => {
+      setRunbook([{ type: 'HTTP', name: 'no-url' }]);
+      applier.seed(makeExecution('exec-http-nourl'));
+
+      const outcome = await controller.reconcile(REQ('exec-http-nourl'));
+
+      expect(outcome.reason).toContain('failed');
+      const failedPatch = applier.applied.find(
+        (o: K8sObject) =>
+          o.kind === 'RunbookExecution' &&
+          (o as { status?: { phase?: string } }).status?.phase === 'Failed',
+      );
+      expect(failedPatch).toBeDefined();
+    });
+
+    test('HTTP step defaults to GET when method is not specified', async () => {
+      setRunbook([{ type: 'HTTP', name: 'get-default', url: 'http://example.test/status' }]);
+      applier.seed(makeExecution('exec-http-get'));
+      const spy = jest.spyOn(global, 'fetch').mockResolvedValueOnce({ status: 200, ok: true } as Response);
+
+      await controller.reconcile(REQ('exec-http-get'));
+
+      expect(spy).toHaveBeenCalledWith('http://example.test/status', expect.objectContaining({ method: 'GET' }));
+      spy.mockRestore();
+    });
+
+    test('Kubectl step records deferred output and requeues', async () => {
+      setRunbook([{ type: 'Kubectl', name: 'kubectl-step', command: 'rollout status deploy/app' }]);
+      applier.seed(makeExecution('exec-kubectl'));
+
+      const outcome = await controller.reconcile(REQ('exec-kubectl'));
+
+      expect(outcome.requeue).toBe(true);
+      const resultsPatch = applier.applied.filter(
+        (o: K8sObject) =>
+          o.kind === 'RunbookExecution' &&
+          ((o as { status?: { stepResults?: unknown[] } }).status?.stepResults ?? []).length > 0,
+      ).at(-1);
+      const output = (resultsPatch!.status as { stepResults: Array<{ output?: string }> }).stepResults[0]?.output ?? '';
+      expect(output).toContain('kubectl');
+      expect(output).toContain('deferred');
+    });
+
     test('Conditional step takes ifTrue branch when condition matches', async () => {
       setRunbook([{
         type: 'Conditional', name: 'branch', condition: 'env == prod',
