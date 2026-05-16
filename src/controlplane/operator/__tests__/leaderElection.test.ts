@@ -1,0 +1,96 @@
+import { describe, test, expect, jest } from '@jest/globals';
+import { LeaderElector } from '../leaderElection';
+import type { KubeConfig } from '@kubernetes/client-node';
+
+const DURATION = 15;
+
+type LeaseBody = { body: { spec: { holderIdentity: string; leaseDurationSeconds: number; renewTime: Date; leaseTransitions: number } } };
+type EmptyBody = { body: object };
+
+function make404() {
+  return Object.assign(new Error('not found'), { response: { statusCode: 404 } });
+}
+
+function makeLease(holderIdentity: string, ageSeconds: number): LeaseBody {
+  return {
+    body: {
+      spec: {
+        holderIdentity,
+        leaseDurationSeconds: DURATION,
+        renewTime: new Date(Date.now() - ageSeconds * 1_000),
+        leaseTransitions: 0,
+      },
+    },
+  };
+}
+
+function makeElector(readLeaseFn: jest.MockedFunction<() => Promise<LeaseBody | EmptyBody>>) {
+  const createFn = jest.fn<() => Promise<EmptyBody>>().mockResolvedValue({ body: {} });
+  const replaceFn = jest.fn<() => Promise<EmptyBody>>().mockResolvedValue({ body: {} });
+  const api = { readNamespacedLease: readLeaseFn, createNamespacedLease: createFn, replaceNamespacedLease: replaceFn };
+  const kc = { makeApiClient: () => api } as unknown as KubeConfig;
+  const onStartedLeading = jest.fn<() => Promise<void>>().mockResolvedValue(undefined);
+  const onStoppedLeading = jest.fn<() => void>();
+  const elector = new LeaderElector(kc, {
+    leaseName: 'dc-operator', namespace: 'default', holderIdentity: 'pod-1',
+    leaseDurationSeconds: DURATION, retryPeriodMs: 2_000,
+    onStartedLeading, onStoppedLeading,
+  });
+  return { elector, createFn, replaceFn, onStoppedLeading };
+}
+
+type Priv = { tryAcquireOrRenew(): Promise<boolean>; isLeader: boolean };
+
+describe('LeaderElector', () => {
+  test('acquires lease when GET returns 404', async () => {
+    const readFn = jest.fn<() => Promise<LeaseBody>>().mockRejectedValue(make404());
+    const { elector, createFn } = makeElector(readFn);
+
+    const ok = await (elector as unknown as Priv).tryAcquireOrRenew();
+
+    expect(ok).toBe(true);
+    expect(createFn).toHaveBeenCalledTimes(1);
+  });
+
+  test('renews lease when holder matches and lease is not expired', async () => {
+    const readFn = jest.fn<() => Promise<LeaseBody>>().mockResolvedValue(makeLease('pod-1', 1)); // 1s old
+    const { elector, replaceFn, createFn } = makeElector(readFn);
+
+    const ok = await (elector as unknown as Priv).tryAcquireOrRenew();
+
+    expect(ok).toBe(true);
+    expect(replaceFn).toHaveBeenCalledTimes(1);
+    expect(createFn).not.toHaveBeenCalled();
+  });
+
+  test('steals expired lease from another holder', async () => {
+    const readFn = jest.fn<() => Promise<LeaseBody>>().mockResolvedValue(makeLease('pod-other', 60)); // 60s > DURATION
+    const { elector, replaceFn } = makeElector(readFn);
+
+    const ok = await (elector as unknown as Priv).tryAcquireOrRenew();
+
+    expect(ok).toBe(true);
+    expect(replaceFn).toHaveBeenCalledTimes(1);
+  });
+
+  test('does not steal unexpired lease held by another identity', async () => {
+    const readFn = jest.fn<() => Promise<LeaseBody>>().mockResolvedValue(makeLease('pod-other', 5)); // 5s < DURATION
+    const { elector, replaceFn } = makeElector(readFn);
+
+    const ok = await (elector as unknown as Priv).tryAcquireOrRenew();
+
+    expect(ok).toBe(false);
+    expect(replaceFn).not.toHaveBeenCalled();
+  });
+
+  test('stop() calls onStoppedLeading and clears isLeader when leading', () => {
+    const readFn = jest.fn<() => Promise<LeaseBody>>();
+    const { elector, onStoppedLeading } = makeElector(readFn);
+    (elector as unknown as Priv).isLeader = true;
+
+    elector.stop();
+
+    expect(onStoppedLeading).toHaveBeenCalledTimes(1);
+    expect((elector as unknown as Priv).isLeader).toBe(false);
+  });
+});
