@@ -237,6 +237,68 @@ describe('RunbookExecutionController', () => {
       expect(output).toContain('--watch');
     });
 
+    test('HTTP step with missing url throws and transitions execution to Failed', async () => {
+      setRunbook([{ type: 'HTTP', name: 'bad-http' /* no url */ }]);
+      applier.seed(makeExecution('exec-http-nourl'));
+
+      const outcome = await controller.reconcile(REQ('exec-http-nourl'));
+
+      expect(outcome.reason).toContain('failed');
+      const failedPatch = applier.applied.find(
+        (o: K8sObject) =>
+          o.kind === 'RunbookExecution' &&
+          (o as { status?: { phase?: string } }).status?.phase === 'Failed',
+      );
+      expect(failedPatch).toBeDefined();
+    });
+
+    test('HTTP step with no method field defaults to GET', async () => {
+      setRunbook([{ type: 'HTTP', name: 'notify-get', url: 'http://hook.test/status' }]);
+      applier.seed(makeExecution('exec-http-get'));
+      const spy = jest.spyOn(global, 'fetch').mockResolvedValueOnce({ status: 200, ok: true } as Response);
+
+      await controller.reconcile(REQ('exec-http-get'));
+
+      expect(spy).toHaveBeenCalledWith('http://hook.test/status', expect.objectContaining({ method: 'GET' }));
+      spy.mockRestore();
+    });
+
+    test('Kubectl step records deferred output in stepResults', async () => {
+      setRunbook([{ type: 'Kubectl', name: 'k-step', command: 'get pods -n default' }]);
+      applier.seed(makeExecution('exec-kubectl-direct'));
+
+      await controller.reconcile(REQ('exec-kubectl-direct'));
+
+      const patch = applier.applied.filter(
+        (o: K8sObject) =>
+          o.kind === 'RunbookExecution' &&
+          ((o as { status?: { stepResults?: unknown[] } }).status?.stepResults ?? []).length > 0,
+      ).at(-1);
+      const output = (patch!.status as { stepResults: Array<{ output?: string }> }).stepResults[0]?.output ?? '';
+      expect(output).toContain('deferred');
+      expect(output).toContain('get pods -n default');
+    });
+
+    test('Conditional step with false condition and no ifFalse branch succeeds with no-branch output', async () => {
+      setRunbook([{
+        type: 'Conditional', name: 'branch', condition: 'env == prod',
+        ifTrue: { type: 'Kubectl', name: 'prod-step', command: 'rollout restart deploy/app' },
+        // no ifFalse defined
+      }]);
+      applier.seed({ ...makeExecution('exec-no-false'), spec: { runbookRef: { name: 'incident-response' }, inputs: { env: 'staging' } } });
+
+      const outcome = await controller.reconcile(REQ('exec-no-false'));
+
+      expect(outcome.reason).not.toContain('failed');
+      const patch = applier.applied.filter(
+        (o: K8sObject) =>
+          o.kind === 'RunbookExecution' &&
+          ((o as { status?: { stepResults?: unknown[] } }).status?.stepResults ?? []).length > 0,
+      ).at(-1);
+      const output = (patch!.status as { stepResults: Array<{ output?: string }> }).stepResults[0]?.output ?? '';
+      expect(output).toContain('no branch defined');
+    });
+
     test('unknown step type transitions execution to Failed', async () => {
       setRunbook([{ type: 'Webhook', name: 'bad-step', url: 'http://hook.test' }]);
       applier.seed(makeExecution('exec-unknown-type'));
