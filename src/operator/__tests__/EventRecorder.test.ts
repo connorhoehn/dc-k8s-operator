@@ -112,4 +112,18 @@ describe('KubeEventRecorder', () => {
     await Promise.resolve();
     await Promise.resolve(); // allow the catch branch to run
   });
+
+  test('reportingInstance uses POD_NAME env when set', async () => {
+    const api = makeFakeApi();
+    process.env['POD_NAME'] = 'operator-pod-7f8b9';
+    try {
+      const recorder = new KubeEventRecorder({ coreV1Api: api, namespace: 'ns', source: 'ctrl' });
+      recorder.event(subject, 'Normal', 'Info', 'msg');
+      await Promise.resolve();
+      const body = api.calls[0] as Record<string, unknown>;
+      expect(body.reportingInstance).toBe('operator-pod-7f8b9');
+    } finally {
+      delete process.env['POD_NAME'];
+    }
+  });
 });
