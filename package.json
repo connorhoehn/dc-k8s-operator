@@ -38,6 +38,7 @@
     "crd-gen": "node --experimental-vm-modules scripts/crd-gen.mjs",
     "gen:types": "npx tsx scripts/gen-crd-types.ts",
     "gen:schemas": "npx tsx scripts/gen-crd-schemas.ts",
+    "check:crd-types": "npx tsx scripts/gen-crd-types.ts --out /tmp/crd-types-check.ts && diff src/generated/crds/index.ts /tmp/crd-types-check.ts",
     "check:helm-kustomize-parity": "bash scripts/check-helm-kustomize-parity.sh",
     "helm:release": "bash scripts/helm-release.sh",
     "helm:gh-pages": "bash scripts/gh-pages-chart-repo.sh",

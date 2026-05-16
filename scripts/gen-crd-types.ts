@@ -92,7 +92,16 @@ interface CrdFile {
 function loadCrds(): CrdFile[] {
   return fs.readdirSync(CRD_DIR)
     .filter((f) => f.endsWith('.yaml') && !f.startsWith('_') && !f.includes('hook'))
-    .map((f) => yaml.load(fs.readFileSync(path.join(CRD_DIR, f), 'utf8')) as CrdFile)
+    .flatMap((f) => {
+      const raw = fs.readFileSync(path.join(CRD_DIR, f), 'utf8');
+      // Skip Helm-templated files (contain Go template expressions).
+      if (raw.includes('{{')) return [];
+      try {
+        return [yaml.load(raw) as CrdFile];
+      } catch {
+        return [];
+      }
+    })
     .filter((d) => d?.spec?.names?.kind != null)
     .sort((a, b) => a.spec.names.kind.localeCompare(b.spec.names.kind));
 }
@@ -142,14 +151,20 @@ function generate(): string {
     const statusSchema = schema.properties['status'];
 
     if (specSchema) {
+      const specType = emitType(specSchema, 0);
       lines.push(`/** spec for ${kind} CR (${apiVersion}). */`);
-      lines.push(`export interface ${kind}Spec ${emitType(specSchema, 0)}`);
+      lines.push(specType.startsWith('{')
+        ? `export interface ${kind}Spec ${specType}`
+        : `export type ${kind}Spec = ${specType};`);
       lines.push('');
     }
 
     if (statusSchema) {
+      const statusType = emitType(statusSchema, 0);
       lines.push(`/** status subresource for ${kind} CR. */`);
-      lines.push(`export interface ${kind}Status ${emitType(statusSchema, 0)}`);
+      lines.push(statusType.startsWith('{')
+        ? `export interface ${kind}Status ${statusType}`
+        : `export type ${kind}Status = ${statusType};`);
       lines.push('');
     }
 
