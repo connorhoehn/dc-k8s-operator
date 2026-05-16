@@ -70,11 +70,12 @@ export class ResourceClaimController extends Controller {
         : [];
 
       await this.provision(claim, namespace, ownerRef);
-      await this.patchStatus(claim, 'Bound', this.connectionString(claim, namespace));
+      await this.patchStatus(claim, 'Bound', this.connectionString(claim, namespace), 'True', 'Provisioned', `${claim.spec.type} provisioned`);
       return { reason: `${key}: provisioned ${claim.spec.type}` };
     } catch (err) {
-      await this.patchStatus(claim, 'Pending', undefined);
-      return { requeueAfterMs: 15_000, reason: `${key}: provision failed — ${(err as Error).message}` };
+      const msg = (err as Error).message;
+      await this.patchStatus(claim, 'Pending', undefined, 'False', 'ProvisionFailed', msg);
+      return { requeueAfterMs: 15_000, reason: `${key}: provision failed — ${msg}` };
     }
   }
 
@@ -136,13 +137,27 @@ export class ResourceClaimController extends Controller {
     claim: ResourceClaim,
     phase: ResourceClaimPhase,
     connectionString: string | undefined,
+    readyStatus: 'True' | 'False',
+    readyReason: string,
+    readyMessage: string,
   ): Promise<void> {
     try {
       await this.applier.apply({
         apiVersion: 'distributed-core.dev/v1alpha1',
         kind: 'ResourceClaim',
         metadata: { name: claim.metadata.name, namespace: claim.metadata.namespace },
-        status: { phase, connectionString, observedGeneration: claim.metadata.generation },
+        status: {
+          phase,
+          connectionString,
+          observedGeneration: claim.metadata.generation,
+          conditions: [{
+            type: 'Ready',
+            status: readyStatus,
+            reason: readyReason,
+            message: readyMessage,
+            lastTransitionTime: new Date().toISOString(),
+          }],
+        },
       } as K8sObject);
     } catch {
       // Best-effort status patch — not a fatal error.

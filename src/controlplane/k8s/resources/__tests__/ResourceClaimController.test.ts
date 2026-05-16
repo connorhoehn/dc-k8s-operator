@@ -109,6 +109,38 @@ describe('ResourceClaimController', () => {
     });
   });
 
+  describe('Ready condition', () => {
+    test('sets Ready=True and reason=Provisioned on success', async () => {
+      applier.seed(makeClaim('redis'));
+      await ctrl.reconcile(makeReq());
+      const statusPatch = applier.applied.find(
+        (o) => o.kind === 'ResourceClaim' && (o as { status?: unknown }).status,
+      );
+      const ready = (statusPatch!.status as { conditions: Array<{ type: string; status: string; reason: string }> }).conditions[0];
+      expect(ready.type).toBe('Ready');
+      expect(ready.status).toBe('True');
+      expect(ready.reason).toBe('Provisioned');
+    });
+
+    test('sets Ready=False and reason=ProvisionFailed on error', async () => {
+      applier.seed(makeClaim('redis'));
+      const originalApply = applier.apply.bind(applier);
+      applier.apply = async (obj) => {
+        if (obj.kind === 'StatefulSet') throw new Error('storage quota exceeded');
+        return originalApply(obj);
+      };
+      const result = await ctrl.reconcile(makeReq());
+      expect(result.requeueAfterMs).toBe(15_000);
+      const statusPatch = applier.applied.find(
+        (o) => o.kind === 'ResourceClaim' && (o as { status?: unknown }).status,
+      );
+      const ready = (statusPatch!.status as { conditions: Array<{ type: string; status: string; reason: string }> }).conditions[0];
+      expect(ready.type).toBe('Ready');
+      expect(ready.status).toBe('False');
+      expect(ready.reason).toBe('ProvisionFailed');
+    });
+  });
+
   describe('edge cases', () => {
     test('delete-requested annotation short-circuits provisioning', async () => {
       const claim = makeClaim('redis', { annotations: { 'distributed-core.dev/delete-requested': 'true' } });
