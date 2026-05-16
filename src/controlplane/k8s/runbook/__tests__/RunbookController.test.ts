@@ -122,6 +122,22 @@ describe('RunbookController', () => {
     expect(index.get('default', 'missing-fields')).toBeUndefined();
   });
 
+  test('reconcile rejects Runbook when step has no type field', async () => {
+    applier.seed({
+      apiVersion: 'distributed-core.dev/v1alpha1',
+      kind: 'Runbook',
+      metadata: { name: 'no-type', namespace: 'default' },
+      spec: { steps: [{ name: 'mystery-step' }] }, // no 'type' key
+    });
+
+    const outcome = await controller.reconcile({
+      apiVersion: 'distributed-core.dev/v1alpha1', kind: 'Runbook', namespace: 'default', name: 'no-type',
+    });
+
+    expect(outcome.reason).toContain('validation failed');
+    expect(index.get('default', 'no-type')).toBeUndefined();
+  });
+
   test('reconcile evicts deleted Runbook from index', async () => {
     index.set('default', 'to-delete', {
       name: 'to-delete',
