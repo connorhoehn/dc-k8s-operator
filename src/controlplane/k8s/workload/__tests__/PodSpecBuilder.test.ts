@@ -1,7 +1,7 @@
 // src/controlplane/k8s/workload/__tests__/PodSpecBuilder.test.ts
 
 import { describe, test, expect } from '@jest/globals';
-import { buildPodSpec } from '../PodSpecBuilder';
+import { buildPodSpec, buildPlacement } from '../PodSpecBuilder';
 import type { WorkloadSpec } from '../types';
 
 function baseSpec(overrides: Partial<WorkloadSpec> = {}): WorkloadSpec {
@@ -145,5 +145,34 @@ describe('buildPodSpec (hub#1528)', () => {
       const pod = buildPodSpec('app', baseSpec());
       expect(pod.containers[0].securityContext.seccompProfile.type).toBe('RuntimeDefault');
     });
+  });
+});
+
+describe('buildPlacement', () => {
+  test('zoneSpread=true adds topologySpreadConstraints with zone topology key', () => {
+    const result = buildPlacement('my-app', { zoneSpread: true });
+    expect(result.topologySpreadConstraints).toHaveLength(1);
+    expect(result.topologySpreadConstraints![0].topologyKey).toBe('topology.kubernetes.io/zone');
+    expect(result.topologySpreadConstraints![0].labelSelector!.matchLabels!['distributed-core.dev/workload']).toBe('my-app');
+  });
+
+  test('antiAffinity=hard uses requiredDuringSchedulingIgnoredDuringExecution', () => {
+    const result = buildPlacement('my-app', { antiAffinity: 'hard' });
+    expect(result.affinity?.podAntiAffinity?.requiredDuringSchedulingIgnoredDuringExecution).toHaveLength(1);
+    expect(result.affinity?.podAntiAffinity?.preferredDuringSchedulingIgnoredDuringExecution).toBeUndefined();
+  });
+
+  test('antiAffinity=soft uses preferredDuringSchedulingIgnoredDuringExecution with weight=100', () => {
+    const result = buildPlacement('my-app', { antiAffinity: 'soft' });
+    const preferred = result.affinity?.podAntiAffinity?.preferredDuringSchedulingIgnoredDuringExecution;
+    expect(preferred).toHaveLength(1);
+    expect(preferred![0].weight).toBe(100);
+    expect(result.affinity?.podAntiAffinity?.requiredDuringSchedulingIgnoredDuringExecution).toBeUndefined();
+  });
+
+  test('zoneSpread and antiAffinity can both be set simultaneously', () => {
+    const result = buildPlacement('my-app', { zoneSpread: true, antiAffinity: 'hard' });
+    expect(result.topologySpreadConstraints).toHaveLength(1);
+    expect(result.affinity?.podAntiAffinity?.requiredDuringSchedulingIgnoredDuringExecution).toHaveLength(1);
   });
 });
