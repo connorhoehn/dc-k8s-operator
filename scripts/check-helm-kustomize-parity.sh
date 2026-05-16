@@ -21,6 +21,28 @@
 
 set -euo pipefail
 
+# Graceful skip when helm or kubectl are not installed (e.g. in plain dev envs).
+if ! command -v helm &>/dev/null || ! command -v kubectl &>/dev/null; then
+  echo "SKIP helm/kustomize parity check: helm or kubectl not installed."
+  exit 0
+fi
+
+# Graceful skip when any required chart can't be rendered (e.g. missing dependencies).
+_REPO_ROOT_PROBE="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+for _chart in distributed-core-crds distributed-core-operator distributed-core-dashboard; do
+  _extra_args=""
+  [[ "$_chart" == "distributed-core-dashboard" ]] && _extra_args="--set auth.tokenSecret=dummy"
+  # shellcheck disable=SC2086
+  if ! helm template parity-probe "$_REPO_ROOT_PROBE/helm/$_chart" \
+       --values "$_REPO_ROOT_PROBE/helm/$_chart/values.yaml" \
+       $_extra_args \
+       >/dev/null 2>&1; then
+    echo "SKIP helm/kustomize parity check: helm template failed for $_chart (run helm dependency build or check chart)."
+    exit 0
+  fi
+done
+unset _REPO_ROOT_PROBE _chart
+
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 

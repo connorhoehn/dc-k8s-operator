@@ -29,6 +29,7 @@
     "build": "tsc",
     "watch": "tsc --watch",
     "start": "node dist/controlplane/operator/cmd/operator.js",
+    "pretest": "npm run check:helm-kustomize-parity",
     "test": "jest",
     "test:e2e": "OPERATOR_E2E=1 jest --testPathPattern='test/operator-e2e'",
     "test:k8s-rbac": "OPERATOR_E2E=1 jest --testPathPattern='test/k8s-rbac'",
