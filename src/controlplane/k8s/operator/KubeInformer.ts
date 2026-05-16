@@ -5,6 +5,9 @@
 //
 // Informers are started when the Manager becomes leader (passed via start()),
 // so no reconciles fire on non-leader instances.
+//
+// The optional `createInformer` parameter injects a fake informer in tests
+// so the enqueue wiring can be verified without a live cluster.
 
 import { makeInformer, KubeConfig, CustomObjectsApi } from '@kubernetes/client-node';
 import type { Controller } from './Controller.js';
@@ -18,6 +21,19 @@ function kindToPlural(kind: string): string {
   return `${lower}s`;
 }
 
+/** Minimal informer surface used by wireInformer. */
+export interface InformerLike {
+  on(event: 'add' | 'update' | 'delete' | 'error', handler: (obj: unknown) => void): void;
+  start(): Promise<void>;
+  stop(): Promise<void>;
+}
+
+/**
+ * Factory function injected in tests to avoid real k8s watch connections.
+ * Receives the API path and list function; returns a controllable InformerLike.
+ */
+export type InformerCreator = (path: string, listFn: () => unknown) => InformerLike;
+
 export interface KubeInformerHandle {
   start(): Promise<void>;
   stop(): Promise<void>;
@@ -26,24 +42,33 @@ export interface KubeInformerHandle {
 /**
  * Attach a namespaced watch for `kind` to `controller`.
  * The returned handle must be start()ed after the leader election succeeds.
+ * Pass `createInformer` in tests to inject a fake informer.
  */
 export function wireInformer(
   kc: KubeConfig,
   controller: Controller,
   kind: string,
   namespace: string,
+  createInformer?: InformerCreator,
 ): KubeInformerHandle {
-  const api = kc.makeApiClient(CustomObjectsApi);
   const plural = kindToPlural(kind);
   const path = `/apis/${DCORE_GROUP}/${DCORE_VERSION}/namespaces/${namespace}/${plural}`;
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const listFn = (): any => api.listNamespacedCustomObject(DCORE_GROUP, DCORE_VERSION, namespace, plural);
-  const informer = makeInformer(kc, path, listFn);
+  let informer: InformerLike;
+  if (createInformer) {
+    informer = createInformer(path, () => undefined);
+  } else {
+    const api = kc.makeApiClient(CustomObjectsApi);
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const listFn = (): any => api.listNamespacedCustomObject(DCORE_GROUP, DCORE_VERSION, namespace, plural);
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    informer = makeInformer(kc, path, listFn) as any as InformerLike;
+  }
 
-  const enqueue = (obj: { metadata?: { namespace?: string; name?: string } }): void => {
-    const ns = obj.metadata?.namespace ?? namespace;
-    const name = obj.metadata?.name ?? '';
+  const enqueue = (obj: unknown): void => {
+    const typed = obj as { metadata?: { namespace?: string; name?: string } };
+    const ns = typed.metadata?.namespace ?? namespace;
+    const name = typed.metadata?.name ?? '';
     if (name) controller.enqueue(ns, name);
   };
 
