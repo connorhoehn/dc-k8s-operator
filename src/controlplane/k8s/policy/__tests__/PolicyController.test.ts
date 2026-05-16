@@ -254,6 +254,31 @@ describe('PolicyController', () => {
     expect(cache.get('default', 'no-threshold')).toBeUndefined();
   });
 
+  test('patchCondition apply() throws — reconcile still compiles and caches policy', async () => {
+    const policy: K8sObject = {
+      apiVersion: 'distributed-core.dev/v1alpha1',
+      kind: 'Policy',
+      metadata: { name: 'patch-throws', namespace: 'default' },
+      spec: { metric: 'cpu', operator: '>', threshold: 80, action: 'scale' },
+    };
+    applier.seed(policy);
+    const original = applier.apply.bind(applier);
+    applier.apply = async (obj: K8sObject) => {
+      if (obj.kind === 'Policy') throw new Error('status subresource unavailable');
+      return original(obj);
+    };
+
+    const outcome = await controller.reconcile({
+      apiVersion: 'distributed-core.dev/v1alpha1',
+      kind: 'Policy',
+      namespace: 'default',
+      name: 'patch-throws',
+    });
+
+    expect(outcome.reason).toContain('compiled');
+    expect(cache.get('default', 'patch-throws')).toBeDefined();
+  });
+
   test('PolicyCache forMetric returns policies matching metric', () => {
     cache.set('default', 'p1', {
       namespace: 'default',

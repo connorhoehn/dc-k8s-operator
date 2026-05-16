@@ -249,4 +249,31 @@ describe('RunbookController', () => {
     expect(parsed?.parameters).toHaveLength(1);
     expect(parsed?.timeoutSeconds).toBe(600); // default
   });
+
+  test('patchCondition apply() throws — reconcile still indexes runbook', async () => {
+    const runbook: K8sObject = {
+      apiVersion: 'distributed-core.dev/v1alpha1',
+      kind: 'Runbook',
+      metadata: { name: 'patch-throws', namespace: 'default' },
+      spec: {
+        steps: [{ type: 'Wait', name: 'pause', durationSeconds: 5 }],
+      },
+    };
+    applier.seed(runbook);
+    const original = applier.apply.bind(applier);
+    applier.apply = async (obj: K8sObject) => {
+      if (obj.kind === 'Runbook') throw new Error('status subresource unavailable');
+      return original(obj);
+    };
+
+    const outcome = await controller.reconcile({
+      apiVersion: 'distributed-core.dev/v1alpha1',
+      kind: 'Runbook',
+      namespace: 'default',
+      name: 'patch-throws',
+    });
+
+    expect(outcome.reason).toContain('indexed');
+    expect(index.get('default', 'patch-throws')).toBeDefined();
+  });
 });

@@ -174,4 +174,18 @@ describe('ScalingPolicyController', () => {
     );
     expect(workloadPatch).toBeDefined();
   });
+
+  test('patchCondition apply() throws — reconcile still returns correct outcome', async () => {
+    applier.seed(makePolicy('patch-throws', 'manual'));
+    applier.seed(makeWorkload('my-workload'));
+    const original = applier.apply.bind(applier);
+    applier.apply = async (obj: K8sObject) => {
+      if (obj.kind === 'ScalingPolicy') throw new Error('status subresource unavailable');
+      return original(obj);
+    };
+
+    const outcome = await controller.reconcile(REQ('patch-throws'));
+
+    expect(outcome.reason).toContain('reconciled');
+  });
 });
