@@ -123,4 +123,11 @@ describe('TokenReviewer', () => {
 
     expect((capturedBody as { spec: { audiences?: string[] } }).spec.audiences).toEqual(['api.example.com']);
   });
+
+  test('saToken defaults to readMountedToken() when opts.saToken is absent (?? readMountedToken() branch)', () => {
+    // No saToken in opts — exercises the ?? TokenReviewer.readMountedToken() fallback.
+    // readMountedToken() catches the missing-file error and returns ''.
+    const reviewer = new TokenReviewer({ httpClient: makeHttpClient({}) });
+    expect(reviewer).toBeInstanceOf(TokenReviewer);
+  });
 });

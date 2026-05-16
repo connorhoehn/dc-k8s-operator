@@ -315,4 +315,33 @@ describe('ConversionWebhook', () => {
       done();
     });
   });
+
+  test('converter returning null uses {} spread fallback in convertedObjects push (line 121 branch)', (done) => {
+    // Register a converter that returns null — typeof null === 'object' but null !== null → {} branch.
+    registerConverter('v1alpha1', 'v1null', () => null);
+    const review: ConversionReview = {
+      apiVersion: 'apiextensions.k8s.io/v1',
+      kind: 'ConversionReview',
+      request: {
+        uid: 'req-nullconvert',
+        desiredAPIVersion: 'distributed-core.dev/v1null',
+        objects: [
+          { apiVersion: 'distributed-core.dev/v1alpha1', kind: 'Workload', metadata: { name: 'wl-null' } },
+        ],
+      },
+    };
+
+    const req = mockRequest(review);
+    const res = mockResponse();
+
+    handleConvert(req, res);
+
+    req.on('end', () => {
+      const response = JSON.parse(res._body) as ConversionReview;
+      expect(response.response?.result.status).toBe('Success');
+      const converted = response.response?.convertedObjects[0] as { apiVersion: string };
+      expect(converted.apiVersion).toBe('distributed-core.dev/v1null');
+      done();
+    });
+  });
 });

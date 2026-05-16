@@ -105,4 +105,20 @@ describe('WorkloadStatusProjector', () => {
     expect(readyConditions).toHaveLength(1); // existing one preserved, no synthetic added
     expect((readyConditions[0] as unknown as { reason: string }).reason).toBe('DeploymentAvailable');
   });
+
+  test('availableReplicas defaults to 0 via ?? 0 when absent from child status (line 78 branch)', async () => {
+    // Child has conditions but no availableReplicas — triggers s.availableReplicas ?? 0
+    applier.seed({
+      apiVersion: 'apps/v1',
+      kind: 'Deployment',
+      metadata: { name: 'noreplicas', namespace: 'ns' },
+      status: { conditions: [{ type: 'Progressing', status: 'True' }] },
+    });
+
+    await projector.project('noreplicas', 'ns', 'Deployment', 'noreplicas', 1);
+
+    const wl = await applier.get('distributed-core.dev/v1alpha1', 'Workload', 'ns', 'noreplicas');
+    expect(wl!.status.availableReplicas).toBe(0);
+    expect(wl!.status.readyReplicas).toBe(0);
+  });
 });
