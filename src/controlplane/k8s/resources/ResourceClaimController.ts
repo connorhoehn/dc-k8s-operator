@@ -14,7 +14,10 @@
 // Connection strings are written back to ResourceClaim.status.connectionString
 // so consumers can read them without knowing the Service name.
 
-import type { ObjectApplier, ReconcileResult, K8sObject, OwnerReference } from '../workload/types';
+import { Controller, ControllerOptions, ReconcileRequest, ReconcileOutcome } from '../operator/Controller';
+import type { K8sObject, OwnerReference } from '../workload/types';
+
+const RESOURCE_CLAIM_API_VERSION = 'distributed-core.dev/v1alpha1';
 
 export type ResourceClaimType = 'redis' | 'sqs' | 'postgres' | 'kafka';
 export type ResourceClaimPhase = 'Pending' | 'Bound' | 'Lost' | 'Released';
@@ -41,18 +44,19 @@ export interface ResourceClaim {
   };
 }
 
-export interface ResourceClaimControllerOptions {
-  applier: ObjectApplier;
-}
+export type ResourceClaimControllerOptions = Omit<ControllerOptions, 'apiVersion' | 'kind'>;
 
-export class ResourceClaimController {
-  private readonly applier: ObjectApplier;
-
+export class ResourceClaimController extends Controller {
   constructor(opts: ResourceClaimControllerOptions) {
-    this.applier = opts.applier;
+    super({ ...opts, apiVersion: RESOURCE_CLAIM_API_VERSION, kind: 'ResourceClaim' });
   }
 
-  async reconcile(claim: ResourceClaim): Promise<ReconcileResult> {
+  async reconcile(req: ReconcileRequest): Promise<ReconcileOutcome> {
+    const claim = await this.applier.get(
+      RESOURCE_CLAIM_API_VERSION, 'ResourceClaim', req.namespace, req.name,
+    ) as ResourceClaim | null;
+    if (!claim) return { reason: `${req.namespace}/${req.name}: not found (likely deleted)` };
+
     const { name, namespace, uid } = claim.metadata;
     const key = `${namespace}/${name}`;
 
@@ -62,7 +66,7 @@ export class ResourceClaimController {
 
     try {
       const ownerRef = uid
-        ? [{ apiVersion: 'distributed-core.dev/v1alpha1', kind: 'ResourceClaim', name, uid, controller: true, blockOwnerDeletion: true }]
+        ? [{ apiVersion: RESOURCE_CLAIM_API_VERSION, kind: 'ResourceClaim', name, uid, controller: true, blockOwnerDeletion: true }]
         : [];
 
       await this.provision(claim, namespace, ownerRef);

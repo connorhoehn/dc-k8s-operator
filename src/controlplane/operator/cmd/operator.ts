@@ -15,6 +15,7 @@ import { PolicyExecutionController } from '../../k8s/policy/PolicyExecutionContr
 import { RunbookIndex, RunbookController } from '../../k8s/runbook/RunbookController.js';
 import { RunbookExecutionController } from '../../k8s/runbook/RunbookExecutionController.js';
 import { ScalingPolicyController } from '../../k8s/scaling/ScalingPolicyController.js';
+import { ResourceClaimController } from '../../k8s/resources/ResourceClaimController.js';
 import { wireInformer } from '../../k8s/operator/KubeInformer.js';
 import { OperatorMetricsServer } from '../../../operator/OperatorMetricsServer.js';
 
@@ -94,6 +95,7 @@ export async function buildManager(config: OperatorConfig): Promise<ManagerBundl
     runbook:           new RunbookController({ name: 'runbook', applier }, runbookIndex),
     runbookExecution:  new RunbookExecutionController({ name: 'runbook-execution', applier, index: runbookIndex, recorder }),
     scalingPolicy:     new ScalingPolicyController({ name: 'scaling-policy', applier }),
+    resourceClaim:     new ResourceClaimController({ name: 'resource-claim', applier }),
   };
 
   for (const ctrl of Object.values(controllers)) {
@@ -112,6 +114,7 @@ export async function buildManager(config: OperatorConfig): Promise<ManagerBundl
     wireInformer(kc, controllers.runbook,          'Runbook',          ns),
     wireInformer(kc, controllers.runbookExecution, 'RunbookExecution', ns),
     wireInformer(kc, controllers.scalingPolicy,    'ScalingPolicy',    ns),
+    wireInformer(kc, controllers.resourceClaim,    'ResourceClaim',    ns),
   ];
 
   const metricsServer = new OperatorMetricsServer({ port: config.metricsPort });
