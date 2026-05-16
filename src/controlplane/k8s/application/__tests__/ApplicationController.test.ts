@@ -254,4 +254,58 @@ describe('ApplicationController', () => {
     const ns = applier.applied.find((o: K8sObject) => o.kind === 'Namespace');
     expect((ns?.metadata as { labels?: Record<string, string> }).labels?.['distributed-core.dev/owner']).toBe('team-platform');
   });
+
+  test('handleDeletion with spec.workloads undefined removes finalizer without error', async () => {
+    const app: Application = {
+      apiVersion: 'distributed-core.dev/v1alpha1',
+      kind: 'Application',
+      metadata: {
+        name: 'bare-delete',
+        namespace: 'default',
+        deletionTimestamp: new Date().toISOString(),
+        finalizers: ['distributed-core.dev/application-protection'],
+      },
+      spec: {},  // no spec.workloads — exercises the ?? [] fallback
+    };
+    applier.seed(app);
+
+    const outcome = await controller.reconcile({
+      apiVersion: 'distributed-core.dev/v1alpha1',
+      kind: 'Application',
+      namespace: 'default',
+      name: 'bare-delete',
+    });
+
+    expect(outcome.reason).toContain('finalizer removed');
+    expect(applier.deleted.filter((d) => d.kind === 'Workload')).toHaveLength(0);
+  });
+
+  test('handleDeletion when delete() throws still removes finalizer (catch is a no-op)', async () => {
+    const app: Application = {
+      apiVersion: 'distributed-core.dev/v1alpha1',
+      kind: 'Application',
+      metadata: {
+        name: 'throw-delete',
+        namespace: 'default',
+        deletionTimestamp: new Date().toISOString(),
+        finalizers: ['distributed-core.dev/application-protection'],
+      },
+      spec: { workloads: ['wl-gone'] },
+    };
+    applier.seed(app);
+    const originalDelete = applier.delete.bind(applier);
+    applier.delete = async (av: string, k: string, ns: string, n: string) => {
+      if (k === 'Workload') throw new Error('already deleted');
+      return originalDelete(av, k, ns, n);
+    };
+
+    const outcome = await controller.reconcile({
+      apiVersion: 'distributed-core.dev/v1alpha1',
+      kind: 'Application',
+      namespace: 'default',
+      name: 'throw-delete',
+    });
+
+    expect(outcome.reason).toContain('finalizer removed');
+  });
 });
