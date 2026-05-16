@@ -104,6 +104,37 @@ describe('RunbookExecutionController', () => {
       });
     }
 
+    test('Scale step transitions to Failed when targetRef.name is missing', async () => {
+      setRunbook([{ type: 'Scale', name: 'scale-bad', targetRef: {}, replicas: 3 }]);
+      applier.seed(makeExecution('exec-scale-notarget'));
+
+      const outcome = await controller.reconcile(REQ('exec-scale-notarget'));
+
+      expect(outcome.reason).toContain('failed');
+      const failedPatch = applier.applied.find(
+        (o: K8sObject) =>
+          o.kind === 'RunbookExecution' &&
+          (o as { status?: { phase?: string } }).status?.phase === 'Failed',
+      );
+      expect(failedPatch).toBeDefined();
+    });
+
+    test('Scale step transitions to Failed when Workload does not exist', async () => {
+      setRunbook([{ type: 'Scale', name: 'scale-nowl', targetRef: { name: 'ghost' }, replicas: 2 }]);
+      applier.seed(makeExecution('exec-scale-nowl'));
+      // Workload 'ghost' is not seeded → applier.get returns null.
+
+      const outcome = await controller.reconcile(REQ('exec-scale-nowl'));
+
+      expect(outcome.reason).toContain('failed');
+      const failedPatch = applier.applied.find(
+        (o: K8sObject) =>
+          o.kind === 'RunbookExecution' &&
+          (o as { status?: { phase?: string } }).status?.phase === 'Failed',
+      );
+      expect(failedPatch).toBeDefined();
+    });
+
     test('Scale step patches Workload.spec.replicas', async () => {
       setRunbook([{ type: 'Scale', name: 'scale-up', targetRef: { name: 'my-app' }, replicas: 3 }]);
       applier.seed({
