@@ -76,4 +76,12 @@ describe('CronJobGenerator', () => {
     const result = buildCronJob(wl);
     expect(result.metadata.labels?.['distributed-core.dev/generation']).toBeUndefined();
   });
+
+  test('ownerReference uid is empty string when workload uid is absent (uid = "" default)', () => {
+    const wl = makeWorkload();
+    wl.metadata.uid = undefined as unknown as string;
+    const result = buildCronJob(wl);
+    const ownerRef = (result.metadata.ownerReferences as unknown as Array<Record<string, unknown>>)?.[0];
+    expect(ownerRef?.['uid']).toBe('');
+  });
 });

@@ -113,4 +113,13 @@ describe('HpaBuilder', () => {
     const hpa = buildHpa(policy, 'Deployment');
     expect(hpa.metadata.namespace).toBe('default');
   });
+
+  test('behavior.scaleDown.policies is undefined when policies array is empty (length===0 branch)', () => {
+    const policy = makePolicy({
+      scaleDown: { stabilizationWindowSeconds: 300, policies: [] },
+    });
+    const hpa = buildHpa(policy, 'Deployment');
+    const behavior = hpa.spec.behavior as { scaleDown?: { policies?: unknown } };
+    expect(behavior?.scaleDown?.policies).toBeUndefined();
+  });
 });

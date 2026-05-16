@@ -139,4 +139,15 @@ describe('ScalingPolicyReconciler', () => {
     const hpa = applier.applied[0] as { spec: { behavior: { scaleDown: { stabilizationWindowSeconds: number } } } };
     expect(hpa.spec.behavior?.scaleDown?.stabilizationWindowSeconds).toBe(300);
   });
+
+  test('uses "default" namespace when policy.metadata.namespace is undefined (?? "default" branch)', async () => {
+    const applier = makeApplier();
+    const reconciler = new ScalingPolicyReconciler(applier, makeResolver());
+    const policy = makePolicy();
+    policy.metadata.namespace = undefined as unknown as string;
+    await reconciler.reconcile(policy);
+    // Status patch (applied[1]) metadata.namespace should be 'default', not undefined.
+    const patch = applier.applied[1] as { metadata: { namespace: string } };
+    expect(patch.metadata.namespace).toBe('default');
+  });
 });

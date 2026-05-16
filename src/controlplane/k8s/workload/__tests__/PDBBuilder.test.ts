@@ -65,4 +65,12 @@ describe('PDBBuilder', () => {
     const result = buildPDB(makeWorkload({ minAvailable: 1 }));
     expect(result!.metadata.labels!['app.kubernetes.io/managed-by']).toBe('distributed-core-operator');
   });
+
+  test('ownerReference uid is empty string when workload uid is absent (uid = "" default)', () => {
+    const wl = makeWorkload({ minAvailable: 1 });
+    wl.metadata.uid = undefined as unknown as string;
+    const result = buildPDB(wl)!;
+    const ownerRef = (result.metadata.ownerReferences as unknown as Array<Record<string, unknown>>)?.[0];
+    expect(ownerRef?.['uid']).toBe('');
+  });
 });
