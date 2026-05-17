@@ -88,7 +88,7 @@ export function createControllers(
     runbook:           new RunbookController({ name: 'runbook', applier }, runbookIndex),
     runbookExecution:  new RunbookExecutionController({ name: 'runbook-execution', applier, index: runbookIndex, recorder }),
     scalingPolicy:     new ScalingPolicyController({ name: 'scaling-policy', applier }),
-    resourceClaim:     new ResourceClaimController({ name: 'resource-claim', applier, recorder }),
+    resourceClaim:     new ResourceClaimController({ name: 'resource-claim', applier, recorder, emitter }),
   };
 }
 

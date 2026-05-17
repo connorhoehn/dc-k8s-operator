@@ -16,6 +16,7 @@
 
 import { Controller, ControllerOptions, ReconcileRequest, ReconcileOutcome } from '../operator/Controller';
 import { EventRecorder } from '../operator/EventRecorder';
+import { CrdMetricEmitter } from '../metrics/CrdMetricEmitter';
 import { isDeletionPending } from '../operator/Finalizers';
 import { handleDrain } from './ResourceClaimDrain';
 import type { K8sObject, OwnerReference } from '../workload/types';
@@ -49,34 +50,43 @@ export interface ResourceClaim {
 
 export type ResourceClaimControllerOptions = Omit<ControllerOptions, 'apiVersion' | 'kind'> & {
   recorder: EventRecorder;
+  emitter?: CrdMetricEmitter;
 };
 
 export class ResourceClaimController extends Controller {
   private readonly recorder: EventRecorder;
+  private readonly emitter?: CrdMetricEmitter;
 
   constructor(opts: ResourceClaimControllerOptions) {
     super({ ...opts, apiVersion: RESOURCE_CLAIM_API_VERSION, kind: 'ResourceClaim' });
     this.recorder = opts.recorder;
+    this.emitter = opts.emitter;
   }
 
   async reconcile(req: ReconcileRequest): Promise<ReconcileOutcome> {
     const claim = await this.applier.get(
       RESOURCE_CLAIM_API_VERSION, 'ResourceClaim', req.namespace, req.name,
     ) as ResourceClaim | null;
-    if (!claim) return { reason: `${req.namespace}/${req.name}: not found (likely deleted)` };
+    if (!claim) {
+      this.emitter?.clearResourceClaim(req.name, req.namespace);
+      return { reason: `${req.namespace}/${req.name}: not found (likely deleted)` };
+    }
 
     const { name, namespace, uid } = claim.metadata;
     const key = `${namespace}/${name}`;
 
     const drain = await handleDrain(this.applier, this.recorder, claim as K8sObject & { spec?: { consumers?: Array<{ name: string; namespace?: string }> } });
     if (drain.blocked) {
+      this.emitter?.onResourceClaim({ name, namespace, phase: 'Released' });
       return { requeueAfterMs: 5_000, reason: `${key}: drain pending — waiting for consumers: ${drain.consumers.join(', ')}` };
     }
     if (isDeletionPending(claim as K8sObject)) {
+      this.emitter?.onResourceClaim({ name, namespace, phase: 'Released' });
       return { reason: `${key}: finalizer removed, deletion proceeding` };
     }
 
     if (claim.metadata.annotations?.['distributed-core.dev/delete-requested'] === 'true') {
+      this.emitter?.onResourceClaim({ name, namespace, phase: 'Released' });
       return { reason: `${key}: delete-requested` };
     }
 
@@ -87,10 +97,12 @@ export class ResourceClaimController extends Controller {
 
       await this.provision(claim, namespace, ownerRef);
       await this.patchStatus(claim, 'Bound', this.connectionString(claim, namespace), 'True', 'Provisioned', `${claim.spec.type} provisioned`);
+      this.emitter?.onResourceClaim({ name, namespace, phase: 'Bound' });
       return { reason: `${key}: provisioned ${claim.spec.type}` };
     } catch (err) {
       const msg = (err as Error).message;
       await this.patchStatus(claim, 'Pending', undefined, 'False', 'ProvisionFailed', msg);
+      this.emitter?.onResourceClaim({ name, namespace, phase: 'Pending' });
       return { requeueAfterMs: 15_000, reason: `${key}: provision failed — ${msg}` };
     }
   }

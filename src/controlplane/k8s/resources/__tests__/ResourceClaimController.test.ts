@@ -1,5 +1,7 @@
-import { describe, test, expect, beforeEach } from '@jest/globals';
+import { describe, test, expect, beforeEach, jest } from '@jest/globals';
 import { ResourceClaimController, type ResourceClaim } from '../ResourceClaimController';
+import { CrdMetricEmitter } from '../../metrics/CrdMetricEmitter';
+import { MetricsRegistry } from 'distributed-core';
 import { EventRecorder } from '../../operator/EventRecorder';
 import { FINALIZER } from '../../operator/Finalizers';
 import type { ReconcileRequest } from '../../operator/Controller';
@@ -242,6 +244,94 @@ describe('ResourceClaimController', () => {
 
       expect(result.reason).toContain('provisioned redis');
       expect(result.requeueAfterMs).toBeUndefined();
+    });
+  });
+
+  describe('CrdMetricEmitter integration', () => {
+    let emitter: CrdMetricEmitter;
+    let onClaimSpy: jest.SpiedFunction<CrdMetricEmitter['onResourceClaim']>;
+    let clearClaimSpy: jest.SpiedFunction<CrdMetricEmitter['clearResourceClaim']>;
+    let emittingCtrl: ResourceClaimController;
+
+    beforeEach(() => {
+      emitter = new CrdMetricEmitter(new MetricsRegistry('test', { namespace: 'dcore' }));
+      onClaimSpy = jest.spyOn(emitter, 'onResourceClaim');
+      clearClaimSpy = jest.spyOn(emitter, 'clearResourceClaim');
+      emittingCtrl = new ResourceClaimController({ name: 'resource-claim', applier, recorder, emitter });
+    });
+
+    test('emits phase=Bound on successful provision', async () => {
+      applier.seed(makeClaim('redis'));
+      await emittingCtrl.reconcile(makeReq());
+      expect(onClaimSpy).toHaveBeenCalledWith({ name: 'my-cache', namespace: 'app-ns', phase: 'Bound' });
+    });
+
+    test('emits phase=Pending when provision throws', async () => {
+      applier.seed(makeClaim('redis'));
+      const original = applier.apply.bind(applier);
+      applier.apply = async (obj: K8sObject) => {
+        if (obj.kind === 'StatefulSet') throw new Error('boom');
+        return original(obj);
+      };
+      await emittingCtrl.reconcile(makeReq());
+      expect(onClaimSpy).toHaveBeenCalledWith({ name: 'my-cache', namespace: 'app-ns', phase: 'Pending' });
+    });
+
+    test('emits phase=Released when drain is blocked by an attached consumer', async () => {
+      applier.seed({
+        apiVersion: 'distributed-core.dev/v1alpha1',
+        kind: 'Workload',
+        metadata: { name: 'web-api', namespace: 'app-ns' },
+        spec: {},
+      });
+      applier.seed({
+        ...makeClaim('redis'),
+        metadata: {
+          name: 'my-cache', namespace: 'app-ns', uid: 'u1', generation: 1,
+          deletionTimestamp: '2026-05-17T09:00:00Z',
+          finalizers: [FINALIZER.RESOURCE_CLAIM],
+        },
+        spec: { workload: 'web-api', type: 'redis', consumers: [{ name: 'web-api' }] } as ResourceClaim['spec'],
+      } as ResourceClaim);
+      await emittingCtrl.reconcile(makeReq());
+      expect(onClaimSpy).toHaveBeenCalledWith({ name: 'my-cache', namespace: 'app-ns', phase: 'Released' });
+    });
+
+    test('emits phase=Released when isDeletionPending and drain not blocked', async () => {
+      applier.seed({
+        ...makeClaim('redis'),
+        metadata: {
+          name: 'my-cache', namespace: 'app-ns', uid: 'u1', generation: 1,
+          deletionTimestamp: '2026-05-17T09:00:00Z',
+          finalizers: [FINALIZER.RESOURCE_CLAIM],
+        },
+      } as ResourceClaim);
+      await emittingCtrl.reconcile(makeReq());
+      expect(onClaimSpy).toHaveBeenCalledWith({ name: 'my-cache', namespace: 'app-ns', phase: 'Released' });
+    });
+
+    test('emits phase=Released when delete-requested annotation is set', async () => {
+      applier.seed({
+        ...makeClaim('redis'),
+        metadata: {
+          name: 'my-cache', namespace: 'app-ns', uid: 'u1', generation: 1,
+          annotations: { 'distributed-core.dev/delete-requested': 'true' },
+        },
+      });
+      await emittingCtrl.reconcile(makeReq());
+      expect(onClaimSpy).toHaveBeenCalledWith({ name: 'my-cache', namespace: 'app-ns', phase: 'Released' });
+    });
+
+    test('clears gauges when claim is absent from store', async () => {
+      await emittingCtrl.reconcile(makeReq());
+      expect(clearClaimSpy).toHaveBeenCalledWith('my-cache', 'app-ns');
+      expect(onClaimSpy).not.toHaveBeenCalled();
+    });
+
+    test('emitter is optional — controller works without it', async () => {
+      applier.seed(makeClaim('redis'));
+      const result = await ctrl.reconcile(makeReq());
+      expect(result.reason).toContain('provisioned redis');
     });
   });
 });
