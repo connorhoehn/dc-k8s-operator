@@ -92,19 +92,17 @@ export class ScalingPolicyController extends Controller {
         apiVersion: SCALING_POLICY_API_VERSION,
         kind: 'ScalingPolicy',
         metadata: { name: policy.metadata.name, namespace: policy.metadata.namespace },
-        spec: {
-          status: {
-            observedGeneration: policy.metadata.generation,
-            conditions: [
-              {
-                type: 'Ready',
-                status,
-                reason,
-                message,
-                lastTransitionTime: new Date().toISOString(),
-              },
-            ],
-          },
+        status: {
+          observedGeneration: policy.metadata.generation,
+          conditions: [
+            {
+              type: 'Ready',
+              status,
+              reason,
+              message,
+              lastTransitionTime: new Date().toISOString(),
+            },
+          ],
         },
       });
     } catch { /* best-effort */ }

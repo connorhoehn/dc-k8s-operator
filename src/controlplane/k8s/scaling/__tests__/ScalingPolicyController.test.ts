@@ -55,8 +55,8 @@ describe('ScalingPolicyController', () => {
     const readyPatch = applier.applied.find(
       (o: K8sObject) =>
         o.kind === 'ScalingPolicy' &&
-        (o.spec as { status?: { conditions?: Array<{ type: string; status: string }> } })
-          ?.status?.conditions?.some((c) => c.type === 'Ready' && c.status === 'True'),
+        (o as { status?: { conditions?: Array<{ type: string; status: string }> } })
+          .status?.conditions?.some((c) => c.type === 'Ready' && c.status === 'True'),
     );
     expect(readyPatch).toBeDefined();
   });
@@ -71,8 +71,8 @@ describe('ScalingPolicyController', () => {
     const failPatch = applier.applied.find(
       (o: K8sObject) =>
         o.kind === 'ScalingPolicy' &&
-        (o.spec as { status?: { conditions?: Array<{ type: string; status: string }> } })
-          ?.status?.conditions?.some((c) => c.type === 'Ready' && c.status === 'False'),
+        (o as { status?: { conditions?: Array<{ type: string; status: string }> } })
+          .status?.conditions?.some((c) => c.type === 'Ready' && c.status === 'False'),
     );
     expect(failPatch).toBeDefined();
   });
@@ -90,8 +90,8 @@ describe('ScalingPolicyController', () => {
     const readyPatch = applier.applied.find(
       (o: K8sObject) =>
         o.kind === 'ScalingPolicy' &&
-        (o.spec as { status?: { conditions?: Array<{ type: string; status: string }> } })
-          ?.status?.conditions?.some((c) => c.type === 'Ready' && c.status === 'True'),
+        (o as { status?: { conditions?: Array<{ type: string; status: string }> } })
+          .status?.conditions?.some((c) => c.type === 'Ready' && c.status === 'True'),
     );
     expect(readyPatch).toBeDefined();
   });
@@ -155,8 +155,8 @@ describe('ScalingPolicyController', () => {
     const failPatch = applier.applied.find(
       (o: K8sObject) =>
         o.kind === 'ScalingPolicy' &&
-        (o.spec as { status?: { conditions?: Array<{ type: string; status: string }> } })
-          ?.status?.conditions?.some((c) => c.type === 'Ready' && c.status === 'False'),
+        (o as { status?: { conditions?: Array<{ type: string; status: string }> } })
+          .status?.conditions?.some((c) => c.type === 'Ready' && c.status === 'False'),
     );
     expect(failPatch).toBeDefined();
   });
