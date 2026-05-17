@@ -1,5 +1,7 @@
-import { describe, test, expect, beforeEach } from '@jest/globals';
+import { describe, test, expect, beforeEach, jest } from '@jest/globals';
 import { WorkloadController } from '../WorkloadController';
+import { CrdMetricEmitter } from '../../metrics/CrdMetricEmitter';
+import { MetricsRegistry } from 'distributed-core';
 import { InMemoryObjectApplier } from '../../operator/__tests__/testHelpers';
 import type { K8sObject, Workload } from '../types';
 
@@ -144,5 +146,59 @@ describe('WorkloadController', () => {
 
     expect(outcome.requeueAfterMs).toBe(15_000);
     expect(outcome.reason).toContain('raw string error');
+  });
+
+  describe('CrdMetricEmitter integration', () => {
+    let emitter: CrdMetricEmitter;
+    let onWorkloadSpy: jest.SpiedFunction<CrdMetricEmitter['onWorkload']>;
+    let clearWorkloadSpy: jest.SpiedFunction<CrdMetricEmitter['clearWorkload']>;
+    let emittingController: WorkloadController;
+
+    beforeEach(() => {
+      emitter = new CrdMetricEmitter(new MetricsRegistry('test', { namespace: 'dcore' }));
+      onWorkloadSpy = jest.spyOn(emitter, 'onWorkload');
+      clearWorkloadSpy = jest.spyOn(emitter, 'clearWorkload');
+      emittingController = new WorkloadController({ name: 'workload', applier, emitter });
+    });
+
+    test('emits phase=Running on successful reconcile', async () => {
+      applier.seed(makeWorkload('emit-ok'));
+      await emittingController.reconcile(REQ('emit-ok'));
+      expect(onWorkloadSpy).toHaveBeenCalledWith({ name: 'emit-ok', namespace: 'default', phase: 'Running' });
+    });
+
+    test('emits phase=Failed when reconcile throws', async () => {
+      applier.seed(makeWorkload('emit-fail'));
+      const originalApply = applier.apply.bind(applier);
+      applier.apply = async (obj: K8sObject) => {
+        if (obj.kind === 'Deployment') throw new Error('boom');
+        return originalApply(obj);
+      };
+      await emittingController.reconcile(REQ('emit-fail'));
+      expect(onWorkloadSpy).toHaveBeenCalledWith({ name: 'emit-fail', namespace: 'default', phase: 'Failed' });
+    });
+
+    test('emits phase=Terminating when Workload has deletionTimestamp', async () => {
+      const deletingWorkload: Workload = {
+        ...makeWorkload('emit-term'),
+        metadata: { ...makeWorkload('emit-term').metadata, deletionTimestamp: '2026-05-17T09:00:00Z' },
+      };
+      applier.seed(deletingWorkload);
+      await emittingController.reconcile(REQ('emit-term'));
+      expect(onWorkloadSpy).toHaveBeenCalledWith({ name: 'emit-term', namespace: 'default', phase: 'Terminating' });
+    });
+
+    test('clears gauges when Workload is absent (deleted)', async () => {
+      await emittingController.reconcile(REQ('emit-gone'));
+      expect(clearWorkloadSpy).toHaveBeenCalledWith('emit-gone', 'default');
+      expect(onWorkloadSpy).not.toHaveBeenCalled();
+    });
+
+    test('emitter is optional — controller behaves identically when omitted', async () => {
+      // The default `controller` (built in the outer beforeEach) has no emitter.
+      applier.seed(makeWorkload('no-emitter'));
+      const outcome = await controller.reconcile(REQ('no-emitter'));
+      expect(outcome.reason).toContain('Deployment');
+    });
   });
 });

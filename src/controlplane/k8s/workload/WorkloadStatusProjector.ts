@@ -5,7 +5,21 @@
 // Separating the projection logic allows independent testing without a full
 // reconcile cycle.
 
-import type { ObjectApplier, K8sObject } from './types';
+import type { ObjectApplier, K8sObject, Workload } from './types';
+
+// Coarse phase the operator can derive at reconcile time without an extra
+// child-status round-trip. Maps to CrdMetricEmitter.WORKLOAD_PHASES.
+// 'Pending' and 'Degraded' require live availableReplicas and are produced
+// by a follow-up that wires this projector into the reconcile loop.
+export type CoarseWorkloadPhase = 'Running' | 'Failed' | 'Terminating';
+
+export function deriveWorkloadPhase(
+  workload: Pick<Workload, 'metadata'>,
+  reconcileSucceeded: boolean,
+): CoarseWorkloadPhase {
+  if (workload.metadata.deletionTimestamp) return 'Terminating';
+  return reconcileSucceeded ? 'Running' : 'Failed';
+}
 
 const WORKLOAD_API_VERSION = 'distributed-core.dev/v1alpha1';
 

@@ -1,6 +1,26 @@
 import { describe, test, expect, beforeEach } from '@jest/globals';
-import { WorkloadStatusProjector } from '../WorkloadStatusProjector';
+import { WorkloadStatusProjector, deriveWorkloadPhase } from '../WorkloadStatusProjector';
 import { InMemoryObjectApplier } from '../../operator/__tests__/testHelpers';
+import type { Workload } from '../types';
+
+describe('deriveWorkloadPhase', () => {
+  function meta(extra: Partial<Workload['metadata']> = {}): Pick<Workload, 'metadata'> {
+    return { metadata: { name: 'wl', namespace: 'default', ...extra } };
+  }
+
+  test('Terminating when deletionTimestamp is set, regardless of success flag', () => {
+    expect(deriveWorkloadPhase(meta({ deletionTimestamp: '2026-05-17T09:00:00Z' }), true)).toBe('Terminating');
+    expect(deriveWorkloadPhase(meta({ deletionTimestamp: '2026-05-17T09:00:00Z' }), false)).toBe('Terminating');
+  });
+
+  test('Running when reconcile succeeded and no deletionTimestamp', () => {
+    expect(deriveWorkloadPhase(meta(), true)).toBe('Running');
+  });
+
+  test('Failed when reconcile failed and no deletionTimestamp', () => {
+    expect(deriveWorkloadPhase(meta(), false)).toBe('Failed');
+  });
+});
 
 describe('WorkloadStatusProjector', () => {
   let applier: InMemoryObjectApplier;

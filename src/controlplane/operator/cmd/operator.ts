@@ -18,6 +18,7 @@ import { ScalingPolicyController } from '../../k8s/scaling/ScalingPolicyControll
 import { ResourceClaimController } from '../../k8s/resources/ResourceClaimController.js';
 import { Controller } from '../../k8s/operator/Controller.js';
 import { wireInformer } from '../../k8s/operator/KubeInformer.js';
+import { CrdMetricEmitter } from '../../k8s/metrics/CrdMetricEmitter.js';
 import { OperatorMetricsServer } from '../../../operator/OperatorMetricsServer.js';
 import { HealthServer } from '../HealthServer.js';
 import type { ObjectApplier } from '../../k8s/workload/types.js';
@@ -73,11 +74,12 @@ export interface ManagerBundle {
 export function createControllers(
   applier: ObjectApplier,
   recorder: EventRecorder,
+  emitter?: CrdMetricEmitter,
 ): Record<string, Controller> {
   const policyCache = new PolicyCache();
   const runbookIndex = new RunbookIndex();
   return {
-    workload:          new WorkloadController({ name: 'workload', applier }),
+    workload:          new WorkloadController({ name: 'workload', applier, emitter }),
     application:       new ApplicationController({ name: 'application', applier }),
     alertRule:         new AlertRuleController({ name: 'alert-rule', applier, metricsReader: noopMetricsReader, recorder }),
     anomalyRule:       new AnomalyRuleController({ name: 'anomaly-rule', applier, series: noopMetricsSeries, recorder }),
@@ -108,7 +110,9 @@ export async function buildManager(config: OperatorConfig): Promise<ManagerBundl
   });
 
   const ns = config.namespace;
-  const controllers = createControllers(applier, recorder);
+  const metricsServer = new OperatorMetricsServer({ port: config.metricsPort });
+  const crdMetricEmitter = new CrdMetricEmitter(metricsServer.getRegistry());
+  const controllers = createControllers(applier, recorder, crdMetricEmitter);
 
   for (const ctrl of Object.values(controllers)) {
     mgr.add(ctrl);
@@ -129,7 +133,6 @@ export async function buildManager(config: OperatorConfig): Promise<ManagerBundl
     wireInformer(kc, controllers.resourceClaim,    'ResourceClaim',    ns),
   ];
 
-  const metricsServer = new OperatorMetricsServer({ port: config.metricsPort });
   for (const ctrl of Object.values(controllers)) {
     metricsServer.registerController(ctrl);
   }

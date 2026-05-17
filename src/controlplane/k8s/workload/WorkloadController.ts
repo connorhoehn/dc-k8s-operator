@@ -8,18 +8,25 @@
 //   - Requeue-after on partial failure
 
 import { Controller, ControllerOptions, ReconcileRequest, ReconcileOutcome } from '../operator/Controller';
+import { CrdMetricEmitter } from '../metrics/CrdMetricEmitter';
 import { buildDeployment } from './DeploymentGenerator';
 import { buildStatefulSet } from './StatefulSetGenerator';
+import { deriveWorkloadPhase } from './WorkloadStatusProjector';
 import type { K8sObject, OwnerReference, Workload } from './types';
 
 const WORKLOAD_API_VERSION = 'distributed-core.dev/v1alpha1';
 const FIELD_MANAGER = 'distributed-core-operator';
 
-export type WorkloadControllerOptions = Omit<ControllerOptions, 'apiVersion' | 'kind'>;
+export type WorkloadControllerOptions = Omit<ControllerOptions, 'apiVersion' | 'kind'> & {
+  emitter?: CrdMetricEmitter;
+};
 
 export class WorkloadController extends Controller {
+  private readonly emitter?: CrdMetricEmitter;
+
   constructor(opts: WorkloadControllerOptions) {
     super({ ...opts, apiVersion: WORKLOAD_API_VERSION, kind: 'Workload' });
+    this.emitter = opts.emitter;
   }
 
   async reconcile(req: ReconcileRequest): Promise<ReconcileOutcome> {
@@ -27,6 +34,7 @@ export class WorkloadController extends Controller {
     const workload = await this.applier.get(WORKLOAD_API_VERSION, 'Workload', req.namespace, req.name) as Workload | null;
 
     if (!workload) {
+      this.emitter?.clearWorkload(req.name, req.namespace);
       return { reason: `${key}: not found (likely deleted)` };
     }
 
@@ -56,6 +64,8 @@ export class WorkloadController extends Controller {
       // Patch status with child reference and Ready=True.
       await this.patchStatus(workload, childObj, generation, 'True', 'Reconciled', `${childObj.kind} applied`);
 
+      this.emitter?.onWorkload({ name, namespace, phase: deriveWorkloadPhase(workload, true) });
+
       return {
         reason: `${key}: applied ${childObj.kind} + Service`,
         requeueAfterMs: 30_000,   // periodic sync to pick up Deployment condition changes
@@ -63,6 +73,7 @@ export class WorkloadController extends Controller {
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       await this.patchStatus(workload, null, generation, 'False', 'ReconcileFailed', msg);
+      this.emitter?.onWorkload({ name, namespace, phase: deriveWorkloadPhase(workload, false) });
       return { reason: `${key}: reconcile failed — ${msg}`, requeueAfterMs: 15_000 };
     }
   }
