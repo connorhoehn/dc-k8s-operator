@@ -81,7 +81,7 @@ export function createControllers(
   return {
     workload:          new WorkloadController({ name: 'workload', applier, emitter }),
     application:       new ApplicationController({ name: 'application', applier }),
-    alertRule:         new AlertRuleController({ name: 'alert-rule', applier, metricsReader: noopMetricsReader, recorder }),
+    alertRule:         new AlertRuleController({ name: 'alert-rule', applier, metricsReader: noopMetricsReader, recorder, emitter }),
     anomalyRule:       new AnomalyRuleController({ name: 'anomaly-rule', applier, series: noopMetricsSeries, recorder }),
     policy:            new PolicyController({ name: 'policy', applier }, policyCache),
     policyExecution:   new PolicyExecutionController({ name: 'policy-execution', applier }, policyCache),

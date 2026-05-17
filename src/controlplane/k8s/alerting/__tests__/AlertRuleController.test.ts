@@ -2,6 +2,8 @@ import { describe, test, expect, beforeEach, jest } from '@jest/globals';
 import { AlertRuleController, MetricsReader } from '../AlertRuleController';
 import { InMemoryObjectApplier } from '../../operator/__tests__/testHelpers';
 import { EventRecorder } from '../../operator/EventRecorder';
+import { CrdMetricEmitter } from '../../metrics/CrdMetricEmitter';
+import { MetricsRegistry } from 'distributed-core';
 import type { K8sObject } from '../../workload/types';
 
 class FakeMetricsReader implements MetricsReader {
@@ -542,5 +544,110 @@ describe('AlertRuleController', () => {
       (o: K8sObject) => o.kind === 'Event' && (o as { spec: { reason: string } }).spec.reason === 'AlertFiring'
     );
     expect(firingEvents).toHaveLength(0);
+  });
+
+  describe('CrdMetricEmitter integration', () => {
+    let emitter: CrdMetricEmitter;
+    let onAlertRuleSpy: jest.SpiedFunction<CrdMetricEmitter['onAlertRule']>;
+    let clearAlertRuleSpy: jest.SpiedFunction<CrdMetricEmitter['clearAlertRule']>;
+    let emittingController: AlertRuleController;
+
+    beforeEach(() => {
+      emitter = new CrdMetricEmitter(new MetricsRegistry('test', { namespace: 'dcore' }));
+      onAlertRuleSpy = jest.spyOn(emitter, 'onAlertRule');
+      clearAlertRuleSpy = jest.spyOn(emitter, 'clearAlertRule');
+      emittingController = new AlertRuleController({
+        name: 'alertrule',
+        applier,
+        metricsReader,
+        recorder,
+        evalIntervalMs: 10_000,
+        emitter,
+      });
+    });
+
+    test('emits active=true with spec.severity when threshold breached and rule fires', async () => {
+      applier.seed({
+        apiVersion: 'distributed-core.dev/v1alpha1',
+        kind: 'AlertRule',
+        metadata: { name: 'cpu-fire', namespace: 'default', uid: 'rule-fire' },
+        spec: { metric: 'cpu_usage', operator: '>', threshold: 80, duration: '0s', severity: 'critical' },
+      });
+      metricsReader.setValue('cpu_usage', 95);
+
+      await emittingController.reconcile({
+        apiVersion: 'distributed-core.dev/v1alpha1', kind: 'AlertRule', namespace: 'default', name: 'cpu-fire',
+      });
+
+      expect(onAlertRuleSpy).toHaveBeenCalledWith({
+        name: 'cpu-fire', namespace: 'default', severity: 'critical', active: true,
+      });
+    });
+
+    test('emits active=false when previously-firing rule resolves', async () => {
+      applier.seed({
+        apiVersion: 'distributed-core.dev/v1alpha1',
+        kind: 'AlertRule',
+        metadata: { name: 'cpu-resolve', namespace: 'default', uid: 'rule-resolve' },
+        spec: { metric: 'cpu_usage', operator: '>', threshold: 80, duration: '0s', severity: 'warning' },
+        status: { state: 'Firing' },
+      });
+      metricsReader.setValue('cpu_usage', 10);
+
+      await emittingController.reconcile({
+        apiVersion: 'distributed-core.dev/v1alpha1', kind: 'AlertRule', namespace: 'default', name: 'cpu-resolve',
+      });
+
+      expect(onAlertRuleSpy).toHaveBeenCalledWith({
+        name: 'cpu-resolve', namespace: 'default', severity: 'warning', active: false,
+      });
+    });
+
+    test('defaults severity to "unknown" when spec.severity is absent', async () => {
+      applier.seed({
+        apiVersion: 'distributed-core.dev/v1alpha1',
+        kind: 'AlertRule',
+        metadata: { name: 'no-sev', namespace: 'default' },
+        spec: { metric: 'cpu_usage', operator: '>', threshold: 80, duration: '0s' },
+      });
+      metricsReader.setValue('cpu_usage', 95);
+
+      await emittingController.reconcile({
+        apiVersion: 'distributed-core.dev/v1alpha1', kind: 'AlertRule', namespace: 'default', name: 'no-sev',
+      });
+
+      expect(onAlertRuleSpy).toHaveBeenCalledWith({
+        name: 'no-sev', namespace: 'default', severity: 'unknown', active: true,
+      });
+    });
+
+    test('clears gauge with last-emitted severity when rule is deleted', async () => {
+      // First reconcile to record severity, then delete and re-reconcile.
+      applier.seed({
+        apiVersion: 'distributed-core.dev/v1alpha1',
+        kind: 'AlertRule',
+        metadata: { name: 'gone', namespace: 'default' },
+        spec: { metric: 'cpu_usage', operator: '>', threshold: 80, duration: '0s', severity: 'info' },
+      });
+      metricsReader.setValue('cpu_usage', 95);
+      await emittingController.reconcile({
+        apiVersion: 'distributed-core.dev/v1alpha1', kind: 'AlertRule', namespace: 'default', name: 'gone',
+      });
+      await applier.delete('distributed-core.dev/v1alpha1', 'AlertRule', 'default', 'gone');
+
+      await emittingController.reconcile({
+        apiVersion: 'distributed-core.dev/v1alpha1', kind: 'AlertRule', namespace: 'default', name: 'gone',
+      });
+
+      expect(clearAlertRuleSpy).toHaveBeenCalledWith('gone', 'default', 'info');
+    });
+
+    test('not-found without prior emit is a no-op for the emitter', async () => {
+      await emittingController.reconcile({
+        apiVersion: 'distributed-core.dev/v1alpha1', kind: 'AlertRule', namespace: 'default', name: 'never-seen',
+      });
+      expect(clearAlertRuleSpy).not.toHaveBeenCalled();
+      expect(onAlertRuleSpy).not.toHaveBeenCalled();
+    });
   });
 });

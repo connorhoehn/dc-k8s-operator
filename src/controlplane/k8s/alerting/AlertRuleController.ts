@@ -22,6 +22,7 @@ import type { ControllerOptions } from '../operator/Controller';
 import type { ObjectApplier } from '../workload/types';
 import { EventRecorder } from '../operator/EventRecorder';
 import { FINALIZER } from '../operator/Finalizers';
+import { CrdMetricEmitter } from '../metrics/CrdMetricEmitter';
 
 void FINALIZER; // imported for reference; finalizer not applied to AlertRule
 
@@ -75,20 +76,25 @@ export interface AlertRuleControllerOptions extends Omit<ControllerOptions, 'api
   recorder: EventRecorder;
   /** How often to re-evaluate rules, in ms. Default: 30 000. */
   evalIntervalMs?: number;
+  emitter?: CrdMetricEmitter;
 }
 
 export class AlertRuleController extends Controller {
   private readonly metricsReader: MetricsReader;
   private readonly recorder: EventRecorder;
   private readonly evalIntervalMs: number;
+  private readonly emitter?: CrdMetricEmitter;
   /** key: `namespace/name` → timestamp when condition first became true */
   private readonly breachSince = new Map<string, number>();
+  /** key: `namespace/name` → severity label last emitted, so deletion clears the right series */
+  private readonly lastSeverity = new Map<string, string>();
 
   constructor(opts: AlertRuleControllerOptions) {
     super({ ...opts, apiVersion: ALERT_RULE_API, kind: 'AlertRule' });
     this.metricsReader = opts.metricsReader;
     this.recorder = opts.recorder;
     this.evalIntervalMs = opts.evalIntervalMs ?? DEFAULT_EVAL_INTERVAL_MS;
+    this.emitter = opts.emitter;
   }
 
   async reconcile(req: ReconcileRequest): Promise<ReconcileOutcome> {
@@ -98,6 +104,11 @@ export class AlertRuleController extends Controller {
     const raw = await applier.get(ALERT_RULE_API, 'AlertRule', namespace, name);
     if (!raw) {
       this.breachSince.delete(`${namespace}/${name}`);
+      const lastSev = this.lastSeverity.get(`${namespace}/${name}`);
+      if (lastSev !== undefined) {
+        this.emitter?.clearAlertRule(name, namespace, lastSev);
+        this.lastSeverity.delete(`${namespace}/${name}`);
+      }
       return { reason: `${namespace}/${name}: not found — deleted` };
     }
 
@@ -106,9 +117,11 @@ export class AlertRuleController extends Controller {
     const operator = spec['operator'] as AlertOperator | undefined;
     const threshold = spec['threshold'] as number | undefined;
     const durationStr = (spec['duration'] as string | undefined) ?? '0s';
+    const severity = (spec['severity'] as string | undefined) ?? 'unknown';
 
     if (!metric || !operator || threshold == null) {
       await this.patchState(applier, namespace, name, 'Unknown', 'spec.metric, spec.operator, spec.threshold are required');
+      this.emit(name, namespace, severity, false);
       return { reason: `${namespace}/${name}: invalid spec — missing required fields` };
     }
 
@@ -143,6 +156,7 @@ export class AlertRuleController extends Controller {
           `Resolved: ${metric}=${metricValue} ${operator} ${threshold}`);
       }
 
+      this.emit(name, namespace, severity, false);
       return {
         reason: `${namespace}/${name}: Inactive — ${metric}=${metricValue}`,
         requeueAfterMs: this.evalIntervalMs,
@@ -161,6 +175,7 @@ export class AlertRuleController extends Controller {
         await this.patchState(applier, namespace, name, 'Pending',
           `Condition true for ${Math.round(breachAge / 1000)}s of ${durationMs / 1000}s required`);
       }
+      this.emit(name, namespace, severity, false);
       return {
         reason: `${namespace}/${name}: Pending — waiting ${durationMs - breachAge}ms more`,
         requeueAfterMs: Math.min(durationMs - breachAge + 500, this.evalIntervalMs),
@@ -179,10 +194,16 @@ export class AlertRuleController extends Controller {
         `Firing: ${metric}=${metricValue} ${operator} ${threshold}`);
     }
 
+    this.emit(name, namespace, severity, true);
     return {
       reason: `${namespace}/${name}: Firing — ${metric}=${metricValue}`,
       requeueAfterMs: this.evalIntervalMs,
     };
+  }
+
+  private emit(name: string, namespace: string, severity: string, active: boolean): void {
+    this.emitter?.onAlertRule({ name, namespace, severity, active });
+    this.lastSeverity.set(`${namespace}/${name}`, severity);
   }
 
   private async patchState(
