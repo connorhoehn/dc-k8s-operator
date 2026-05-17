@@ -1,7 +1,18 @@
 import { describe, test, expect, afterEach } from '@jest/globals';
+import { MetricsRegistry } from 'distributed-core';
 import { Controller, ReconcileRequest, ReconcileOutcome } from '../Controller';
 import { Informer, type WatchFn, type WatchHandler, type KubeObject } from '../InformerFactory.js';
 import { InMemoryObjectApplier } from './testHelpers';
+
+function requeueCount(registry: MetricsRegistry, controller: string, kind: 'immediate' | 'delayed'): number {
+  const snap = registry.getSnapshot();
+  const sample = snap.metrics.find((m) =>
+    m.name === 'dcore_reconcile_requeue_total' &&
+    m.labels.controller === controller &&
+    m.labels.kind === kind,
+  );
+  return typeof sample?.value === 'number' ? sample.value : 0;
+}
 
 class SuccessController extends Controller {
   readonly calls: ReconcileRequest[] = [];
@@ -134,6 +145,45 @@ describe('Controller', () => {
     // ImmediateRequeueController sets requeue=true for first 2 calls → called ≥ 3 times.
     await new Promise((r) => setTimeout(r, 100));
     expect((ctrl as ImmediateRequeueController).callCount).toBeGreaterThanOrEqual(3);
+  });
+
+  test('dcore_reconcile_requeue_total increments with kind=delayed when outcome.requeueAfterMs is set', async () => {
+    const registry = new MetricsRegistry('test-node');
+    ctrl = new RequeueController({
+      name: 'requeue-metric-delayed', applier, apiVersion: 'v1', kind: 'R', metrics: registry,
+    });
+    ctrl.start();
+    ctrl.enqueue('ns', 'obj');
+    await new Promise((r) => setTimeout(r, 200));
+    ctrl.stop();
+    expect(requeueCount(registry, 'requeue-metric-delayed', 'delayed')).toBeGreaterThanOrEqual(1);
+    expect(requeueCount(registry, 'requeue-metric-delayed', 'immediate')).toBe(0);
+  });
+
+  test('dcore_reconcile_requeue_total increments with kind=immediate when outcome.requeue=true', async () => {
+    const registry = new MetricsRegistry('test-node');
+    ctrl = new ImmediateRequeueController({
+      name: 'requeue-metric-immediate', applier, apiVersion: 'v1', kind: 'I', metrics: registry,
+    });
+    ctrl.start();
+    ctrl.enqueue('ns', 'obj');
+    await new Promise((r) => setTimeout(r, 100));
+    ctrl.stop();
+    expect(requeueCount(registry, 'requeue-metric-immediate', 'immediate')).toBeGreaterThanOrEqual(2);
+    expect(requeueCount(registry, 'requeue-metric-immediate', 'delayed')).toBe(0);
+  });
+
+  test('dcore_reconcile_requeue_total does NOT increment on the normal done path', async () => {
+    const registry = new MetricsRegistry('test-node');
+    ctrl = new SuccessController({
+      name: 'no-requeue-metric', applier, apiVersion: 'v1', kind: 'X', metrics: registry,
+    });
+    ctrl.start();
+    ctrl.enqueue('ns', 'obj');
+    await new Promise((r) => setTimeout(r, 30));
+    ctrl.stop();
+    expect(requeueCount(registry, 'no-requeue-metric', 'immediate')).toBe(0);
+    expect(requeueCount(registry, 'no-requeue-metric', 'delayed')).toBe(0);
   });
 
   test('start is idempotent', () => {

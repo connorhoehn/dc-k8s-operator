@@ -55,6 +55,7 @@ export interface ControllerOptions {
    *   dcore_reconcile_total{controller, result}
    *   dcore_reconcile_duration_seconds{controller}
    *   dcore_workqueue_depth{controller}  (gauge, sampled on each reconcile)
+   *   dcore_reconcile_requeue_total{controller, kind}  (kind=immediate|delayed)
    */
   metrics?: MetricsRegistry;
 }
@@ -162,8 +163,12 @@ export abstract class Controller {
 
         if (outcome.requeueAfterMs && outcome.requeueAfterMs > 0) {
           this.queue.addAfter(key, outcome.requeueAfterMs);
+          this.prom?.counter('dcore_reconcile_requeue_total', { controller: this.name, kind: 'delayed' },
+            'Total reconcile outcomes that re-enqueued the object').inc();
         } else if (outcome.requeue) {
           this.queue.add(key);
+          this.prom?.counter('dcore_reconcile_requeue_total', { controller: this.name, kind: 'immediate' },
+            'Total reconcile outcomes that re-enqueued the object').inc();
         }
       } catch {
         const durationSec = (Date.now() - t0) / 1000;
