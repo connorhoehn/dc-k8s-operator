@@ -45,6 +45,8 @@ function baseMetrics(overrides: Partial<ControllerMetrics> = {}): ControllerMetr
     reconcileErrors: 0,
     queueDepth: 0,
     durationSamples: [],
+    requeueDelayed: 0,
+    requeueImmediate: 0,
     ...overrides,
   };
 }

@@ -66,6 +66,10 @@ export interface ControllerMetrics {
   queueDepth: number;
   /** Duration samples (seconds) captured since last metrics() call. Drained on read. */
   durationSamples: number[];
+  /** Cumulative count of reconciles that re-enqueued via outcome.requeueAfterMs. */
+  requeueDelayed: number;
+  /** Cumulative count of reconciles that re-enqueued via outcome.requeue=true. */
+  requeueImmediate: number;
 }
 
 export abstract class Controller {
@@ -81,6 +85,8 @@ export abstract class Controller {
   private _reconcileTotal = 0;
   private _reconcileErrors = 0;
   private _durationSamples: number[] = [];
+  private _requeueDelayed = 0;
+  private _requeueImmediate = 0;
 
   constructor(opts: ControllerOptions) {
     this.name = opts.name;
@@ -136,6 +142,8 @@ export abstract class Controller {
       reconcileErrors: this._reconcileErrors,
       queueDepth: this.queue.length,
       durationSamples,
+      requeueDelayed: this._requeueDelayed,
+      requeueImmediate: this._requeueImmediate,
     };
   }
 
@@ -163,10 +171,12 @@ export abstract class Controller {
 
         if (outcome.requeueAfterMs && outcome.requeueAfterMs > 0) {
           this.queue.addAfter(key, outcome.requeueAfterMs);
+          this._requeueDelayed++;
           this.prom?.counter('dcore_reconcile_requeue_total', { controller: this.name, kind: 'delayed' },
             'Total reconcile outcomes that re-enqueued the object').inc();
         } else if (outcome.requeue) {
           this.queue.add(key);
+          this._requeueImmediate++;
           this.prom?.counter('dcore_reconcile_requeue_total', { controller: this.name, kind: 'immediate' },
             'Total reconcile outcomes that re-enqueued the object').inc();
         }

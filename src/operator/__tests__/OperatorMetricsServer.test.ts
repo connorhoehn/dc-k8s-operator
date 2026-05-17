@@ -12,6 +12,8 @@ function makeSource(name: string, overrides: Partial<ControllerMetrics> = {}): F
     reconcileErrors: 0,
     queueDepth: 0,
     durationSamples: [],
+    requeueDelayed: 0,
+    requeueImmediate: 0,
     ...overrides,
   };
   return { name, metrics: () => data, data };
@@ -95,6 +97,8 @@ describe('OperatorMetricsServer', () => {
         reconcileErrors: 0,
         queueDepth: 0,
         durationSamples: pending.splice(0),
+      requeueDelayed: 0,
+      requeueImmediate: 0,
       }),
     };
     server.registerController(src);
@@ -105,5 +109,26 @@ describe('OperatorMetricsServer', () => {
 
     scrape(server); // source drained; no new samples
     expect(hist.getCount()).toBe(3);
+  });
+
+  test('reconcile_requeue_total counters track delayed and immediate kinds independently by delta', () => {
+    const src = makeSource('ctrl-rq', { requeueDelayed: 4, requeueImmediate: 7 });
+    server.registerController(src);
+
+    scrape(server);
+    expect(server.getRegistry().counter('reconcile_requeue_total', { controller: 'ctrl-rq', kind: 'delayed' }).get()).toBe(4);
+    expect(server.getRegistry().counter('reconcile_requeue_total', { controller: 'ctrl-rq', kind: 'immediate' }).get()).toBe(7);
+
+    // No new requeues — counters must not double-count.
+    scrape(server);
+    expect(server.getRegistry().counter('reconcile_requeue_total', { controller: 'ctrl-rq', kind: 'delayed' }).get()).toBe(4);
+    expect(server.getRegistry().counter('reconcile_requeue_total', { controller: 'ctrl-rq', kind: 'immediate' }).get()).toBe(7);
+
+    // Two more delayed, one more immediate.
+    src.data.requeueDelayed = 6;
+    src.data.requeueImmediate = 8;
+    scrape(server);
+    expect(server.getRegistry().counter('reconcile_requeue_total', { controller: 'ctrl-rq', kind: 'delayed' }).get()).toBe(6);
+    expect(server.getRegistry().counter('reconcile_requeue_total', { controller: 'ctrl-rq', kind: 'immediate' }).get()).toBe(8);
   });
 });

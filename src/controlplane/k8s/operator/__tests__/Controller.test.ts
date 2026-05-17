@@ -173,6 +173,30 @@ describe('Controller', () => {
     expect(requeueCount(registry, 'requeue-metric-immediate', 'delayed')).toBe(0);
   });
 
+  test('metrics() exposes requeueDelayed and requeueImmediate counts for scrape consumers', async () => {
+    ctrl = new RequeueController({
+      name: 'metrics-requeue-delayed', applier, apiVersion: 'v1', kind: 'R',
+    });
+    ctrl.start();
+    ctrl.enqueue('ns', 'obj');
+    await new Promise((r) => setTimeout(r, 200));
+    ctrl.stop();
+    const m1 = ctrl.metrics();
+    expect(m1.requeueDelayed).toBeGreaterThanOrEqual(1);
+    expect(m1.requeueImmediate).toBe(0);
+
+    ctrl = new ImmediateRequeueController({
+      name: 'metrics-requeue-immediate', applier, apiVersion: 'v1', kind: 'I',
+    });
+    ctrl.start();
+    ctrl.enqueue('ns', 'obj');
+    await new Promise((r) => setTimeout(r, 100));
+    ctrl.stop();
+    const m2 = ctrl.metrics();
+    expect(m2.requeueImmediate).toBeGreaterThanOrEqual(2);
+    expect(m2.requeueDelayed).toBe(0);
+  });
+
   test('dcore_reconcile_requeue_total does NOT increment on the normal done path', async () => {
     const registry = new MetricsRegistry('test-node');
     ctrl = new SuccessController({

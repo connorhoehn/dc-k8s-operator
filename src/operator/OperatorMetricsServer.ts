@@ -19,8 +19,12 @@ interface ControllerHandles {
   reconcileErrors: Counter;
   queueDepth: Gauge;
   reconcileDuration: Histogram;
+  reconcileRequeueDelayed: Counter;
+  reconcileRequeueImmediate: Counter;
   lastTotal: number;
   lastErrors: number;
+  lastRequeueDelayed: number;
+  lastRequeueImmediate: number;
 }
 
 /**
@@ -112,8 +116,18 @@ export class OperatorMetricsServer {
         'reconcile_duration_seconds', labels, 1000,
         'Reconcile loop duration in seconds per controller',
       ),
+      reconcileRequeueDelayed: this.registry.counter(
+        'reconcile_requeue_total', { ...labels, kind: 'delayed' },
+        'Total reconcile outcomes that re-enqueued the object',
+      ),
+      reconcileRequeueImmediate: this.registry.counter(
+        'reconcile_requeue_total', { ...labels, kind: 'immediate' },
+        'Total reconcile outcomes that re-enqueued the object',
+      ),
       lastTotal: 0,
       lastErrors: 0,
+      lastRequeueDelayed: 0,
+      lastRequeueImmediate: 0,
     };
     this.controllerHandles.set(name, handles);
     return handles;
@@ -126,10 +140,16 @@ export class OperatorMetricsServer {
 
       const deltaTotal = m.reconcileTotal - h.lastTotal;
       const deltaErrors = m.reconcileErrors - h.lastErrors;
+      const deltaRequeueDelayed = m.requeueDelayed - h.lastRequeueDelayed;
+      const deltaRequeueImmediate = m.requeueImmediate - h.lastRequeueImmediate;
       if (deltaTotal > 0) h.reconcileTotal.inc(deltaTotal);
       if (deltaErrors > 0) h.reconcileErrors.inc(deltaErrors);
+      if (deltaRequeueDelayed > 0) h.reconcileRequeueDelayed.inc(deltaRequeueDelayed);
+      if (deltaRequeueImmediate > 0) h.reconcileRequeueImmediate.inc(deltaRequeueImmediate);
       h.lastTotal = m.reconcileTotal;
       h.lastErrors = m.reconcileErrors;
+      h.lastRequeueDelayed = m.requeueDelayed;
+      h.lastRequeueImmediate = m.requeueImmediate;
 
       h.queueDepth.set(m.queueDepth);
 
