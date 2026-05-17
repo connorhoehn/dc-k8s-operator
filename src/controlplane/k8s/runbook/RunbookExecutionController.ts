@@ -254,11 +254,22 @@ export class RunbookExecutionController extends Controller {
     fields: Record<string, unknown>,
   ): Promise<void> {
     try {
+      const phase = fields['phase'] as Phase | undefined;
+      const message = (fields['message'] as string | undefined) ?? '';
+      const conditions = phase
+        ? [{
+            type: 'Ready',
+            status: phase === 'Succeeded' ? 'True' : 'False',
+            reason: phase,
+            message,
+            lastTransitionTime: new Date().toISOString(),
+          }]
+        : undefined;
       await applier.apply({
         apiVersion: RBE_API,
         kind: 'RunbookExecution',
         metadata: { name, namespace },
-        status: fields,
+        status: conditions ? { ...fields, conditions } : fields,
       });
     } catch { /* best-effort */ }
   }

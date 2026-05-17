@@ -752,3 +752,123 @@ describe('RunbookExecutionController', () => {
     expect(outcome.reason).toContain('advancing');
   });
 });
+
+describe('RunbookExecutionController — Ready condition', () => {
+  let applier: InMemoryObjectApplier;
+  let index: RunbookIndex;
+  let controller: RunbookExecutionController;
+
+  type ReadyCondition = { type: string; status: string; reason: string; message: string; lastTransitionTime: string };
+  type StatusShape = { phase?: string; conditions?: ReadyCondition[] };
+
+  function readyOf(patch: K8sObject | undefined): ReadyCondition | undefined {
+    const status = (patch as { status?: StatusShape } | undefined)?.status;
+    return status?.conditions?.find((c) => c.type === 'Ready');
+  }
+
+  function lastPatchWithPhase(phase: string): K8sObject | undefined {
+    return [...applier.applied].reverse().find(
+      (o: K8sObject) =>
+        o.kind === 'RunbookExecution' &&
+        (o as { status?: StatusShape }).status?.phase === phase,
+    );
+  }
+
+  beforeEach(() => {
+    applier = new InMemoryObjectApplier();
+    index = new RunbookIndex();
+    const recorder = new EventRecorder(applier, 'test');
+    controller = new RunbookExecutionController({
+      name: 'runbook-execution',
+      applier,
+      index,
+      recorder,
+    });
+  });
+
+  test('Succeeded terminal patch carries Ready=True with reason=Succeeded', async () => {
+    index.set('default', 'incident-response', {
+      name: 'incident-response',
+      namespace: 'default',
+      steps: [{ type: 'Kubectl', name: 'k', command: 'get pods' }],
+      parameters: [],
+      timeoutSeconds: 600,
+    });
+    // Seed with Running phase past the last step so the next reconcile patches Succeeded.
+    applier.seed({
+      ...makeExecution('exec-ok'),
+      status: { phase: 'Running', currentStepIndex: 1, startedAt: new Date().toISOString(), stepResults: [] },
+    });
+
+    await controller.reconcile(REQ('exec-ok'));
+
+    const ready = readyOf(lastPatchWithPhase('Succeeded'));
+    expect(ready).toBeDefined();
+    expect(ready!.status).toBe('True');
+    expect(ready!.reason).toBe('Succeeded');
+    expect(typeof ready!.lastTransitionTime).toBe('string');
+  });
+
+  test('Failed terminal patch (missing runbookRef) carries Ready=False reason=Failed', async () => {
+    applier.seed({ ...makeExecution('bad'), spec: {} });
+    await controller.reconcile(REQ('bad'));
+
+    const ready = readyOf(lastPatchWithPhase('Failed'));
+    expect(ready).toBeDefined();
+    expect(ready!.status).toBe('False');
+    expect(ready!.reason).toBe('Failed');
+  });
+
+  test('Running transition patch carries Ready=False with reason=Running', async () => {
+    index.set('default', 'incident-response', {
+      name: 'incident-response',
+      namespace: 'default',
+      steps: [{ type: 'Wait', name: 'pause', durationSeconds: 60 }],
+      parameters: [],
+      timeoutSeconds: 600,
+    });
+    applier.seed(makeExecution('exec-wait'));
+
+    await controller.reconcile(REQ('exec-wait'));
+
+    const runningPatch = lastPatchWithPhase('Running');
+    expect(runningPatch).toBeDefined();
+    const ready = readyOf(runningPatch);
+    expect(ready).toBeDefined();
+    expect(ready!.status).toBe('False');
+    expect(ready!.reason).toBe('Running');
+  });
+
+  test('Pending patch (runbook not indexed) carries Ready=False reason=Pending', async () => {
+    applier.seed(makeExecution('waiting'));
+    // index empty — controller patches Pending with "Waiting for runbook" message.
+
+    await controller.reconcile(REQ('waiting'));
+
+    const pendingPatch = lastPatchWithPhase('Pending');
+    expect(pendingPatch).toBeDefined();
+    const ready = readyOf(pendingPatch);
+    expect(ready).toBeDefined();
+    expect(ready!.status).toBe('False');
+    expect(ready!.reason).toBe('Pending');
+    expect(ready!.message).toContain('Waiting for runbook');
+  });
+
+  test('Failed terminal patch (step failure) carries Ready=False reason=Failed with step message', async () => {
+    index.set('default', 'incident-response', {
+      name: 'incident-response',
+      namespace: 'default',
+      steps: [{ type: 'Scale', name: 'scale-bad', targetRef: {}, replicas: 3 }],
+      parameters: [],
+      timeoutSeconds: 600,
+    });
+    applier.seed(makeExecution('exec-fail-step'));
+
+    await controller.reconcile(REQ('exec-fail-step'));
+
+    const ready = readyOf(lastPatchWithPhase('Failed'));
+    expect(ready).toBeDefined();
+    expect(ready!.status).toBe('False');
+    expect(ready!.reason).toBe('Failed');
+  });
+});
