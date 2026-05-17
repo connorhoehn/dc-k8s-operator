@@ -2,7 +2,18 @@ import { describe, test, expect, afterEach } from '@jest/globals';
 import * as os from 'node:os';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { buildManager, createControllers, loadConfig } from '../operator';
+
+// wireInformer is mocked so the `main()` test does not need a real apiserver:
+// real informers happy-eyeballs against the fake kubeconfig and reject with
+// AggregateError on each .start() call.
+jest.mock('../../../k8s/operator/KubeInformer', () => ({
+  wireInformer: jest.fn(() => ({
+    start: (): Promise<void> => Promise.resolve(),
+    stop: (): Promise<void> => Promise.resolve(),
+  })),
+}));
+
+import { buildManager, createControllers, loadConfig, main } from '../operator';
 import { InMemoryObjectApplier } from '../../../k8s/operator/__tests__/testHelpers';
 import { EventRecorder } from '../../../k8s/operator/EventRecorder';
 
@@ -78,6 +89,70 @@ describe('createControllers', () => {
     ];
     expect(Object.keys(controllers).sort()).toEqual(expectedKeys.sort());
   });
+});
+
+describe('main', () => {
+  // Covers operator.ts lines 149-156: the bootstrap entry point composes
+  // loadConfig() → buildManager() → metrics/health start → mgr.start() and
+  // resolves only once SIGTERM/SIGINT triggers Manager.stop(). With
+  // LEADER_ELECTION=false the Manager becomes leader synchronously, so the
+  // test does not need a real apiserver — it only needs the bootstrap to
+  // reach the block-until-stopped loop and unwind cleanly.
+  const savedEnv: Record<string, string | undefined> = {};
+  const envVars = ['OPERATOR_NAMESPACE', 'KUBECONFIG', 'LEADER_ELECTION',
+                   'LEADER_ELECTION_NAMESPACE', 'METRICS_PORT', 'HEALTH_PORT'];
+  let kubeconfigPath: string;
+  let logSpy: jest.SpyInstance;
+
+  beforeEach(() => {
+    for (const v of envVars) { savedEnv[v] = process.env[v]; delete process.env[v]; }
+    kubeconfigPath = path.join(os.tmpdir(), `dc-k8s-operator-main-test-${process.pid}-${Date.now()}.yaml`);
+    fs.writeFileSync(kubeconfigPath, `
+apiVersion: v1
+kind: Config
+clusters:
+- cluster: { server: https://localhost:6443 }
+  name: test
+contexts:
+- context: { cluster: test, user: test }
+  name: test
+current-context: test
+users:
+- name: test
+  user: {}
+`);
+    process.env.KUBECONFIG = kubeconfigPath;
+    process.env.LEADER_ELECTION = 'false';
+    process.env.OPERATOR_NAMESPACE = 'test-ns';
+    process.env.METRICS_PORT = '0';
+    process.env.HEALTH_PORT = '0';
+    logSpy = jest.spyOn(console, 'log').mockImplementation(() => undefined);
+  });
+
+  afterEach(() => {
+    logSpy.mockRestore();
+    try { fs.unlinkSync(kubeconfigPath); } catch { /* ignore */ }
+    for (const v of envVars) {
+      if (savedEnv[v] === undefined) delete process.env[v]; else process.env[v] = savedEnv[v];
+    }
+  });
+
+  test('boots, becomes leader without election, and resolves on SIGTERM', async () => {
+    const swallow = (): void => undefined;
+    process.on('unhandledRejection', swallow);
+    try {
+      let mainErr: unknown = null;
+      const done = main().catch((e) => { mainErr = e; });
+      await new Promise((r) => setTimeout(r, 200));
+      process.emit('SIGTERM' as NodeJS.Signals);
+      // Block-until-stopped loop ticks every 500ms; wait long enough to drain.
+      await done;
+      if (mainErr) throw mainErr;
+      expect(logSpy).toHaveBeenCalledWith(expect.stringContaining('"msg":"operator starting"'));
+    } finally {
+      process.removeListener('unhandledRejection', swallow);
+    }
+  }, 10000);
 });
 
 describe('buildManager', () => {

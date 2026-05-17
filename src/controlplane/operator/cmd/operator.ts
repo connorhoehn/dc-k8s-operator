@@ -145,7 +145,7 @@ export async function buildManager(config: OperatorConfig): Promise<ManagerBundl
   return { manager: mgr, metricsServer, healthServer };
 }
 
-async function main(): Promise<void> {
+export async function main(): Promise<void> {
   const config = loadConfig();
   console.log(JSON.stringify({ level: 'info', msg: 'operator starting', config }));
 
@@ -154,6 +154,7 @@ async function main(): Promise<void> {
   healthServer.start();
   await mgr.start();
   await healthServer.stop();
+  await metricsServer.stop();
 }
 
 if (require.main === module) {
