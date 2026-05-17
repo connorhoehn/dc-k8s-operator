@@ -15,6 +15,7 @@
 import { hostname } from 'node:os';
 import type { ObjectApplier } from '../workload/types';
 import type { Controller } from './Controller';
+import type { Informer, KubeObject } from './InformerFactory';
 
 const LEASE_API_VERSION = 'coordination.k8s.io/v1';
 const LEADER_LEASE_NAME = 'dcore-operator-leader';
@@ -39,6 +40,7 @@ export class Manager {
   private readonly leaderElection: boolean;
 
   private readonly controllers: Controller[] = [];
+  private readonly informers: Informer[] = [];
   private isLeader = false;
   private leadershipCallbacks: Array<() => void> = [];
   private renewTimer: ReturnType<typeof setInterval> | null = null;
@@ -55,6 +57,19 @@ export class Manager {
   /** Register a controller. Must be called before start(). */
   add(controller: Controller): void {
     this.controllers.push(controller);
+  }
+
+  /**
+   * Register a controller AND wire an Informer's ADDED/MODIFIED events into
+   * its workqueue. The Informer is started after the controller (on becoming
+   * leader) and stopped before the controller (on shutdown), so reconciles
+   * are event-driven instead of poll-only.
+   */
+  addWithInformer<T extends KubeObject>(controller: Controller, informer: Informer<T>): void {
+    controller.watchWith(informer);
+    this.informers.push(informer as unknown as Informer);
+    this.add(controller);
+    if (this.isLeader) informer.start();
   }
 
   /** Register a callback invoked once this instance becomes leader. */
@@ -97,6 +112,11 @@ export class Manager {
 
     if (this.renewTimer) { clearInterval(this.renewTimer); this.renewTimer = null; }
     if (this.acquireTimer) { clearTimeout(this.acquireTimer); this.acquireTimer = null; }
+
+    // Stop informers before controllers so no new events arrive after the workqueue drains.
+    for (const informer of this.informers) {
+      informer.stop();
+    }
 
     for (const ctrl of this.controllers) {
       ctrl.stop();
@@ -162,6 +182,11 @@ export class Manager {
       ctrl.start();
     }
 
+    // Start informers after controllers so the workqueue is ready to receive events.
+    for (const informer of this.informers) {
+      informer.start();
+    }
+
     // Invoke on-leader callbacks.
     for (const fn of this.leadershipCallbacks) {
       fn();
@@ -181,6 +206,7 @@ export class Manager {
       // Renewal failed — relinquish and try to re-acquire.
       this.isLeader = false;
       if (this.renewTimer) { clearInterval(this.renewTimer); this.renewTimer = null; }
+      for (const informer of this.informers) informer.stop();
       for (const ctrl of this.controllers) ctrl.stop();
       this.acquireTimer = setTimeout(() => void this.tryAcquire(), ACQUIRE_RETRY_MS);
     }

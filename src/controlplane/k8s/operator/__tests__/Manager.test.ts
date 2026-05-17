@@ -1,11 +1,20 @@
 import { describe, test, expect, afterEach, jest } from '@jest/globals';
 import { Manager } from '../Manager';
 import { Controller, ReconcileRequest, ReconcileOutcome } from '../Controller';
+import { Informer, KubeObject, WatchFn, WatchHandler } from '../InformerFactory';
 import { InMemoryObjectApplier } from './testHelpers';
 import type { K8sObject } from '../../workload/types';
 
 class NoopController extends Controller {
   async reconcile(_req: ReconcileRequest): Promise<ReconcileOutcome> {
+    return { reason: 'ok' };
+  }
+}
+
+class RecordingController extends Controller {
+  readonly calls: ReconcileRequest[] = [];
+  async reconcile(req: ReconcileRequest): Promise<ReconcileOutcome> {
+    this.calls.push(req);
     return { reason: 'ok' };
   }
 }
@@ -398,5 +407,108 @@ describe('Manager', () => {
     await mgr['renewLease']();
 
     expect(applier.applied.filter((o: K8sObject) => o.kind === 'Lease').length).toBe(leasesBefore);
+  });
+
+  test('addWithInformer routes ADDED events to controller reconcile', async () => {
+    const applier = new InMemoryObjectApplier();
+    mgr = new Manager({ applier, leaderElection: false });
+    const ctrl = new RecordingController({
+      name: 'wl', applier, apiVersion: 'distributed-core.dev/v1alpha1', kind: 'Workload',
+    });
+
+    let triggerEvent: WatchHandler<KubeObject> = () => {};
+    const watchFn: WatchFn<KubeObject> = (_path, _ns, onEvent) => {
+      triggerEvent = onEvent;
+      return { stop: () => {} };
+    };
+    const informer = new Informer<KubeObject>({
+      apiVersion: 'distributed-core.dev/v1alpha1',
+      kind: 'Workload',
+      namespace: 'default',
+      watchFn,
+    });
+
+    mgr.addWithInformer(ctrl, informer);
+    expect(mgr['controllers']).toHaveLength(1);
+    expect(mgr['informers']).toHaveLength(1);
+
+    mgr['becomeLeader']();
+    triggerEvent('ADDED', { metadata: { name: 'wl-1', namespace: 'default' } });
+    await new Promise((r) => setTimeout(r, 20));
+
+    expect(ctrl.calls).toHaveLength(1);
+    expect(ctrl.calls[0]).toMatchObject({ namespace: 'default', name: 'wl-1' });
+
+    await mgr['stop']('test');
+  });
+
+  test('addWithInformer started after becomeLeader: informer starts immediately on register', async () => {
+    const applier = new InMemoryObjectApplier();
+    mgr = new Manager({ applier, leaderElection: false });
+    mgr['becomeLeader']();
+
+    const ctrl = new RecordingController({
+      name: 'wl', applier, apiVersion: 'v1', kind: 'X',
+    });
+    let startCount = 0;
+    const watchFn: WatchFn<KubeObject> = (_path, _ns, _onEvent) => {
+      startCount++;
+      return { stop: () => {} };
+    };
+    const informer = new Informer<KubeObject>({
+      apiVersion: 'v1', kind: 'X', namespace: 'default', watchFn,
+    });
+
+    mgr.addWithInformer(ctrl, informer);
+
+    expect(startCount).toBe(1);
+    await mgr['stop']('test');
+  });
+
+  test('stop() stops informers before controllers', async () => {
+    const applier = new InMemoryObjectApplier();
+    mgr = new Manager({ applier, leaderElection: false });
+    const ctrl = new NoopController({ name: 't', applier, apiVersion: 'v1', kind: 'X' });
+    const watchFn: WatchFn<KubeObject> = (_p, _n, _e) => ({ stop: () => {} });
+    const informer = new Informer<KubeObject>({
+      apiVersion: 'v1', kind: 'X', namespace: 'default', watchFn,
+    });
+    const informerStop = jest.spyOn(informer, 'stop');
+    const ctrlStop = jest.spyOn(ctrl, 'stop');
+
+    mgr.addWithInformer(ctrl, informer);
+    mgr['becomeLeader']();
+    await mgr['stop']('test');
+
+    expect(informerStop).toHaveBeenCalled();
+    expect(ctrlStop).toHaveBeenCalled();
+    expect(informerStop.mock.invocationCallOrder[0])
+      .toBeLessThan(ctrlStop.mock.invocationCallOrder[0]);
+  });
+
+  test('renewLease failure stops informers alongside controllers', async () => {
+    const applier = new InMemoryObjectApplier();
+    mgr = new Manager({ applier, leaderElection: true, identity: 'me' });
+    const ctrl = new NoopController({ name: 't', applier, apiVersion: 'v1', kind: 'X' });
+    const watchFn: WatchFn<KubeObject> = (_p, _n, _e) => ({ stop: () => {} });
+    const informer = new Informer<KubeObject>({
+      apiVersion: 'v1', kind: 'X', namespace: 'default', watchFn,
+    });
+    const informerStop = jest.spyOn(informer, 'stop');
+
+    mgr.addWithInformer(ctrl, informer);
+    mgr['isLeader'] = true;
+    mgr['renewTimer'] = setInterval(() => {}, 60_000) as ReturnType<typeof setInterval>;
+
+    const originalApply = applier.apply.bind(applier);
+    applier.apply = async (obj) => {
+      if (obj.kind === 'Lease') throw new Error('server unavailable');
+      return originalApply(obj);
+    };
+
+    await mgr['renewLease']();
+
+    expect(informerStop).toHaveBeenCalled();
+    if (mgr['acquireTimer']) { clearTimeout(mgr['acquireTimer']); mgr['acquireTimer'] = null; }
   });
 });
