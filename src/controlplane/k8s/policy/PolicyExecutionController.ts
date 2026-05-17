@@ -122,11 +122,20 @@ export class PolicyExecutionController extends Controller {
     fields: Partial<{ phase: Phase; startTime: string; completionTime: string; message: string }>,
   ): Promise<void> {
     try {
+      const conditions = fields.phase
+        ? [{
+            type: 'Ready',
+            status: fields.phase === 'Succeeded' ? 'True' : 'False',
+            reason: fields.phase,
+            message: fields.message ?? '',
+            lastTransitionTime: new Date().toISOString(),
+          }]
+        : undefined;
       await applier.apply({
         apiVersion: POLICY_EXECUTION_API,
         kind: 'PolicyExecution',
         metadata: { name, namespace },
-        status: fields,
+        status: conditions ? { ...fields, conditions } : fields,
       });
     } catch { /* best-effort */ }
   }

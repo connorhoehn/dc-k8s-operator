@@ -188,6 +188,101 @@ describe('PolicyExecutionController', () => {
   });
 });
 
+describe('PolicyExecutionController — Ready condition', () => {
+  let applier: InMemoryObjectApplier;
+  let cache: PolicyCache;
+  let controller: PolicyExecutionController;
+
+  type ReadyCondition = { type: string; status: string; reason: string; message: string; lastTransitionTime: string };
+  type StatusShape = { phase?: string; conditions?: ReadyCondition[] };
+
+  function readyOf(patch: K8sObject | undefined): ReadyCondition | undefined {
+    const status = (patch as { status?: StatusShape } | undefined)?.status;
+    return status?.conditions?.find((c) => c.type === 'Ready');
+  }
+
+  function lastPatchWithPhase(phase: string): K8sObject | undefined {
+    return [...applier.applied].reverse().find(
+      (o: K8sObject) =>
+        o.kind === 'PolicyExecution' &&
+        ((o as { status?: StatusShape }).status?.phase === phase),
+    );
+  }
+
+  beforeEach(() => {
+    applier = new InMemoryObjectApplier();
+    cache = new PolicyCache();
+    controller = new PolicyExecutionController({ name: 'policy-execution', applier }, cache);
+  });
+
+  test('Succeeded phase patch carries Ready=True with reason=Succeeded', async () => {
+    cache.set('default', 'scale-up', COMPILED);
+    applier.seed(makeExecution('ok', { spec: { policyRef: { name: 'scale-up' }, metricValue: 95 } }));
+
+    await controller.reconcile(REQ('ok'));
+
+    const ready = readyOf(lastPatchWithPhase('Succeeded'));
+    expect(ready).toBeDefined();
+    expect(ready!.status).toBe('True');
+    expect(ready!.reason).toBe('Succeeded');
+    expect(ready!.message).toContain('Condition met');
+    expect(typeof ready!.lastTransitionTime).toBe('string');
+  });
+
+  test('Failed phase patch carries Ready=False with reason=Failed', async () => {
+    cache.set('default', 'scale-up', COMPILED);
+    applier.seed(makeExecution('nope', { spec: { policyRef: { name: 'scale-up' }, metricValue: 10 } }));
+
+    await controller.reconcile(REQ('nope'));
+
+    const ready = readyOf(lastPatchWithPhase('Failed'));
+    expect(ready).toBeDefined();
+    expect(ready!.status).toBe('False');
+    expect(ready!.reason).toBe('Failed');
+  });
+
+  test('missing policyRef → Failed patch with Ready=False reason=Failed', async () => {
+    applier.seed({ ...makeExecution('bad'), spec: {} });
+    await controller.reconcile(REQ('bad'));
+
+    const ready = readyOf(lastPatchWithPhase('Failed'));
+    expect(ready).toBeDefined();
+    expect(ready!.status).toBe('False');
+    expect(ready!.reason).toBe('Failed');
+    expect(ready!.message).toContain('policyRef');
+  });
+
+  test('Running transition patch carries Ready=False with reason=Running', async () => {
+    cache.set('default', 'scale-up', COMPILED);
+    // No metricValue — controller patches Running on first pass, then Succeeded with no metric → Succeeded.
+    applier.seed(makeExecution('running-then-done'));
+
+    await controller.reconcile(REQ('running-then-done'));
+
+    const runningPatch = lastPatchWithPhase('Running');
+    expect(runningPatch).toBeDefined();
+    const ready = readyOf(runningPatch);
+    expect(ready).toBeDefined();
+    expect(ready!.status).toBe('False');
+    expect(ready!.reason).toBe('Running');
+  });
+
+  test('policy not yet compiled → Pending patch with Ready=False reason=Pending', async () => {
+    applier.seed(makeExecution('waiting'));
+    // cache empty — falls into "Pending" branch.
+
+    await controller.reconcile(REQ('waiting'));
+
+    const pendingPatch = lastPatchWithPhase('Pending');
+    expect(pendingPatch).toBeDefined();
+    const ready = readyOf(pendingPatch);
+    expect(ready).toBeDefined();
+    expect(ready!.status).toBe('False');
+    expect(ready!.reason).toBe('Pending');
+    expect(ready!.message).toContain('Waiting for policy');
+  });
+});
+
 describe('PolicyExecutionController — evaluate() operator branches', () => {
   let applier: InMemoryObjectApplier;
   let cache: PolicyCache;
