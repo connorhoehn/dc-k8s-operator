@@ -21,6 +21,7 @@ import type { ControllerOptions } from '../operator/Controller';
 import type { ObjectApplier } from '../workload/types';
 import type { RunbookIndex } from './RunbookController';
 import { EventRecorder } from '../operator/EventRecorder';
+import type { CrdMetricEmitter } from '../metrics/CrdMetricEmitter';
 
 const RBE_API = 'distributed-core.dev/v1alpha1';
 const WORKLOAD_API = 'distributed-core.dev/v1alpha1';
@@ -43,16 +44,19 @@ export interface RunbookExecutionControllerOptions
   extends Omit<ControllerOptions, 'apiVersion' | 'kind'> {
   index: RunbookIndex;
   recorder: EventRecorder;
+  emitter?: CrdMetricEmitter;
 }
 
 export class RunbookExecutionController extends Controller {
   private readonly index: RunbookIndex;
   private readonly recorder: EventRecorder;
+  private readonly emitter?: CrdMetricEmitter;
 
   constructor(opts: RunbookExecutionControllerOptions) {
     super({ ...opts, apiVersion: RBE_API, kind: 'RunbookExecution' });
     this.index = opts.index;
     this.recorder = opts.recorder;
+    this.emitter = opts.emitter;
   }
 
   async reconcile(req: ReconcileRequest): Promise<ReconcileOutcome> {
@@ -109,11 +113,13 @@ export class RunbookExecutionController extends Controller {
     if (Date.now() - new Date(startedAt).getTime() > timeoutMs) {
       await this.setPhase(applier, namespace, name, 'Failed', startedAt, currentStepIndex, stepResults,
         `Timed out after ${runbook.timeoutSeconds}s`);
+      this.emitter?.onRunbookExecution({ runbook: runbookRef.name, namespace, result: 'Failed' });
       return { reason: `${namespace}/${name}: timed out` };
     }
 
     if (currentStepIndex >= runbook.steps.length) {
       await this.setPhase(applier, namespace, name, 'Succeeded', startedAt, runbook.steps.length, stepResults);
+      this.emitter?.onRunbookExecution({ runbook: runbookRef.name, namespace, result: 'Succeeded' });
       await this.recorder.record(
         { namespace, name, uid: raw.metadata.uid },
         'RunbookExecution', RBE_API,
@@ -140,6 +146,7 @@ export class RunbookExecutionController extends Controller {
       stepResult = { stepName, phase: 'Failed', startedAt: stepStart, completedAt: new Date().toISOString(), error: msg };
       const updatedResults = [...stepResults, stepResult];
       await this.setPhase(applier, namespace, name, 'Failed', startedAt, currentStepIndex, updatedResults, `Step ${stepName} failed: ${msg}`);
+      this.emitter?.onRunbookExecution({ runbook: runbookRef.name, namespace, result: 'Failed' });
       return { reason: `${namespace}/${name}: step ${stepName} failed: ${msg}` };
     }
 

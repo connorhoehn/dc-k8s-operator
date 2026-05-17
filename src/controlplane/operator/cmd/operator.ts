@@ -86,7 +86,7 @@ export function createControllers(
     policy:            new PolicyController({ name: 'policy', applier }, policyCache),
     policyExecution:   new PolicyExecutionController({ name: 'policy-execution', applier }, policyCache),
     runbook:           new RunbookController({ name: 'runbook', applier }, runbookIndex),
-    runbookExecution:  new RunbookExecutionController({ name: 'runbook-execution', applier, index: runbookIndex, recorder }),
+    runbookExecution:  new RunbookExecutionController({ name: 'runbook-execution', applier, index: runbookIndex, recorder, emitter }),
     scalingPolicy:     new ScalingPolicyController({ name: 'scaling-policy', applier }),
     resourceClaim:     new ResourceClaimController({ name: 'resource-claim', applier, recorder, emitter }),
   };

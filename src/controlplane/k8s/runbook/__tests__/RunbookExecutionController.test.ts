@@ -3,6 +3,8 @@ import { RunbookExecutionController } from '../RunbookExecutionController';
 import { RunbookIndex } from '../RunbookController';
 import { InMemoryObjectApplier } from '../../operator/__tests__/testHelpers';
 import { EventRecorder } from '../../operator/EventRecorder';
+import { CrdMetricEmitter } from '../../metrics/CrdMetricEmitter';
+import { MetricsRegistry } from 'distributed-core';
 import type { K8sObject } from '../../workload/types';
 
 const API = 'distributed-core.dev/v1alpha1';
@@ -750,6 +752,133 @@ describe('RunbookExecutionController', () => {
     const outcome = await controller.reconcile(REQ('patch-throws'));
 
     expect(outcome.reason).toContain('advancing');
+  });
+
+  describe('CrdMetricEmitter integration', () => {
+    let emitter: CrdMetricEmitter;
+    let onRunbookExecutionSpy: jest.SpiedFunction<CrdMetricEmitter['onRunbookExecution']>;
+    let emittingController: RunbookExecutionController;
+
+    beforeEach(() => {
+      emitter = new CrdMetricEmitter(new MetricsRegistry('test', { namespace: 'dcore' }));
+      onRunbookExecutionSpy = jest.spyOn(emitter, 'onRunbookExecution');
+      const recorder = new EventRecorder(applier, 'test');
+      emittingController = new RunbookExecutionController({
+        name: 'runbook-execution',
+        applier,
+        index,
+        recorder,
+        emitter,
+      });
+    });
+
+    test('emits result=Succeeded once when all steps complete', async () => {
+      index.set('default', 'incident-response', {
+        name: 'incident-response',
+        namespace: 'default',
+        steps: [{ type: 'Kubectl', name: 'cleanup', command: 'delete pods' }],
+        parameters: [],
+        timeoutSeconds: 600,
+      });
+      applier.seed({
+        ...makeExecution('done'),
+        status: {
+          phase: 'Running',
+          startedAt: new Date().toISOString(),
+          currentStepIndex: 1,
+          stepResults: [],
+        },
+      });
+
+      const outcome = await emittingController.reconcile(REQ('done'));
+
+      expect(outcome.reason).toContain('all steps done');
+      expect(onRunbookExecutionSpy).toHaveBeenCalledTimes(1);
+      expect(onRunbookExecutionSpy).toHaveBeenCalledWith({
+        runbook: 'incident-response', namespace: 'default', result: 'Succeeded',
+      });
+    });
+
+    test('emits result=Failed when a step throws', async () => {
+      index.set('default', 'incident-response', {
+        name: 'incident-response',
+        namespace: 'default',
+        // Scale step with no targetRef.name → throws inside executeStep.
+        steps: [{ type: 'Scale', name: 'bad-scale' }],
+        parameters: [],
+        timeoutSeconds: 600,
+      });
+      applier.seed(makeExecution('failing'));
+
+      const outcome = await emittingController.reconcile(REQ('failing'));
+
+      expect(outcome.reason).toContain('failed');
+      expect(onRunbookExecutionSpy).toHaveBeenCalledTimes(1);
+      expect(onRunbookExecutionSpy).toHaveBeenCalledWith({
+        runbook: 'incident-response', namespace: 'default', result: 'Failed',
+      });
+    });
+
+    test('emits result=Failed when execution times out', async () => {
+      index.set('default', 'incident-response', {
+        name: 'incident-response',
+        namespace: 'default',
+        steps: [{ type: 'Wait', durationSeconds: 1 }],
+        parameters: [],
+        timeoutSeconds: 0, // any startedAt older than now is past the timeout
+      });
+      applier.seed({
+        ...makeExecution('timeout'),
+        status: {
+          phase: 'Running',
+          startedAt: new Date(Date.now() - 60_000).toISOString(),
+          currentStepIndex: 0,
+          stepResults: [],
+        },
+      });
+
+      const outcome = await emittingController.reconcile(REQ('timeout'));
+
+      expect(outcome.reason).toContain('timed out');
+      expect(onRunbookExecutionSpy).toHaveBeenCalledTimes(1);
+      expect(onRunbookExecutionSpy).toHaveBeenCalledWith({
+        runbook: 'incident-response', namespace: 'default', result: 'Failed',
+      });
+    });
+
+    test('does not emit on Pending → Running transition (only terminal phases counted)', async () => {
+      index.set('default', 'incident-response', {
+        name: 'incident-response',
+        namespace: 'default',
+        steps: [{ type: 'Wait', durationSeconds: 5 }],
+        parameters: [],
+        timeoutSeconds: 600,
+      });
+      applier.seed(makeExecution('starting'));
+
+      await emittingController.reconcile(REQ('starting'));
+
+      expect(onRunbookExecutionSpy).not.toHaveBeenCalled();
+    });
+
+    test('does not re-emit on reconcile of an already-terminal execution', async () => {
+      applier.seed({
+        ...makeExecution('already-done'),
+        status: { phase: 'Succeeded' },
+      });
+
+      await emittingController.reconcile(REQ('already-done'));
+
+      expect(onRunbookExecutionSpy).not.toHaveBeenCalled();
+    });
+
+    test('does not emit when spec.runbookRef.name is missing (no runbook label available)', async () => {
+      applier.seed({ ...makeExecution('no-ref'), spec: {} });
+
+      await emittingController.reconcile(REQ('no-ref'));
+
+      expect(onRunbookExecutionSpy).not.toHaveBeenCalled();
+    });
   });
 });
 
