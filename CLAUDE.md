@@ -93,7 +93,7 @@ All custom resources use `apiVersion: distributed-core.dev/v1alpha1`.
 ## distributed-core dependency contract
 
 - Peer dep, pinned via `github:connorhoehn/distributed-core#<tag>` in devDependencies.
-- Current pin: `v0.19.3`.
+- Current pin: `v0.20.0`.
 - This repo consumes: `MetricsRegistry` (metrics integration in Controller).
 - When distributed-core releases a new version the agent bumps the pin as a
   dedicated commit: `chore(dc-k8s-operator): bump distributed-core to vX.Y.Z`.

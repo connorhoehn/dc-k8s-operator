@@ -6,7 +6,7 @@ description: >
   disabled via condition flags in values.yaml.
 type: application
 version: 0.1.0
-appVersion: "0.14.2"
+appVersion: "0.20.0"
 keywords:
   - distributed-core
 home: https://github.com/distributed-core/distributed-core

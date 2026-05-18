@@ -3,7 +3,7 @@ name: distributed-core-operator
 description: Kubernetes operator for the distributed-core platform
 type: application
 version: 0.1.0
-appVersion: "0.14.2"
+appVersion: "0.20.0"
 keywords:
   - distributed-core
   - operator
@@ -15,6 +15,7 @@ maintainers:
 dependencies:
   - name: distributed-core-crds
     version: ">=0.1.0"
+    repository: "file://../distributed-core-crds"
     condition: crds.install
 # Install distributed-core-crds chart before this one.
 # helm install dcore-operator ./helm/distributed-core-operator

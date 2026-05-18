@@ -2,7 +2,7 @@ apiVersion: v2
 name: distributed-core-dashboard
 description: Control Plane dashboard for distributed-core
 version: 0.2.0
-appVersion: "0.14.2"
+appVersion: "0.20.0"
 type: application
 
 # Optional dependency on kube-prometheus-stack for metrics scraping.
