@@ -108,16 +108,20 @@ responsible for reading them and instantiating its DC cluster.
 - `DCORE_LEADER_ELECT` — `1` enables leader election (default), `0` disables
 - `DCORE_LEADER_ELECT_NAMESPACE` — default `dcore-system`
 
-## Open Items (post-extraction)
+## Open Items
 
 - DC's `src/cli/commands/operator.ts` + `src/cli/commands/dashboard.ts`
   still reference operator code. They need to either move here as a new
   CLI entry point or be removed from DC.
-- The operator entry point at `src/controlplane/operator/cmd/operator.ts`
-  has not yet been wired to a binary in this repo's `package.json`.
 - CRD versioning strategy (v1alpha1 → v1beta1 → v1) is TBD.
-- Operator HA via K8s Lease is partially scaffolded — see
-  `src/controlplane/operator/leaderElection.ts`.
+- WorkloadController vocabulary (`service` / `statefulService` / `cron` /
+  `oneShot`) does not match the published `Workload` CRD enum
+  (`kind: Deployment | StatefulSet`). Either align the CRD schema to the
+  controller or the reverse. See `docs/workloads/workload-kind-mapping.md`.
+- AlertRule / AnomalyRule run with stub metrics readers in `cmd/operator.ts`
+  — wire a real Prometheus reader before exercising alerting end-to-end.
+- `Manager.tryAcquire` swallows leader-election errors silently
+  (`src/controlplane/k8s/operator/Manager.ts:170`). Add an error log.
 
 ## License
 

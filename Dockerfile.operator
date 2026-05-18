@@ -3,6 +3,11 @@
 # Stage 1 (builder): compiles TypeScript → dist/
 # Stage 2 (runtime): lean node:20-alpine image, non-root user, no build tools
 #
+# distributed-core is a private github: dep. To avoid SSH credential
+# plumbing into the build, run `(cd ../distributed-core && npm pack)` and
+# place the resulting `distributed-core-<version>.tgz` at the repo root
+# before building. The builder stage installs it locally.
+#
 # Build:
 #   docker build -f Dockerfile.operator -t dcore-operator:local .
 #
@@ -14,17 +19,23 @@ FROM node:20-alpine AS builder
 
 WORKDIR /build
 
-# Install dependencies first (layer-cached unless package.json changes).
+# Copy the local distributed-core tarball + package files. Patch package.json
+# so the github: peer/dev dep points at the tarball, then install.
+COPY distributed-core-*.tgz ./
 COPY package.json package-lock.json* ./
-RUN npm ci --ignore-scripts
+RUN node -e "const p=require('./package.json'); \
+  p.devDependencies['distributed-core']='file:./distributed-core-0.20.0.tgz'; \
+  require('fs').writeFileSync('./package.json', JSON.stringify(p,null,2));" \
+ && npm install --ignore-scripts --no-audit --no-fund
 
 # Copy source and compile.
 COPY tsconfig.json ./
 COPY src/ ./src/
 RUN npm run build
 
-# Prune dev dependencies so the final image only carries production deps.
-RUN npm ci --ignore-scripts --omit=dev
+# Keep the full install so the operator can resolve `distributed-core` imports
+# at runtime (distributed-core is a peer dep, not a runtime dep, so pruning
+# would remove it).
 
 # ── Stage 2: runtime ─────────────────────────────────────────────────────────
 FROM node:20-alpine AS runtime
@@ -46,8 +57,8 @@ COPY --from=builder /build/node_modules ./node_modules
 COPY --from=builder /build/package.json ./
 
 # Non-root user — matches runAsUser: 1000 in Helm deployment template.
-RUN addgroup -S dcore && adduser -S -G dcore -u 1000 dcore
-USER dcore
+# node:20-alpine ships a `node` user/group at uid 1000; reuse it.
+USER node
 
 # Expose metrics and health ports.
 EXPOSE 8081 8082

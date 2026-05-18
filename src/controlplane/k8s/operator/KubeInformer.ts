@@ -40,8 +40,9 @@ export interface KubeInformerHandle {
 }
 
 /**
- * Attach a namespaced watch for `kind` to `controller`.
- * The returned handle must be start()ed after the leader election succeeds.
+ * Attach a watch for `kind` to `controller`. Pass `scope: 'cluster'` for
+ * cluster-scoped CRDs (Application, ClusterMember, ResourceClass) — passing
+ * a namespace for a cluster-scoped resource yields a 404 from the API.
  * Pass `createInformer` in tests to inject a fake informer.
  */
 export function wireInformer(
@@ -50,9 +51,12 @@ export function wireInformer(
   kind: string,
   namespace: string,
   createInformer?: InformerCreator,
+  scope: 'namespaced' | 'cluster' = 'namespaced',
 ): KubeInformerHandle {
   const plural = kindToPlural(kind);
-  const path = `/apis/${DCORE_GROUP}/${DCORE_VERSION}/namespaces/${namespace}/${plural}`;
+  const path = scope === 'cluster'
+    ? `/apis/${DCORE_GROUP}/${DCORE_VERSION}/${plural}`
+    : `/apis/${DCORE_GROUP}/${DCORE_VERSION}/namespaces/${namespace}/${plural}`;
 
   let informer: InformerLike;
   if (createInformer) {
@@ -60,7 +64,9 @@ export function wireInformer(
   } else {
     const api = kc.makeApiClient(CustomObjectsApi);
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const listFn = (): any => api.listNamespacedCustomObject(DCORE_GROUP, DCORE_VERSION, namespace, plural);
+    const listFn = (): any => scope === 'cluster'
+      ? api.listClusterCustomObject(DCORE_GROUP, DCORE_VERSION, plural)
+      : api.listNamespacedCustomObject(DCORE_GROUP, DCORE_VERSION, namespace, plural);
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     informer = makeInformer(kc, path, listFn) as any as InformerLike;
   }

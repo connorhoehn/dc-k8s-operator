@@ -1,0 +1,10 @@
+node_modules
+dist
+coverage
+.git
+.github
+test
+docs
+**/*.test.ts
+**/*.test.js
+.DS_Store

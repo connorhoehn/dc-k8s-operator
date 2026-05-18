@@ -120,9 +120,10 @@ export async function buildManager(config: OperatorConfig): Promise<ManagerBundl
 
   // Wire event-driven reconciles: informers call controller.enqueue() on watch events.
   // Informers are started only after leader election succeeds so non-leaders stay idle.
+  // Application is cluster-scoped (see crds/application.yaml); the rest are namespaced.
   const informers = [
     wireInformer(kc, controllers.workload,         'Workload',         ns),
-    wireInformer(kc, controllers.application,      'Application',      ns),
+    wireInformer(kc, controllers.application,      'Application',      ns, undefined, 'cluster'),
     wireInformer(kc, controllers.alertRule,        'AlertRule',        ns),
     wireInformer(kc, controllers.anomalyRule,      'AnomalyRule',      ns),
     wireInformer(kc, controllers.policy,           'Policy',           ns),
