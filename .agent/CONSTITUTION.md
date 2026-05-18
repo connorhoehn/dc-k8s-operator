@@ -34,41 +34,47 @@ that touches `.github/workflows/`.
 
 ## Self-driven backlog (ranked)
 
-1. **Wire Manager into operator cmd** — `cmd/operator.ts` has a `TODO(hub#1330)`
-   stub. Wire `Manager` + all controllers so the binary actually starts.
-   Acceptance: binary exits cleanly on SIGTERM; unit test for SIGTERM path.
+The original 10-item backlog (Manager wiring, InformerFactory, AlertRule tests,
+CRD type-check pipeline, ResourceClaim drain, Workload Ready condition,
+helm/kustomize parity, ScalingPolicy tests, coverage sweep, RunbookExecution
+tests) is complete as of 2026-05-18. The items below are the next ranked set.
 
-2. **InformerFactory → controller wiring** — `InformerFactory.ts` exists but
-   no controller registers watchers via it. Wire at least `WorkloadController`
-   so reconciles are event-driven, not poll-only.
+1. **CRD schema vs. controller vocabulary alignment** — `Workload` CRD enums
+   `kind: Deployment | StatefulSet`, but `WorkloadController` switches on
+   `service | statefulService | oneShot | cron`. A submitted Workload CR
+   accepts at the API server but reconciles to nothing. Pick one vocabulary
+   and align the other side. See `docs/workloads/workload-kind-mapping.md`.
 
-3. **AlertRule controller unit tests** — `AlertRuleController.ts` has a test
-   file but coverage is shallow. Add tests for: normal reconcile, deletion path,
-   and status patching.
+2. **Surface leader-election failures** — `Manager.tryAcquire` (`src/controlplane/k8s/operator/Manager.ts:170`)
+   silently catches all errors and retries. When the API is unreachable or
+   RBAC is missing, the pod stays in NotReady forever with no diagnostic
+   log. Add `console.error` (or structured log) on each catch with the error.
 
-4. **CRD type pipeline** — `gen:types` and `gen:schemas` scripts exist but
-   aren't in CI and aren't verified against actual CRD YAML. Add a `check`
-   script that diffs generated types against committed ones and fails if stale.
+3. **NetworkPolicy egress port allowlist** — `helm/distributed-core-operator/
+   templates/networkpolicy.yaml` hardcodes API egress to ports 443/6443.
+   k3s and some managed offerings expose the API on non-standard ports
+   (e.g. 50123 in colima), causing fresh installs to fail. Either parameterize
+   the port via values or drop the port restriction on egress to the API
+   server endpoint.
 
-5. **ResourceClaim drain hardening** — `ResourceClaimDrain.ts` has a
-   coverage unit test. Audit for missing edge cases: drain timeout, partial
-   drain with errors, already-deleted claim.
+4. **Wire real Prometheus reader** — `cmd/operator.ts` injects
+   `noopMetricsReader` / `noopMetricsSeries` into AlertRule and AnomalyRule.
+   Wire a real Prom HTTP query client (target Prom endpoint via env var)
+   so alerting CRs exercise their reconcile paths.
 
-6. **Status condition completeness** — `WorkloadController` patches
-   `observedGeneration` but doesn't write a `Ready` condition. Add a `Ready`
-   condition on each reconcile (True on success, False with reason on error).
+5. **Dockerfile self-sufficient build** — current Dockerfile expects a
+   prebuilt `distributed-core-*.tgz` in the build context. Either: (a) check
+   in a build script that does `(cd ../distributed-core && npm pack)`
+   automatically, or (b) switch to BuildKit + `--mount=type=ssh` for the
+   private github dep.
 
-7. **Helm/kustomize parity check** — `check:helm-kustomize-parity` script exists.
-   Integrate it into `npm test` (or a `pretest` hook) so drift is caught locally.
+6. **Audit silent error catches** — search `src/controlplane/` for `catch { }`
+   and `.catch(() => undefined)` patterns; each one is a place where a real
+   failure becomes invisible. Add structured logging.
 
-8. **ScalingPolicy status condition test** — `ScalingPolicyController` writes
-   `Ready` conditions but there are no unit tests for the failure/requeue path.
-
-9. **Unit test coverage sweep** — identify modules with zero test coverage
-   (grep test files for controller name; flag any controller with no test).
-
-10. **RunbookExecution controller test** — `RunbookExecutionController.ts` exists;
-    add happy-path + error unit tests.
+7. **Helm chart cleanup** — the operator chart renders two ClusterRoles +
+   two ClusterRoleBindings (clusterrole.yaml + rolebinding.yaml's else
+   branch). Decide which is canonical and delete the duplicate.
 
 ## Cross-repo contracts
 
