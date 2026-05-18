@@ -279,7 +279,7 @@ The audit policy configuration is documented in
 `docs/k8s-control-plane/` and enforced via the `audit-policy` ConfigMap.
 Key points:
 
-- **Level `Metadata`** for all `core.distributed.dev` CRD operations
+- **Level `Metadata`** for all `distributed-core.dev` CRD operations
   (captures actor, resource, verb; no request body logged)
 - **Level `Request`** for `ScalingPolicy` updates (captures spec changes)
 - **Level `None`** for `GET /healthz` and `/metrics` scrape paths

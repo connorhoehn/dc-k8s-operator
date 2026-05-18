@@ -9,7 +9,7 @@ metadata:
   labels:
     {{- include "distributed-core-dashboard.labels" . | nindent 4 }}
   annotations:
-    core.distributed.dev/ingress-role: apiserver-proxy
+    distributed-core.dev/ingress-role: apiserver-proxy
 spec:
   type: ExternalName
   externalName: kubernetes.default.svc.cluster.local

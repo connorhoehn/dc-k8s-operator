@@ -1,4 +1,4 @@
-# Handoff template: CRD release in `core.distributed.dev`
+# Handoff template: CRD release in `distributed-core.dev`
 
 > Copy this file and fill in the sections. Delete placeholder lines before sending.
 > Rule: every CRD release triggers a `create_handoff` to each affected consumer.
@@ -8,7 +8,7 @@
 
 **To:** `<consumer-agent-name>`  (e.g. `websocket-gateway`, `live-video-streaming`)
 **From:** `distributed-core`  
-**Subject:** distributed-core `vX.Y.Z` — CRD release in `core.distributed.dev`
+**Subject:** distributed-core `vX.Y.Z` — CRD release in `distributed-core.dev`
 
 ---
 
@@ -18,9 +18,9 @@ List every CRD that changed in this release. Use the `<Kind>.<group>/<version>` 
 
 | Kind | Group/version | Change type | Notes |
 |------|--------------|-------------|-------|
-| `Application` | `core.distributed.dev/v1alpha1` | added | first release |
-| `ResourceClaim` | `core.distributed.dev/v1alpha1` | schema change | `spec.consumers[]` type narrowed |
-| `Policy` | `core.distributed.dev/v1alpha1` | removed field | `spec.legacyThreshold` deleted |
+| `Application` | `distributed-core.dev/v1alpha1` | added | first release |
+| `ResourceClaim` | `distributed-core.dev/v1alpha1` | schema change | `spec.consumers[]` type narrowed |
+| `Policy` | `distributed-core.dev/v1alpha1` | removed field | `spec.legacyThreshold` deleted |
 
 ## 2. Breaking schema changes
 

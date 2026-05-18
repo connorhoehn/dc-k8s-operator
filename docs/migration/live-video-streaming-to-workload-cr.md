@@ -29,7 +29,7 @@ lifecycle, scaling, probes, and metrics wiring.
 | `k8s/overlays/{dev,staging,prod}/` | Helm `values-{env}.yaml` overrides |
 | Manual probe/resource tuning in YAML | Defaults from `ProbeBuilder`; override in `spec.probes` |
 | No `/metrics` scraping contract | Mandatory `dc_*` metrics on `:9090` |
-| No OCI labels | Three `core.distributed.dev/*` labels required |
+| No OCI labels | Three `distributed-core.dev/*` labels required |
 
 ---
 
@@ -73,9 +73,9 @@ resources:
 ### Step 2 — Add OCI image labels
 
 ```dockerfile
-LABEL core.distributed.dev/workload="live-video-streaming"
-LABEL core.distributed.dev/api-version="0.1.0"
-LABEL core.distributed.dev/owner="<team>"
+LABEL distributed-core.dev/workload="live-video-streaming"
+LABEL distributed-core.dev/api-version="0.1.0"
+LABEL distributed-core.dev/owner="<team>"
 ```
 
 ### Step 3 — Expose `/healthz` and `/metrics`

@@ -34,7 +34,7 @@
 | src/controlplane/api/routes/metrics.ts | 55 | R6 | Prometheus /metrics scrape endpoint | — | — | active |
 | src/controlplane/api/routes/nodes.ts | 53 | R2 | K8s Node API (v1.Node) | — | — | active |
 | src/controlplane/api/routes/operations.ts | 86 | R7 | K8s operator reconcile API | — | — | active |
-| src/controlplane/api/routes/policies.ts | 74 | R1 | Policy CRD (core.distributed.dev/v1alpha1) | — | — | active |
+| src/controlplane/api/routes/policies.ts | 74 | R1 | Policy CRD (distributed-core.dev/v1alpha1) | — | — | active |
 | src/controlplane/api/routes/resources.ts | 156 | R1 | ResourceClaim + ResourceClass CRD API | — | — | active |
 | src/controlplane/api/routes/runbooks.ts | 73 | R1 | Runbook + RunbookExecution CRD API | — | — | active |
 | src/controlplane/api/routes/services.ts | 56 | R7 | K8s managed service operators | — | — | active |

@@ -24,7 +24,7 @@ metadata:
     app.kubernetes.io/name: dcore-operator
     app.kubernetes.io/component: operator
 webhooks:
-  - name: mutate.workloads.core.distributed.dev
+  - name: mutate.workloads.distributed-core.dev
     admissionReviewVersions: ["v1"]
     clientConfig:
       service:
@@ -34,7 +34,7 @@ webhooks:
       # caBundle is intentionally empty — cert-manager fills it via the annotation above.
       caBundle: ""
     rules:
-      - apiGroups: ["core.distributed.dev"]
+      - apiGroups: ["distributed-core.dev"]
         apiVersions: ["v1alpha1"]
         operations: ["CREATE", "UPDATE"]
         resources: ["workloads"]
@@ -54,7 +54,7 @@ metadata:
     app.kubernetes.io/name: dcore-operator
     app.kubernetes.io/component: operator
 webhooks:
-  - name: validate.workloads.core.distributed.dev
+  - name: validate.workloads.distributed-core.dev
     admissionReviewVersions: ["v1"]
     clientConfig:
       service:
@@ -63,7 +63,7 @@ webhooks:
         path: /validate-workloads
       caBundle: ""
     rules:
-      - apiGroups: ["core.distributed.dev"]
+      - apiGroups: ["distributed-core.dev"]
         apiVersions: ["v1alpha1"]
         operations: ["CREATE", "UPDATE", "DELETE"]
         resources: ["workloads", "resourceclaims", "alertrules", "runbooks"]

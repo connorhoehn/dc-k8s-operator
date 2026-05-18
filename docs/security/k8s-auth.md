@@ -33,7 +33,7 @@ kubectl apply -f deploy/rbac/serviceaccounts.yaml
 ```yaml
 # ClusterRole: dcore-operator-role
 rules:
-  - apiGroups: ["core.distributed.dev"]
+  - apiGroups: ["distributed-core.dev"]
     resources: ["workloads", "workloads/status",
                 "resourceclaims", "resourceclaims/status",
                 "alertrules", "scalingpolicies",
@@ -62,7 +62,7 @@ TLS secret by `resourceNames`.
 ```yaml
 # ClusterRole: dcore-dashboard-role
 rules:
-  - apiGroups: ["core.distributed.dev"]
+  - apiGroups: ["distributed-core.dev"]
     resources: ["workloads", "resourceclaims", "alertrules", "scalingpolicies"]
     verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
   - apiGroups: [""]
@@ -149,7 +149,7 @@ const sar = {
       namespace: 'distributed-core',
       verb: 'delete',
       resource: 'workloads',
-      group: 'core.distributed.dev',
+      group: 'distributed-core.dev',
     },
   },
 };
@@ -197,7 +197,7 @@ Key rules:
 
 | Level | Applies to |
 |---|---|
-| `Metadata` | All `core.distributed.dev` CRD operations |
+| `Metadata` | All `distributed-core.dev` CRD operations |
 | `Request` | `ScalingPolicy` updates (captures spec changes) |
 | `None` | `GET /healthz`, `/metrics`, `/readyz` (noise reduction) |
 | `RequestResponse` | `create` and `delete` on `Workload` CRs |

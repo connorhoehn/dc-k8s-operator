@@ -87,7 +87,7 @@ If you use the `Workload` CR with the `availability` field, the
 WorkloadReconciler creates and manages the PDB automatically:
 
 ```yaml
-apiVersion: core.distributed.dev/v1alpha1
+apiVersion: distributed-core.dev/v1alpha1
 kind: Workload
 metadata:
   name: my-service

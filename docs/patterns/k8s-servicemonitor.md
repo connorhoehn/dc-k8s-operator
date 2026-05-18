@@ -39,7 +39,7 @@ text format at every path (typically `/metrics`).
 ## Step 2 — Name the port in your Workload CR
 
 ```yaml
-apiVersion: core.distributed.dev/v1alpha1
+apiVersion: distributed-core.dev/v1alpha1
 kind: Workload
 metadata:
   name: my-service

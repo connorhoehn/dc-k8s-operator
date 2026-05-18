@@ -20,7 +20,7 @@ metadata:
     app.kubernetes.io/name: dcore-dashboard
     app.kubernetes.io/component: dashboard
 rules:
-  - apiGroups: ["core.distributed.dev"]
+  - apiGroups: ["distributed-core.dev"]
     resources:
       - workloads
       - workloads/status

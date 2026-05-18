@@ -50,17 +50,17 @@ spec:
               set -e
               echo "==> Validating distributed-core CRD API groups..."
               GROUPS="
-                workloads.core.distributed.dev
-                scalingpolicies.core.distributed.dev
-                resourceclaims.core.distributed.dev
-                alertrules.core.distributed.dev
-                applications.core.distributed.dev
-                runbooks.core.distributed.dev
+                workloads.distributed-core.dev
+                scalingpolicies.distributed-core.dev
+                resourceclaims.distributed-core.dev
+                alertrules.distributed-core.dev
+                applications.distributed-core.dev
+                runbooks.distributed-core.dev
               "
               FAILED=0
               for group in $GROUPS; do
                 echo "  kubectl explain $group ..."
-                if kubectl explain "$group" --api-version=core.distributed.dev/v1alpha1 > /dev/null 2>&1; then
+                if kubectl explain "$group" --api-version=distributed-core.dev/v1alpha1 > /dev/null 2>&1; then
                   echo "  OK: $group"
                 else
                   echo "  WARN: $group not yet registered (may be first install)"
@@ -68,10 +68,10 @@ spec:
               done
               # Verify the CRD group itself responds (non-first-install upgrade guard).
               echo "==> Checking API group availability..."
-              if kubectl api-resources --api-group=core.distributed.dev --no-headers 2>/dev/null | grep -q .; then
-                echo "==> API group core.distributed.dev is registered."
+              if kubectl api-resources --api-group=distributed-core.dev --no-headers 2>/dev/null | grep -q .; then
+                echo "==> API group distributed-core.dev is registered."
               else
-                echo "==> API group core.distributed.dev not yet registered (first install — OK)."
+                echo "==> API group distributed-core.dev not yet registered (first install — OK)."
               fi
               echo "==> Pre-upgrade validation complete (exit $FAILED)"
               exit $FAILED
@@ -103,7 +103,7 @@ rules:
   - apiGroups: ["apiextensions.k8s.io"]
     resources: ["customresourcedefinitions"]
     verbs: ["get", "list"]
-  - apiGroups: ["core.distributed.dev"]
+  - apiGroups: ["distributed-core.dev"]
     resources: ["*"]
     verbs: ["get"]
 ---

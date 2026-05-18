@@ -62,7 +62,7 @@ kubectl get --raw \
 ## ScalingPolicy spec example
 
 ```yaml
-apiVersion: core.distributed.dev/v1alpha1
+apiVersion: distributed-core.dev/v1alpha1
 kind: ScalingPolicy
 metadata:
   name: queue-depth-autoscale

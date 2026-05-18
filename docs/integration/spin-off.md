@@ -56,15 +56,15 @@ resources:
 The minimum viable `templates/workload.yaml`:
 
 ```yaml
-apiVersion: core.distributed.dev/v1alpha1
+apiVersion: distributed-core.dev/v1alpha1
 kind: Workload
 metadata:
   name: {{ .Release.Name }}
   namespace: {{ .Release.Namespace }}
   labels:
-    core.distributed.dev/workload: {{ .Release.Name }}
-    core.distributed.dev/api-version: {{ .Chart.Version | quote }}
-    core.distributed.dev/owner: {{ .Values.owner | default "unknown" | quote }}
+    distributed-core.dev/workload: {{ .Release.Name }}
+    distributed-core.dev/api-version: {{ .Chart.Version | quote }}
+    distributed-core.dev/owner: {{ .Values.owner | default "unknown" | quote }}
     app.kubernetes.io/managed-by: {{ .Release.Service }}
 spec:
   image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
@@ -93,16 +93,16 @@ Every container image pushed to the registry **must** carry these OCI labels
 
 | Label | Required | Example |
 |---|---|---|
-| `core.distributed.dev/workload` | Yes | `my-service` |
-| `core.distributed.dev/api-version` | Yes | `0.3.1` |
-| `core.distributed.dev/owner` | Yes | `platform-team` |
+| `distributed-core.dev/workload` | Yes | `my-service` |
+| `distributed-core.dev/api-version` | Yes | `0.3.1` |
+| `distributed-core.dev/owner` | Yes | `platform-team` |
 
 Setting them in a `Dockerfile`:
 
 ```dockerfile
-LABEL core.distributed.dev/workload="my-service"
-LABEL core.distributed.dev/api-version="0.3.1"
-LABEL core.distributed.dev/owner="platform-team"
+LABEL distributed-core.dev/workload="my-service"
+LABEL distributed-core.dev/api-version="0.3.1"
+LABEL distributed-core.dev/owner="platform-team"
 ```
 
 The operator reads these labels to wire metrics scraping, ownership, and
@@ -186,7 +186,7 @@ If your service participates in the distributed-core **Application** registry
 Workload:
 
 ```yaml
-apiVersion: core.distributed.dev/v1alpha1
+apiVersion: distributed-core.dev/v1alpha1
 kind: Application
 metadata:
   name: {{ .Release.Name }}
@@ -205,7 +205,7 @@ spec:
 **ResourceClaim** — declare managed dependencies (Redis, SQS, etc.):
 
 ```yaml
-apiVersion: core.distributed.dev/v1alpha1
+apiVersion: distributed-core.dev/v1alpha1
 kind: ResourceClaim
 metadata:
   name: {{ .Release.Name }}-redis
@@ -218,7 +218,7 @@ spec:
 **AlertRule** — register a Prometheus alert:
 
 ```yaml
-apiVersion: core.distributed.dev/v1alpha1
+apiVersion: distributed-core.dev/v1alpha1
 kind: AlertRule
 metadata:
   name: {{ .Release.Name }}-high-latency
@@ -236,7 +236,7 @@ spec:
 
 - [ ] Helm chart in `helm/<repo-name>/` with `Chart.yaml` + `values.yaml`
 - [ ] `templates/workload.yaml` producing a valid `Workload` CR
-- [ ] Container image with the three `core.distributed.dev/*` OCI labels
+- [ ] Container image with the three `distributed-core.dev/*` OCI labels
 - [ ] `/healthz` endpoint returning `200` / `503`
 - [ ] `/metrics` on port `9090` serving `dc_up`, `dc_build_info`, etc.
 - [ ] `Tiltfile` that calls `helm()` for your chart (see `docs/dev/tiltfile-extension.md`)

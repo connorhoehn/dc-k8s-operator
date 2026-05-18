@@ -39,7 +39,7 @@ Location: `src/controlplane/k8s/workload/types.ts`
 ### Minimal spec
 
 ```yaml
-apiVersion: core.distributed.dev/v1alpha1
+apiVersion: distributed-core.dev/v1alpha1
 kind: Workload
 metadata:
   name: my-service

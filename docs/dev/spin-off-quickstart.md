@@ -40,9 +40,9 @@ description: "What this service does."             # ← one-liner
 Open `Dockerfile` and update the three `LABEL` lines to match:
 
 ```dockerfile
-LABEL core.distributed.dev/workload="my-service"
-LABEL core.distributed.dev/api-version="0.1.0"
-LABEL core.distributed.dev/owner="platform-team"
+LABEL distributed-core.dev/workload="my-service"
+LABEL distributed-core.dev/api-version="0.1.0"
+LABEL distributed-core.dev/owner="platform-team"
 ```
 
 Open `Tiltfile` and set the two constants at the top:
@@ -80,7 +80,7 @@ kubectl get workload my-service -n distributed-core -o yaml | grep -A5 status
 kubectl get deployment my-service -n distributed-core
 
 # Pod is running
-kubectl get pods -n distributed-core -l core.distributed.dev/workload=my-service
+kubectl get pods -n distributed-core -l distributed-core.dev/workload=my-service
 ```
 
 ---

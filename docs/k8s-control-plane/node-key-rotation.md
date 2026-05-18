@@ -35,7 +35,7 @@ The operator exposes a rotation endpoint. For a manual rotation without deployin
 # 1. Trigger rotation — operator calls RotatingKeyManager.rotate() and updates the Secret
 kubectl annotate deploy distributed-core-operator \
   -n distributed-core \
-  core.distributed.dev/rotate-node-keys="$(date -u +%Y%m%dT%H%M%SZ)" \
+  distributed-core.dev/rotate-node-keys="$(date -u +%Y%m%dT%H%M%SZ)" \
   --overwrite
 
 # 2. Observe the operator log for the rotation event
@@ -66,7 +66,7 @@ async function rotateNodeKeys(
       'public.pem': Buffer.from(publicKey).toString('base64'),
     },
     metadata: {
-      annotations: { 'core.distributed.dev/key-version': version },
+      annotations: { 'distributed-core.dev/key-version': version },
     },
   });
   // Nodes reload the projected volume automatically; no restart required.

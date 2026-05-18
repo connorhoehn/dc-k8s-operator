@@ -53,11 +53,11 @@ Tasks are claimable independently unless explicit deps. Effort: S = ≤1 day, M 
 
 # R1 — CRDs and resource schemas (k8s-crds)
 
-**Approach.** Lift each ad-hoc TS interface (`ResourceInstance`, `Application`, `AlertRule`, `RunbookDefinition`, `ScalingRecommendation`, `Policy`, `Anomaly`) into a CustomResourceDefinition with declarative `spec` (desired) and reconciler-owned `status` (observed). K8s gives us a free apiserver: kubectl, RBAC, audit, watch, admission come for free. Don't redefine K8s built-ins (ConfigMap, Secret, ServiceAccount, Role, Lease, Event) — alerts evaluate as core/v1.Event first; only durable rules become CRDs. Group: `core.distributed.dev`. Ship `v1alpha1` first with structural schemas + CEL validation, status subresource, scale subresource on Workload/ScalingPolicy. Conversion webhook scaffolding in v1alpha1→v1beta1→v1 path.
+**Approach.** Lift each ad-hoc TS interface (`ResourceInstance`, `Application`, `AlertRule`, `RunbookDefinition`, `ScalingRecommendation`, `Policy`, `Anomaly`) into a CustomResourceDefinition with declarative `spec` (desired) and reconciler-owned `status` (observed). K8s gives us a free apiserver: kubectl, RBAC, audit, watch, admission come for free. Don't redefine K8s built-ins (ConfigMap, Secret, ServiceAccount, Role, Lease, Event) — alerts evaluate as core/v1.Event first; only durable rules become CRDs. Group: `distributed-core.dev`. Ship `v1alpha1` first with structural schemas + CEL validation, status subresource, scale subresource on Workload/ScalingPolicy. Conversion webhook scaffolding in v1alpha1→v1beta1→v1 path.
 
 ## Phase 1 — Foundation, codegen, group naming
 
-- [P1] [k8s-crds] Decide and document API group `core.distributed.dev` and version policy — Lock the API group, naming conventions, deprecation cadence, and `v1alpha1 → v1beta1 → v1` promotion criteria in `docs/crds/api-group.md`. Deps: none. Effort: S.
+- [P1] [k8s-crds] Decide and document API group `distributed-core.dev` and version policy — Lock the API group, naming conventions, deprecation cadence, and `v1alpha1 → v1beta1 → v1` promotion criteria in `docs/crds/api-group.md`. Deps: none. Effort: S.
 - [P1] [k8s-crds] Create `crds/` directory layout and ownership manifest — Standard structure: `crds/<group>/<kind>_types.ts`, `crds/<group>/<kind>.yaml`, `crds/_shared/`, `crds/conversion/`. Deps: none. Effort: S.
 - [P1] [k8s-crds] Pick CRD authoring stack: TS source-of-truth via `zod-to-json-schema` + emitter — Author types in TS (single source for operator + dashboard), generate OpenAPIv3 + YAML manifests. Deps: none. Effort: M.
 - [P1] [k8s-crds] Implement `crd-gen` build script (TS schemas → CRD YAML + d.ts) — Walk `crds/**/*_types.ts`, emit per-kind CRD YAML with structural schema, printer cols, subresources. Deps: tooling task. Effort: M.
@@ -539,7 +539,7 @@ Tasks are claimable independently unless explicit deps. Effort: S = ≤1 day, M 
 ## Phase 2 — Spin-off integration spec
 
 - [P1] [k8s-devx] Author `docs/integration/spin-off.md` defining the Workload contract a consumer repo must satisfy — Sections: required Helm chart shape, image labels, /metrics endpoint, liveness/readiness probes, Application+Workload CR templates, optional ResourceClaim + AlertRule CRs. Deps: CRD-API-frozen. Effort: L.
-- [P1] [k8s-devx] Define image label convention (`core.distributed.dev/workload`, `.../api-version`, `.../owner`) in spec — Operator reads labels to wire metrics scraping + ownership. Deps: spin-off-spec. Effort: S.
+- [P1] [k8s-devx] Define image label convention (`distributed-core.dev/workload`, `.../api-version`, `.../owner`) in spec — Operator reads labels to wire metrics scraping + ownership. Deps: spin-off-spec. Effort: S.
 - [P1] [k8s-devx] Define mandatory /metrics endpoint shape — Must serve MetricsRegistry.formatPrometheus() output; spec documents required gauge/counter names. Deps: spin-off-spec, metrics-registry-stable. Effort: S.
 - [P1] [k8s-devx] Author worked-example skeleton chart at examples/spin-off-skeleton/ (chart + Dockerfile + Tiltfile) — Concrete copy-pasteable starting point referenced from spec doc. Deps: spin-off-spec. Effort: M.
 - [P1] [k8s-devx] Document Tiltfile extension recipe so a sibling repo joins the same Tilt session — Pattern: consumer Tiltfile reads `$AGENT_HUB_ROOT/.shared-services.json` (already in use by websocket-gateway). Deps: shared-services-pattern-documented. Effort: M.
@@ -554,7 +554,7 @@ Tasks are claimable independently unless explicit deps. Effort: S = ≤1 day, M 
 
 ## Phase 4 — Cross-repo handoff process
 
-- [P1] [k8s-devx] Codify "every CRD release in core.distributed.dev triggers handoff" rule in CONTRIBUTING.md — Per Constitution; lists current consumer repos, owners, handoff doc path convention. Deps: none. Effort: S.
+- [P1] [k8s-devx] Codify "every CRD release in distributed-core.dev triggers handoff" rule in CONTRIBUTING.md — Per Constitution; lists current consumer repos, owners, handoff doc path convention. Deps: none. Effort: S.
 - [P1] [k8s-devx] Author handoff template `docs/handoff/_template-crd-release.md` — Sections: new/changed CRDs, breaking schema diffs, migration steps for consumers, reference to updated spin-off spec. Deps: handoff-rule-codified. Effort: S.
 - [P2] [k8s-devx] Add release script that scans helm/distributed-core-crds/templates for diffs vs last tag and stub-generates handoff doc — Reduces friction so handoffs happen by default. Deps: handoff-template. Effort: M.
 

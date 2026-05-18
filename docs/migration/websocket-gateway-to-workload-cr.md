@@ -57,9 +57,9 @@ substitutions:
 ### Step 2 — Add OCI image labels to the Dockerfile
 
 ```dockerfile
-LABEL core.distributed.dev/workload="websocket-gateway"
-LABEL core.distributed.dev/api-version="<chart-version>"
-LABEL core.distributed.dev/owner="<team-name>"
+LABEL distributed-core.dev/workload="websocket-gateway"
+LABEL distributed-core.dev/api-version="<chart-version>"
+LABEL distributed-core.dev/owner="<team-name>"
 ```
 
 ### Step 3 — Expose `/healthz` and `/metrics`
@@ -126,7 +126,7 @@ kubectl get deployments -n distributed-core
 kubectl describe workload websocket-gateway -n distributed-core
 
 # Confirm probes pass
-kubectl get pods -n distributed-core -l core.distributed.dev/workload=websocket-gateway
+kubectl get pods -n distributed-core -l distributed-core.dev/workload=websocket-gateway
 ```
 
 ---

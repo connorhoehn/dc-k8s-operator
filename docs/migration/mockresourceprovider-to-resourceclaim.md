@@ -35,7 +35,7 @@ For each seeded resource, create a YAML file under `deploy/resources/`:
 
 ```yaml
 # deploy/resources/redis-cache.yaml
-apiVersion: core.distributed.dev/v1alpha1
+apiVersion: distributed-core.dev/v1alpha1
 kind: ResourceClaim
 metadata:
   name: cache

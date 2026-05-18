@@ -27,7 +27,7 @@ metadata:
 rules:
   # ── distributed-core CRDs ──────────────────────────────────────────────────
 
-  - apiGroups: ["core.distributed.dev"]
+  - apiGroups: ["distributed-core.dev"]
     resources:
       - workloads
       - scalingpolicies
@@ -38,7 +38,7 @@ rules:
     verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
 
   # Status subresources require a separate rule in K8s RBAC.
-  - apiGroups: ["core.distributed.dev"]
+  - apiGroups: ["distributed-core.dev"]
     resources:
       - workloads/status
       - scalingpolicies/status
@@ -49,7 +49,7 @@ rules:
     verbs: ["get", "update", "patch"]
 
   # Finalizers subresource — operator sets finalizers for cascade delete.
-  - apiGroups: ["core.distributed.dev"]
+  - apiGroups: ["distributed-core.dev"]
     resources:
       - workloads/finalizers
       - applications/finalizers

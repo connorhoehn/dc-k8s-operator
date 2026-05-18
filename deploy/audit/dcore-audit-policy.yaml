@@ -20,7 +20,7 @@ rules:
   - level: RequestResponse
     verbs: ["create", "update", "patch", "delete", "deletecollection"]
     resources:
-      - group: "core.distributed.dev"
+      - group: "distributed-core.dev"
         resources:
           - workloads
           - workloads/status
@@ -36,7 +36,7 @@ rules:
   - level: Metadata
     verbs: ["get", "list", "watch"]
     resources:
-      - group: "core.distributed.dev"
+      - group: "distributed-core.dev"
         resources:
           - workloads
           - workloads/status
