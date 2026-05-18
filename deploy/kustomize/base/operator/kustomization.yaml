@@ -6,6 +6,7 @@ namespace: distributed-core
 resources:
   - serviceaccount.yaml
   - rbac.yaml
+  - lease-rbac.yaml
   - deployment.yaml
   - service.yaml
   - networkpolicy.yaml

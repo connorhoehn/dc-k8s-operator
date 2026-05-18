@@ -82,11 +82,18 @@ helm install dcore ./helm/distributed-core \
 helm uninstall dcore-dashboard dcore-operator
 # Delete CRDs separately (Helm does not remove CRDs on uninstall by default)
 kubectl delete crds \
+  alerts.distributed-core.dev \
   alertrules.distributed-core.dev \
+  anomalyrules.distributed-core.dev \
   applications.distributed-core.dev \
   clustermembers.distributed-core.dev \
+  policies.distributed-core.dev \
+  policyexecutions.distributed-core.dev \
   resourceclaims.distributed-core.dev \
   resourceclasses.distributed-core.dev \
+  runbooks.distributed-core.dev \
+  runbookexecutions.distributed-core.dev \
+  scalingpolicies.distributed-core.dev \
   workloads.distributed-core.dev
 helm uninstall dcore-crds
 ```

@@ -401,6 +401,51 @@ export interface RunbookCr {
   status?: RunbookStatus;
 }
 
+/** spec for RunbookExecution CR (distributed-core.dev/v1alpha1). */
+export type RunbookExecutionSpec = Record<string, unknown>;
+
+/** status subresource for RunbookExecution CR. */
+export interface RunbookExecutionStatus {
+  /** Current phase of this execution. Pending  → accepted, waiting for the first step Job to start. Running  → at least one step Job is active. Succeeded → all steps completed successfully. Failed   → a step failed and onFailure=abort (or fatal error). TimedOut → spec.timeoutSeconds elapsed before completion. Cancelled → spec.cancelRequested=true was processed. */
+  phase?: "Pending" | "Running" | "Succeeded" | "Failed" | "TimedOut" | "Cancelled";
+  /** When the first step Job was created. */
+  startedAt?: string;
+  /** When the execution reached a terminal phase. */
+  completedAt?: string;
+  /** Name of the currently-executing step. */
+  currentStep?: string;
+  /** Zero-based index of the currently executing step. */
+  currentStepIndex?: number;
+  /** Human-readable summary of the most recent controller action. */
+  message?: string;
+  /** Results from completed steps, in order. */
+  stepResults?: Array<{
+    stepName: string;
+    phase: "Pending" | "Running" | "Succeeded" | "Failed" | "Skipped";
+    startedAt?: string;
+    completedAt?: string;
+    output?: string;
+    error?: string;
+  }>;
+  conditions?: Array<{
+    type: string;
+    status: true | false | "Unknown";
+    reason: string;
+    message: string;
+    lastTransitionTime: string;
+  }>;
+  observedGeneration?: number;
+}
+
+/** Full RunbookExecution CustomResource. */
+export interface RunbookExecutionCr {
+  apiVersion: 'distributed-core.dev/v1alpha1';
+  kind: 'RunbookExecution';
+  metadata: CrObjectMeta;
+  spec: RunbookExecutionSpec;
+  status?: RunbookExecutionStatus;
+}
+
 /** spec for ScalingPolicy CR (distributed-core.dev/v1alpha1). */
 export interface ScalingPolicySpec {
   targetRef: {

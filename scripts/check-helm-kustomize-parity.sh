@@ -194,6 +194,22 @@ for kind in $KINDS; do
         # the operator binary ships.
         status="KNOWN (operator skeleton pending hub#1392)"
         ;;
+      Job)
+        # Helm-only: distributed-core-crds chart ships a pre-upgrade-validation
+        # Job as a chart hook. Hooks have no kustomize equivalent by design.
+        status="KNOWN (helm pre-upgrade hook — no kustomize equivalent)"
+        ;;
+      ClusterRole|ClusterRoleBinding|ServiceAccount)
+        # Helm-only extras from cross-chart resources: the dashboard sub-chart
+        # ships its own ClusterRole/ClusterRoleBinding/ServiceAccount, and the
+        # distributed-core-crds chart's pre-upgrade Job hook ships an SA +
+        # ClusterRole + ClusterRoleBinding scoped to the hook. The operator
+        # chart additionally renders a second ClusterRole + ClusterRoleBinding
+        # pair via clusterrole.yaml/rolebinding.yaml (legacy fullname-role
+        # naming kept for backwards compat). Kustomize base ships the operator
+        # ClusterRole + binding only; the rest are helm-install-specific.
+        status="KNOWN (cross-chart helm extras: dashboard RBAC + crds hook SA/CRB)"
+        ;;
       *)
         status="DRIFT (helm=${helm_count}, kustomize=${kube_count})"
         FAIL=1
