@@ -145,13 +145,13 @@ describe('buildStatefulSet golden snapshots', () => {
 
 describe('buildJob golden snapshots', () => {
   test('minimal oneShot workload', () => {
-    const j = buildJob(makeWorkload({ spec: { image: 'batch:1.0.0', kind: 'oneShot' } }));
+    const j = buildJob(makeWorkload({ spec: { image: 'batch:1.0.0', kind: 'Job' } }));
     expect(j).toMatchSnapshot();
   });
 
   test('oneShot workload with command and args', () => {
     const j = buildJob(makeWorkload({
-      spec: { image: 'runner:2.0.0', kind: 'oneShot', command: ['python'], args: ['migrate.py', '--dry-run'] },
+      spec: { image: 'runner:2.0.0', kind: 'Job', command: ['python'], args: ['migrate.py', '--dry-run'] },
     }));
     expect(j).toMatchSnapshot();
   });
@@ -163,13 +163,13 @@ describe('buildJob golden snapshots', () => {
 
 describe('buildCronJob golden snapshots', () => {
   test('minimal cron workload', () => {
-    const c = buildCronJob(makeWorkload({ spec: { image: 'cron:1.0.0', kind: 'cron', schedule: '0 * * * *' } }));
+    const c = buildCronJob(makeWorkload({ spec: { image: 'cron:1.0.0', kind: 'CronJob', schedule: '0 * * * *' } }));
     expect(c).toMatchSnapshot();
   });
 
   test('cron workload with custom concurrencyPolicy', () => {
     const c = buildCronJob(makeWorkload({
-      spec: { image: 'reporter:1.0.0', kind: 'cron', schedule: '*/15 * * * *', concurrencyPolicy: 'Replace' },
+      spec: { image: 'reporter:1.0.0', kind: 'CronJob', schedule: '*/15 * * * *', concurrencyPolicy: 'Replace' },
     }));
     expect(c).toMatchSnapshot();
   });

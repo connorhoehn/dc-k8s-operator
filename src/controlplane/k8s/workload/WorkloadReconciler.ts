@@ -95,7 +95,7 @@ export class WorkloadReconciler {
 
   /**
    * Compute the desired child object from the Workload spec.
-   * Delegates to the appropriate generator based on spec.kind (or legacy spec.stateful).
+   * Delegates to the appropriate generator based on spec.kind (K8s idiom) or legacy spec.stateful.
    *
    * Replica management (hub#1538):
    *   - Static path (no ScalingPolicy): spec.replicas is written directly to the child
@@ -106,9 +106,9 @@ export class WorkloadReconciler {
    */
   buildDesiredChild(workload: Workload): K8sObject {
     const kind = workload.spec.kind;
-    if (kind === 'oneShot') return buildJob(workload);
-    if (kind === 'cron') return buildCronJob(workload);
-    if (kind === 'statefulService' || workload.spec.stateful === true) return buildStatefulSet(workload);
+    if (kind === 'Job') return buildJob(workload);
+    if (kind === 'CronJob') return buildCronJob(workload);
+    if (kind === 'StatefulSet' || workload.spec.stateful === true) return buildStatefulSet(workload);
     return buildDeployment(workload);
   }
 

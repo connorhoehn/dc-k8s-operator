@@ -33,25 +33,22 @@ npm run test:k8s-rbac
 src/
   controlplane/
     k8s/
-      alerting/        AlertRule + AnomalyRule controllers
       application/     Application controller (namespace + SA provisioning)
       auth/            TokenReviewer, SubjectAccessReviewer, NodeKeySecretManager
       metrics/         CrdMetricEmitter
       operator/        Controller base class, Manager, Workqueue, InformerFactory, Finalizers
-      policy/          Policy + PolicyExecution controllers
       resources/       ResourceClaim controller + drain
-      runbook/         Runbook + RunbookExecution controllers
       scaling/         ScalingPolicy controller + HpaBuilder, types
       webhooks/        ConversionWebhook
       workload/        WorkloadController + Deployment/StatefulSet/Job/CronJob generators, types
     operator/
-      cmd/operator.ts  Binary entry point (bootstrap shim; Manager wiring is TODO hub#1330)
+      cmd/operator.ts  Binary entry point (4 active controllers: Workload, Application, ScalingPolicy, ResourceClaim)
       leaderElection.ts
     index.ts           Empty barrel (controllers imported directly by submodule)
   operator/
     OperatorMetricsServer.ts  Prometheus /metrics endpoint
     EventRecorder.ts
-crds/                  CRD TypeScript type definitions (Zod schemas, ~12 groups)
+crds/                  CRD TypeScript type definitions (4 survivors: Workload, Application, ScalingPolicy, ResourceClaim)
 helm/                  Five Helm charts (distributed-core, dc-app, dc-crds, dc-dashboard, dc-operator)
 deploy/                Raw K8s assets (RBAC, kustomize overlays, Grafana, netpol)
 k8s/                   Raw K8s manifests (StatefulSet, Service, ConfigMap, observability)
@@ -80,11 +77,13 @@ Renews every 10s; relinquishes and re-acquires on renewal failure.
 All custom resources use `apiVersion: distributed-core.dev/v1alpha1`.
 
 ### Workload kinds
-`WorkloadSpec.kind` drives which generator is used:
-- `service` → Deployment
-- `statefulService` → StatefulSet
-- `oneShot` → Job
-- `cron` → CronJob
+`WorkloadSpec.kind` drives which generator is used (matches CRD enum):
+- `Deployment` → Deployment (default)
+- `StatefulSet` → StatefulSet
+- `Job` → batch/v1.Job (run-to-completion)
+- `CronJob` → batch/v1.CronJob (scheduled)
+
+Note: the legacy `spec.stateful=true` flag still triggers StatefulSet for back-compat (deprecated).
 
 ### ScalingPolicy modes
 - `manual` → patches `Workload.spec.replicas` directly
@@ -93,7 +92,7 @@ All custom resources use `apiVersion: distributed-core.dev/v1alpha1`.
 ## distributed-core dependency contract
 
 - Peer dep, pinned via `github:connorhoehn/distributed-core#<tag>` in devDependencies.
-- Current pin: `v0.20.0`.
+- Current pin: `distributed-core-v0.34.0`.
 - This repo consumes: `MetricsRegistry` (metrics integration in Controller).
 - When distributed-core releases a new version the agent bumps the pin as a
   dedicated commit: `chore(dc-k8s-operator): bump distributed-core to vX.Y.Z`.

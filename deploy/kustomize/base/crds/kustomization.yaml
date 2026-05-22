@@ -3,15 +3,7 @@ kind: Kustomization
 
 resources:
   - alert.yaml
-  - alertrule.yaml
-  - anomalyrule.yaml
   - application.yaml
-  - clustermember.yaml
-  - policy.yaml
-  - policyexecution.yaml
   - resourceclaim.yaml
-  - resourceclass.yaml
-  - runbook.yaml
-  - runbookexecution.yaml
   - scalingpolicy.yaml
   - workload.yaml

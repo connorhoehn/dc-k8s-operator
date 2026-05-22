@@ -120,16 +120,16 @@ describe('WorkloadReconciler', () => {
       expect(child.spec?.selector?.matchLabels?.['distributed-core.dev/workload']).toBe('my-app');
     });
 
-    test('generates a Job for kind=oneShot', () => {
-      const workload = makeWorkload({ kind: 'oneShot' });
+    test('generates a Job for kind=Job', () => {
+      const workload = makeWorkload({ kind: 'Job' });
       const child = reconciler.buildDesiredChild(workload);
 
       expect(child.kind).toBe('Job');
       expect(child.apiVersion).toBe('batch/v1');
     });
 
-    test('generates a CronJob for kind=cron', () => {
-      const workload = makeWorkload({ kind: 'cron', schedule: '*/5 * * * *' });
+    test('generates a CronJob for kind=CronJob', () => {
+      const workload = makeWorkload({ kind: 'CronJob', schedule: '*/5 * * * *' });
       const child = reconciler.buildDesiredChild(workload);
 
       expect(child.kind).toBe('CronJob');
@@ -137,8 +137,8 @@ describe('WorkloadReconciler', () => {
       expect(child.spec?.schedule).toBe('*/5 * * * *');
     });
 
-    test('generates a StatefulSet for kind=statefulService', () => {
-      const workload = makeWorkload({ kind: 'statefulService' });
+    test('generates a StatefulSet for kind=StatefulSet', () => {
+      const workload = makeWorkload({ kind: 'StatefulSet' });
       const child = reconciler.buildDesiredChild(workload);
 
       expect(child.kind).toBe('StatefulSet');

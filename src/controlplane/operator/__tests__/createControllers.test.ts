@@ -6,12 +6,6 @@ import { EventRecorder } from '../../k8s/operator/EventRecorder';
 const EXPECTED_CONTROLLER_NAMES = [
   'workload',
   'application',
-  'alert-rule',
-  'anomaly-rule',
-  'policy',
-  'policy-execution',
-  'runbook',
-  'runbook-execution',
   'scaling-policy',
   'resource-claim',
 ];
@@ -23,9 +17,9 @@ describe('createControllers', () => {
     return createControllers(applier, recorder);
   }
 
-  test('returns exactly 10 controllers', () => {
+  test('returns exactly 4 controllers', () => {
     const controllers = makeControllers();
-    expect(Object.keys(controllers)).toHaveLength(10);
+    expect(Object.keys(controllers)).toHaveLength(4);
   });
 
   test('all expected operational names are present', () => {

@@ -9,7 +9,7 @@ function makeWorkload(overrides: Partial<Workload['spec']> = {}): Workload {
     metadata: { name: 'migrate-db', namespace: 'default', uid: 'uid-job-1', generation: 1 },
     spec: {
       image: 'migrator:2.0',
-      kind: 'oneShot',
+      kind: 'Job',
       command: ['/bin/migrate'],
       args: ['--target', 'v5'],
       ...overrides,

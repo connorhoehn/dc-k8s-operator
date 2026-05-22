@@ -83,9 +83,7 @@ describe('createControllers', () => {
     const controllers = createControllers(applier, recorder);
 
     const expectedKeys = [
-      'workload', 'application', 'alertRule', 'anomalyRule',
-      'policy', 'policyExecution', 'runbook', 'runbookExecution',
-      'scalingPolicy', 'resourceClaim',
+      'workload', 'application', 'scalingPolicy', 'resourceClaim',
     ];
     expect(Object.keys(controllers).sort()).toEqual(expectedKeys.sort());
   });

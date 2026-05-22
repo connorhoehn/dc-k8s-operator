@@ -7,29 +7,14 @@ rules:
     resources:
       - workloads
       - workloads/status
-      - clustermembers
-      - clustermembers/status
       - applications
       - applications/status
       - resourceclaims
       - resourceclaims/status
-      - resourceclasses
-      - alertrules
-      - alertrules/status
-      - alerts
-      - alerts/status
-      - anomalyrules
-      - anomalyrules/status
-      - policies
-      - policies/status
-      - policyexecutions
-      - policyexecutions/status
-      - runbooks
-      - runbooks/status
-      - runbookexecutions
-      - runbookexecutions/status
       - scalingpolicies
       - scalingpolicies/status
+      - alerts
+      - alerts/status
     verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
   - apiGroups: ["apps"]
     resources: ["deployments", "statefulsets"]

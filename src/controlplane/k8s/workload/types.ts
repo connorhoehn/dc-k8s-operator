@@ -136,7 +136,7 @@ export interface WorkloadSpec {
   /** Storage config — triggers StatefulSet generator when present. */
   storage?: StorageSpec;
   /**
-   * @deprecated Use `kind: 'statefulService'` instead. Kept for v1alpha1 back-compat.
+   * @deprecated Use `kind: 'StatefulSet'` instead. Kept for v1alpha1 back-compat.
    */
   // +deprecated
   stateful?: boolean;
@@ -146,13 +146,13 @@ export interface WorkloadSpec {
   /** Pod scheduling preferences (affinity, zone spreading). */
   placement?: PlacementSpec;
   /**
-   * Workload execution kind:
-   *   'service'        — long-running Deployment (default)
-   *   'statefulService'— long-running StatefulSet
-   *   'oneShot'        — batch/v1.Job (runs to completion)
-   *   'cron'           — batch/v1.CronJob (scheduled job)
+   * Workload execution kind (matches CRD enum):
+   *   'Deployment'  — long-running stateless workload (default)
+   *   'StatefulSet' — long-running stateful workload
+   *   'Job'         — batch/v1.Job (runs to completion)
+   *   'CronJob'     — batch/v1.CronJob (scheduled job)
    */
-  kind?: 'service' | 'statefulService' | 'oneShot' | 'cron';
+  kind?: 'Deployment' | 'StatefulSet' | 'Job' | 'CronJob';
   /** Cron schedule expression, required when kind=cron. */
   schedule?: string;
   /** CronJob concurrency policy. Default: 'Forbid'. */

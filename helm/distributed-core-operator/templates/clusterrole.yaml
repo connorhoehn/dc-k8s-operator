@@ -15,23 +15,11 @@ rules:
       - scalingpolicies/status
       - resourceclaims
       - resourceclaims/status
-      - alertrules
-      - alertrules/status
-      - anomalyrules
-      - anomalyrules/status
       - alerts
       - alerts/status
-      - policies
-      - policies/status
-      - policyexecutions
-      - policyexecutions/status
       - applications
       - applications/status
       - applications/finalizers
-      - runbooks
-      - runbooks/status
-      - runbookexecutions
-      - runbookexecutions/status
     verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
   - apiGroups: ["apps"]
     resources: ["deployments", "statefulsets", "deployments/status", "statefulsets/status"]

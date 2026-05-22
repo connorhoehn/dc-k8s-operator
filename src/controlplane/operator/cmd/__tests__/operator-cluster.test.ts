@@ -54,9 +54,9 @@ describe('buildManager — cluster boot path', () => {
     await bundle.manager.stop();
     await startPromise;
 
-    // informer.start() is called once per wired controller (10 total)
+    // informer.start() is called once per wired controller (4 total: Workload, Application, ScalingPolicy, ResourceClaim)
     // via `void Promise.all(informers.map(i => i.start()))` in the callback.
     const informer = makeInformerMock.mock.results[0]?.value as { start: jest.Mock };
-    expect(informer.start).toHaveBeenCalledTimes(10);
+    expect(informer.start).toHaveBeenCalledTimes(4);
   });
 });

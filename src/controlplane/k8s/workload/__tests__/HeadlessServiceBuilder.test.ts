@@ -7,7 +7,7 @@ function makeWorkload(): Workload {
     apiVersion: 'distributed-core.dev/v1alpha1',
     kind: 'Workload',
     metadata: { name: 'cache-cluster', namespace: 'infra', uid: 'uid-hl-1' },
-    spec: { image: 'cache:1.0', kind: 'statefulService' },
+    spec: { image: 'cache:1.0', kind: 'StatefulSet' },
   };
 }
 

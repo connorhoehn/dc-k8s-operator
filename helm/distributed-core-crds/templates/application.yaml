@@ -100,18 +100,6 @@ spec:
                   type: integer
                   minimum: 0
                   description: Number of Workload CRs in this Application's namespaces.
-                clusterMemberCount:
-                  type: integer
-                  minimum: 0
-                  description: Number of ClusterMember CRs in this Application's namespaces.
-                alertRuleCount:
-                  type: integer
-                  minimum: 0
-                  description: Number of AlertRule CRs in this Application's namespaces.
-                runbookExecutionCount:
-                  type: integer
-                  minimum: 0
-                  description: Number of RunbookExecution CRs in this Application's namespaces.
                 resourceClaimCount:
                   type: integer
                   minimum: 0

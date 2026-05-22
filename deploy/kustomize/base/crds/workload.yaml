@@ -128,10 +128,12 @@ spec:
                       description: Application CR name (cluster-scoped, so no namespace needed).
                 kind:
                   type: string
-                  description: Whether to manage a Deployment (stateless) or StatefulSet (stateful).
+                  description: "Workload execution kind: Deployment (stateless long-running), StatefulSet (stateful long-running), Job (batch/run-to-completion), CronJob (scheduled batch)."
                   enum:
                     - Deployment
                     - StatefulSet
+                    - Job
+                    - CronJob
                   default: Deployment
                 resourceRequirements:
                   type: object

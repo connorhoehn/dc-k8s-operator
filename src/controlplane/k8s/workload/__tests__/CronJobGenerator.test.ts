@@ -9,7 +9,7 @@ function makeWorkload(overrides: Partial<Workload['spec']> = {}): Workload {
     metadata: { name: 'batch-etl', namespace: 'jobs', uid: 'uid-cron-1', generation: 2 },
     spec: {
       image: 'my-app:1.0',
-      kind: 'cron',
+      kind: 'CronJob',
       schedule: '*/5 * * * *',
       ...overrides,
     },
