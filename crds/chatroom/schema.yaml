@@ -1,0 +1,112 @@
+# crds/chatroom/schema.yaml
+# OpenAPI v3 schema for the ChatRoom CRD.
+# Embedded by helm/platform-feature-crds/templates/chatroom.yaml.
+
+type: object
+required:
+  - spec
+properties:
+  apiVersion:
+    type: string
+  kind:
+    type: string
+  metadata:
+    type: object
+  spec:
+    type: object
+    required:
+      - channel
+      - eventBundle
+      - permissions
+    x-kubernetes-validations:
+      - rule: "self.channel == oldSelf.channel"
+        message: "spec.channel is immutable"
+    properties:
+      channel:
+        type: string
+        description: WS namespace path registered on the gateway (e.g. "chat:my-room").
+      eventBundle:
+        type: string
+        description: "event-catalog FeatureBundle ref (e.g. \"chat@1.0.0\")."
+      persistence:
+        type: object
+        properties:
+          backend:
+            type: string
+            enum: [ddb, redis, none]
+            default: none
+          tableName:
+            type: string
+            description: DDB table name. Defaults to chatroom-{namespace}-{name}.
+          retentionDays:
+            type: integer
+            minimum: 1
+            description: TTL retention in days. Enables DDB TTL when set.
+          retainOnDelete:
+            type: boolean
+            default: true
+            description: When true (default), backing DDB table is retained on CR deletion.
+      permissions:
+        type: object
+        properties:
+          publishers:
+            type: array
+            items:
+              type: string
+            default: []
+          subscribers:
+            type: array
+            items:
+              type: string
+            default: []
+      moderation:
+        type: object
+        properties:
+          maxMessageLength:
+            type: integer
+            minimum: 1
+            description: Maximum message length in characters.
+          deleteRole:
+            type: string
+            description: Role that may delete messages from the room.
+  status:
+    type: object
+    properties:
+      phase:
+        type: string
+        enum: [Pending, Provisioning, WaitingForChannel, Ready, Failed]
+      conditions:
+        type: array
+        items:
+          type: object
+          required: [type, status, reason, message, lastTransitionTime]
+          properties:
+            type:
+              type: string
+            status:
+              type: string
+              enum: [True, False, Unknown]
+            reason:
+              type: string
+            message:
+              type: string
+            lastTransitionTime:
+              type: string
+              format: date-time
+      resources:
+        type: object
+        properties:
+          realtimeChannelRef:
+            type: object
+            properties:
+              name:
+                type: string
+              namespace:
+                type: string
+          messagesTable:
+            type: string
+          schemaFingerprint:
+            type: string
+      observedGeneration:
+        type: integer
+    x-kubernetes-preserve-unknown-fields: true

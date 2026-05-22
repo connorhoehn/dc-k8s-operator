@@ -1,0 +1,80 @@
+# crds/presencegroup/schema.yaml
+# OpenAPI v3 schema for the PresenceGroup CRD.
+# Embedded by helm/platform-feature-crds/templates/presencegroup.yaml.
+
+type: object
+required:
+  - spec
+properties:
+  apiVersion:
+    type: string
+  kind:
+    type: string
+  metadata:
+    type: object
+  spec:
+    type: object
+    required:
+      - channel
+      - eventBundle
+    x-kubernetes-validations:
+      - rule: "self.channel == oldSelf.channel"
+        message: "spec.channel is immutable"
+    properties:
+      channel:
+        type: string
+        description: WS namespace path registered on the gateway (e.g. "presence:workspace").
+      eventBundle:
+        type: string
+        description: "event-catalog FeatureBundle ref (typically \"presence@1.0.0\")."
+      heartbeatInterval:
+        type: integer
+        minimum: 1
+        description: Heartbeat interval in milliseconds clients must send pings.
+      staleTimeout:
+        type: integer
+        minimum: 1
+        description: Milliseconds since last heartbeat before a member is marked stale.
+      maxMembers:
+        type: integer
+        minimum: 1
+        description: Maximum concurrent presence members.
+  status:
+    type: object
+    properties:
+      phase:
+        type: string
+        enum: [Pending, Provisioning, WaitingForChannel, Ready, Failed]
+      conditions:
+        type: array
+        items:
+          type: object
+          required: [type, status, reason, message, lastTransitionTime]
+          properties:
+            type:
+              type: string
+            status:
+              type: string
+              enum: [True, False, Unknown]
+            reason:
+              type: string
+            message:
+              type: string
+            lastTransitionTime:
+              type: string
+              format: date-time
+      resources:
+        type: object
+        properties:
+          realtimeChannelRef:
+            type: object
+            properties:
+              name:
+                type: string
+              namespace:
+                type: string
+          presenceConfigKey:
+            type: string
+      observedGeneration:
+        type: integer
+    x-kubernetes-preserve-unknown-fields: true

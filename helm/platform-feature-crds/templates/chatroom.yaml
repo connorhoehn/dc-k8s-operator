@@ -1,0 +1,147 @@
+{{- if .Values.crds.chatroom.enabled }}
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: chatrooms.platform.connorhoehn.dev
+  annotations:
+    "helm.sh/resource-policy": keep
+spec:
+  group: platform.connorhoehn.dev
+  names:
+    kind: ChatRoom
+    listKind: ChatRoomList
+    plural: chatrooms
+    singular: chatroom
+    shortNames:
+      - cr
+      - chatroom
+    categories: [platform-features]
+  scope: Namespaced
+  versions:
+    - name: v1alpha1
+      served: true
+      storage: true
+      additionalPrinterColumns:
+        - name: Channel
+          type: string
+          jsonPath: .spec.channel
+        - name: Phase
+          type: string
+          jsonPath: .status.phase
+        - name: Bundle
+          type: string
+          jsonPath: .spec.eventBundle
+        - name: Age
+          type: date
+          jsonPath: .metadata.creationTimestamp
+      schema:
+        openAPIV3Schema:
+          type: object
+          required:
+            - spec
+          properties:
+            apiVersion:
+              type: string
+            kind:
+              type: string
+            metadata:
+              type: object
+            spec:
+              type: object
+              required:
+                - channel
+                - eventBundle
+                - permissions
+              x-kubernetes-validations:
+                - rule: "self.channel == oldSelf.channel"
+                  message: "spec.channel is immutable"
+              properties:
+                channel:
+                  type: string
+                  description: WS namespace path registered on the gateway (e.g. "chat:my-room").
+                eventBundle:
+                  type: string
+                  description: "event-catalog FeatureBundle ref (e.g. \"chat@1.0.0\")."
+                persistence:
+                  type: object
+                  properties:
+                    backend:
+                      type: string
+                      enum: [ddb, redis, none]
+                      default: none
+                    tableName:
+                      type: string
+                      description: DDB table name. Defaults to chatroom-{namespace}-{name}.
+                    retentionDays:
+                      type: integer
+                      minimum: 1
+                      description: TTL retention in days. Enables DDB TTL when set.
+                    retainOnDelete:
+                      type: boolean
+                      default: true
+                      description: When true (default), backing DDB table is retained on CR deletion.
+                permissions:
+                  type: object
+                  properties:
+                    publishers:
+                      type: array
+                      items:
+                        type: string
+                      default: []
+                    subscribers:
+                      type: array
+                      items:
+                        type: string
+                      default: []
+                moderation:
+                  type: object
+                  properties:
+                    maxMessageLength:
+                      type: integer
+                      minimum: 1
+                    deleteRole:
+                      type: string
+            status:
+              type: object
+              properties:
+                phase:
+                  type: string
+                  enum: [Pending, Provisioning, WaitingForChannel, Ready, Failed]
+                conditions:
+                  type: array
+                  items:
+                    type: object
+                    required: [type, status, reason, message, lastTransitionTime]
+                    properties:
+                      type:
+                        type: string
+                      status:
+                        type: string
+                        enum: [True, False, Unknown]
+                      reason:
+                        type: string
+                      message:
+                        type: string
+                      lastTransitionTime:
+                        type: string
+                        format: date-time
+                resources:
+                  type: object
+                  properties:
+                    realtimeChannelRef:
+                      type: object
+                      properties:
+                        name:
+                          type: string
+                        namespace:
+                          type: string
+                    messagesTable:
+                      type: string
+                    schemaFingerprint:
+                      type: string
+                observedGeneration:
+                  type: integer
+              x-kubernetes-preserve-unknown-fields: true
+      subresources:
+        status: {}
+{{- end }}

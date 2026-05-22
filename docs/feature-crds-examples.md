@@ -2,7 +2,7 @@
 
 Concrete YAML examples for every feature CRD in `platform.connorhoehn.dev/v1alpha1`.
 
-Status: M2-M3 design — CRDs scaffolded, RealtimeChannel reconciler in progress (Phase 1).
+Status: Phase 2 shipped — RealtimeChannel (Phase 1) + ChatRoom + PresenceGroup (Phase 2) reconcilers active. Both compose child RealtimeChannel CRs via owner references.
 
 See also:
 - Design: [feature-crds-design.md](./feature-crds-design.md)
@@ -885,3 +885,102 @@ spec:
 - Gateway service: `FileUploadService` (presigned URL generation + upload confirmation events)
 - Reconciler: `src/featurecontroller/k8s/fileuploadendpoint/FileUploadEndpointController.ts`
 - Design: [feature-crds-design.md §3.7](./feature-crds-design.md)
+
+---
+
+## Phase 2 — Composition via Owner References
+
+Both `ChatRoom` and `PresenceGroup` synthesize a child `RealtimeChannel` CR.
+The owner reference means K8s GC cascades: deleting the parent deletes the child.
+
+### ChatRoom + auto-synthesized RealtimeChannel
+
+Apply the parent:
+
+```bash
+kubectl apply -f - <<EOF
+apiVersion: platform.connorhoehn.dev/v1alpha1
+kind: ChatRoom
+metadata:
+  name: engineering-general
+  namespace: my-app
+spec:
+  channel: "chat:engineering-general"
+  eventBundle: "chat@1.0.0"
+  permissions:
+    publishers:
+      - role:member
+    subscribers:
+      - role:member
+  persistence:
+    backend: ddb
+    tableName: chat-messages-engineering
+    retentionDays: 90
+  moderation:
+    maxMessageLength: 4000
+    deleteRole: role:moderator
+EOF
+```
+
+Watch both resources:
+
+```bash
+$ kubectl get chatroom,realtimechannel -n my-app
+
+NAME                                           CHANNEL                        PHASE               AGE
+chatroom.platform.connorhoehn.dev/engineering-general  chat:engineering-general  WaitingForChannel   2s
+
+NAME                                                             CHANNEL                        PHASE         AGE
+realtimechannel.platform.connorhoehn.dev/engineering-general-channel  chat:engineering-general  Provisioning  1s
+
+# After child channel is Ready:
+$ kubectl get chatroom,realtimechannel -n my-app
+
+NAME                                           CHANNEL                        PHASE   AGE
+chatroom.platform.connorhoehn.dev/engineering-general  chat:engineering-general  Ready   15s
+
+NAME                                                             CHANNEL                        PHASE   AGE
+realtimechannel.platform.connorhoehn.dev/engineering-general-channel  chat:engineering-general  Ready   14s
+```
+
+Verify owner reference cascade (delete parent → child GC'd):
+
+```bash
+kubectl delete chatroom engineering-general -n my-app
+# K8s GC removes engineering-general-channel RealtimeChannel automatically.
+```
+
+### PresenceGroup + auto-synthesized RealtimeChannel
+
+```bash
+kubectl apply -f - <<EOF
+apiVersion: platform.connorhoehn.dev/v1alpha1
+kind: PresenceGroup
+metadata:
+  name: workspace-presence
+  namespace: my-app
+spec:
+  channel: "presence:workspace"
+  eventBundle: "presence@1.0.0"
+  heartbeatInterval: 10000
+  staleTimeout: 30000
+  maxMembers: 500
+EOF
+```
+
+Watch both resources:
+
+```bash
+$ kubectl get presencegroup,realtimechannel -n my-app
+
+NAME                                                 CHANNEL              PHASE   MAX-MEMBERS   AGE
+presencegroup.platform.connorhoehn.dev/workspace-presence  presence:workspace  Ready   500           20s
+
+NAME                                                            CHANNEL              PHASE   AGE
+realtimechannel.platform.connorhoehn.dev/workspace-presence-channel  presence:workspace  Ready   19s
+```
+
+The child `RealtimeChannel` is named `{presencegroup-name}-channel` and carries an
+`ownerReference` pointing back to the `PresenceGroup` with `controller: true` and
+`blockOwnerDeletion: true`. The presence config (heartbeat, stale timeout, maxMembers)
+is published to the ControlPlane alongside the child channel manifest.

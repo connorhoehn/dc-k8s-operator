@@ -52,12 +52,17 @@ rules:
     resources: ["customresourcedefinitions"]
     verbs: ["get", "list", "watch"]
   # Feature CRDs — platform.connorhoehn.dev/v1alpha1
+  # realtimechannels: full CRUD needed — ChatRoom + PresenceGroup create child RealtimeChannel CRs.
   - apiGroups: ["platform.connorhoehn.dev"]
     resources:
       - realtimechannels
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+  # Parent CRDs: no child-create authority needed, status patch only.
+  - apiGroups: ["platform.connorhoehn.dev"]
+    resources:
       - chatrooms
-      - collaborativedocuments
       - presencegroups
+      - collaborativedocuments
       - agenticpipelines
       - videohangouts
       - fileuploadendpoints
