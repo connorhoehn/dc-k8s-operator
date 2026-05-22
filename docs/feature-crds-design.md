@@ -749,6 +749,19 @@ When a `ChatRoom` or `RealtimeChannel` is deleted, the finalizer
    deletion regardless of `retainOnDelete`, so the runtime tier (gateway)
    deregisters the channel immediately.
 
+**Phase 3 CRD cleanup actions (audited 2026-05-22):**
+
+| CRD | Resources cleaned when `retainOnDelete=false` | Notes |
+|---|---|---|
+| `CollaborativeDocument` | DDB snapshot table (`spec.snapshotStore.backend=ddb`) OR S3 snapshot bucket (`backend=s3`) — whichever was provisioned | Reads resource name from `status.resources.snapshotTable` / `status.resources.snapshotBucket` |
+| `AgenticPipeline` | DDB audit table (`spec.audit.destination=ddb`) | MQ audit queue deletion is a **known gap**: `InfraProvisioner` has no `deleteMqQueue`; skipped silently. A future phase adds `deleteMqQueue` |
+| `VideoHangout` | **None** — LVS sessions are external; the reconciler owns no backing infra | `InfraProvisioner` is not injected; `retainOnDelete` does not apply |
+| `FileUploadEndpoint` | Primary S3 bucket + quarantine S3 bucket (if `spec.scan.enabled=true`) | `deleteS3Bucket` called via duck-typed stub until Phase 3a adds the method formally to `InfraProvisioner` |
+
+All four Phase 3 reconcilers have dedicated `finalizer-audit.test.ts` files
+(24 tests, 6 per CRD) verifying the retain gate, error→requeue path, and
+unconditional `cp.unpublish` call.
+
 ---
 
 ## 13. Test Strategy
