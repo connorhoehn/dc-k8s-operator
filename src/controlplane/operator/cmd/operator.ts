@@ -9,6 +9,8 @@ import { ApplicationController } from '../../k8s/application/ApplicationControll
 import { ScalingPolicyController } from '../../k8s/scaling/ScalingPolicyController.js';
 import { ResourceClaimController } from '../../k8s/resources/ResourceClaimController.js';
 import { RealtimeChannelController } from '../../../featurecontroller/k8s/realtimechannel/RealtimeChannelController.js';
+import { ChatRoomController } from '../../../featurecontroller/k8s/chatroom/ChatRoomController.js';
+import { PresenceGroupController } from '../../../featurecontroller/k8s/presencegroup/PresenceGroupController.js';
 import { BundleResolver } from '../../../featurecontroller/common/BundleResolver.js';
 import { ControlPlaneClient } from '../../../featurecontroller/common/ControlPlaneClient.js';
 import { InfraProvisioner } from '../../../featurecontroller/common/InfraProvisioner.js';
@@ -58,6 +60,7 @@ export interface ManagerBundle {
   manager: Manager;
   metricsServer: OperatorMetricsServer;
   healthServer: HealthServer;
+  controlPlaneClient: ControlPlaneClient;
 }
 
 export interface FeatureControllerDeps {
@@ -88,6 +91,18 @@ export function createControllers(
       controlPlaneClient: featureDeps.controlPlaneClient,
       infraProvisioner: featureDeps.infraProvisioner,
     });
+    base.chatRoom = new ChatRoomController({
+      name: 'chat-room',
+      applier,
+      bundleResolver: featureDeps.bundleResolver,
+      controlPlaneClient: featureDeps.controlPlaneClient,
+      infraProvisioner: featureDeps.infraProvisioner,
+    });
+    base.presenceGroup = new PresenceGroupController({
+      name: 'presence-group',
+      applier,
+      controlPlaneClient: featureDeps.controlPlaneClient,
+    });
   }
 
   return base;
@@ -114,12 +129,24 @@ export async function buildManager(config: OperatorConfig): Promise<ManagerBundl
   const metricsServer = new OperatorMetricsServer({ port: config.metricsPort });
   const crdMetricEmitter = new CrdMetricEmitter(metricsServer.getRegistry());
 
-  // Build feature controller dependencies (Phase 1: ConfigMap-based ControlPlane).
+  // Build feature controller dependencies (Phase 3: DC ControlPlaneChannel).
+  // Falls back to ConfigMap if Redis is unreachable (Phase 1 safety net).
   // EVENT_CATALOG_URL defaults to in-cluster service name; override via env.
   const eventCatalogUrl = process.env.EVENT_CATALOG_URL ?? 'http://event-catalog:4000';
+  const redisUrl = process.env.REDIS_URL ?? 'redis://localhost:6379';
+  const localNodeId = process.env.HOSTNAME ?? `operator-${Date.now()}`;
+  const controlPlaneClient = new ControlPlaneClient({
+    redisUrl,
+    localNodeId,
+    fallbackToConfigMap: true,
+    applier,
+    namespace: ns,
+  });
+  await controlPlaneClient.start();
+
   const featureDeps: FeatureControllerDeps = {
     bundleResolver: new BundleResolver({ eventCatalogBaseUrl: eventCatalogUrl }),
-    controlPlaneClient: new ControlPlaneClient({ applier, operatorNamespace: ns }),
+    controlPlaneClient,
     infraProvisioner: new InfraProvisioner({
       // Phase 1: stub DDB client; replaced by real aws-sdk client when aws-sdk is added.
       ddbClient: {
@@ -152,6 +179,14 @@ export async function buildManager(config: OperatorConfig): Promise<ManagerBundl
       ? [wireInformer(kc, controllers.realtimeChannel, 'RealtimeChannel', ns, undefined, 'namespaced',
           FEATURE_API_VERSION)]
       : []),
+    ...(controllers.chatRoom
+      ? [wireInformer(kc, controllers.chatRoom, 'ChatRoom', ns, undefined, 'namespaced',
+          FEATURE_API_VERSION)]
+      : []),
+    ...(controllers.presenceGroup
+      ? [wireInformer(kc, controllers.presenceGroup, 'PresenceGroup', ns, undefined, 'namespaced',
+          FEATURE_API_VERSION)]
+      : []),
   ];
 
   for (const ctrl of Object.values(controllers)) {
@@ -166,17 +201,24 @@ export async function buildManager(config: OperatorConfig): Promise<ManagerBundl
     void Promise.all(informers.map((i) => i.start()));
   });
 
-  return { manager: mgr, metricsServer, healthServer };
+  return { manager: mgr, metricsServer, healthServer, controlPlaneClient };
 }
 
 export async function main(): Promise<void> {
   const config = loadConfig();
   console.log(JSON.stringify({ level: 'info', msg: 'operator starting', config }));
 
-  const { manager: mgr, metricsServer, healthServer } = await buildManager(config);
+  const { manager: mgr, metricsServer, healthServer, controlPlaneClient } = await buildManager(config);
   await metricsServer.start();
   healthServer.start();
-  await mgr.start();
+
+  // Graceful shutdown: stop control-plane channel after manager exits.
+  try {
+    await mgr.start();
+  } finally {
+    await controlPlaneClient.stop().catch(() => { /* best-effort */ });
+  }
+
   await healthServer.stop();
   await metricsServer.stop();
 }

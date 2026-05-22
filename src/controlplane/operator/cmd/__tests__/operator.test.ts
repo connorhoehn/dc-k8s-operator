@@ -13,6 +13,31 @@ jest.mock('../../../k8s/operator/KubeInformer', () => ({
   })),
 }));
 
+// Mock distributed-core so ControlPlaneClient doesn't try to connect to Redis
+// in unit tests (buildManager + main tests run without a real Redis instance).
+// Spread the real module so MetricsRegistry / PrometheusHttpExporter are preserved.
+jest.mock('distributed-core', () => {
+  const actual = jest.requireActual<Record<string, unknown>>('distributed-core');
+  return {
+    ...actual,
+    ControlPlaneChannel: jest.fn().mockImplementation(() => ({
+      start: (): Promise<void> => Promise.resolve(),
+      stop: (): Promise<void> => Promise.resolve(),
+      publish: (): Promise<{ version: number }> => Promise.resolve({ version: 1 }),
+      getLatest: (): Promise<null> => Promise.resolve(null),
+      listAcks: (): Promise<unknown[]> => Promise.resolve([]),
+    })),
+    RedisPubSubManager: jest.fn().mockImplementation(() => ({
+      start: (): Promise<void> => Promise.resolve(),
+      stop: (): Promise<void> => Promise.resolve(),
+      publish: (): Promise<void> => Promise.resolve(),
+      subscribe: (): string => 'sub-1',
+      unsubscribe: (): void => undefined,
+      isStarted: (): boolean => false,
+    })),
+  };
+});
+
 import { buildManager, createControllers, loadConfig, main } from '../operator';
 import { InMemoryObjectApplier } from '../../../k8s/operator/__tests__/testHelpers';
 import { EventRecorder } from '../../../k8s/operator/EventRecorder';

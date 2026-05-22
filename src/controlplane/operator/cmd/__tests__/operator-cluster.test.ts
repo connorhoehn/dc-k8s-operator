@@ -3,6 +3,30 @@ import { describe, test, expect, jest, beforeEach } from '@jest/globals';
 import { KubeConfig, makeInformer } from '@kubernetes/client-node';
 import { buildManager } from '../operator';
 
+// Mock distributed-core so ControlPlaneClient doesn't try to connect to Redis.
+// Spread the real module so MetricsRegistry / PrometheusHttpExporter are preserved.
+jest.mock('distributed-core', () => {
+  const actual = jest.requireActual<Record<string, unknown>>('distributed-core');
+  return {
+    ...actual,
+    ControlPlaneChannel: jest.fn().mockImplementation(() => ({
+      start: (): Promise<void> => Promise.resolve(),
+      stop: (): Promise<void> => Promise.resolve(),
+      publish: (): Promise<{ version: number }> => Promise.resolve({ version: 1 }),
+      getLatest: (): Promise<null> => Promise.resolve(null),
+      listAcks: (): Promise<unknown[]> => Promise.resolve([]),
+    })),
+    RedisPubSubManager: jest.fn().mockImplementation(() => ({
+      start: (): Promise<void> => Promise.resolve(),
+      stop: (): Promise<void> => Promise.resolve(),
+      publish: (): Promise<void> => Promise.resolve(),
+      subscribe: (): string => 'sub-1',
+      unsubscribe: (): void => undefined,
+      isStarted: (): boolean => false,
+    })),
+  };
+});
+
 jest.mock('@kubernetes/client-node', () => ({
   KubeConfig: jest.fn().mockImplementation(() => ({
     loadFromFile: jest.fn(),
@@ -55,9 +79,10 @@ describe('buildManager — cluster boot path', () => {
     await startPromise;
 
     // informer.start() is called once per wired controller
-    // (5 total: Workload, Application, ScalingPolicy, ResourceClaim, RealtimeChannel)
+    // (7 total: Workload, Application, ScalingPolicy, ResourceClaim,
+    //  RealtimeChannel, ChatRoom, PresenceGroup)
     // via `void Promise.all(informers.map(i => i.start()))` in the callback.
     const informer = makeInformerMock.mock.results[0]?.value as { start: jest.Mock };
-    expect(informer.start).toHaveBeenCalledTimes(5);
+    expect(informer.start).toHaveBeenCalledTimes(7);
   });
 });

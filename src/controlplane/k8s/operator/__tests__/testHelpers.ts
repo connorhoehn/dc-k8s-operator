@@ -68,7 +68,16 @@ export class InMemoryObjectApplier implements ObjectApplier {
   async apply(obj: K8sObject): Promise<void> {
     this.applied.push(obj);
     const key = `${obj.apiVersion}/${obj.kind}/${obj.metadata.namespace ?? ''}/${obj.metadata.name}`;
-    this.store.set(key, obj);
+    // Simulate Kubernetes status subresource behaviour: spec-only applies must not
+    // erase a pre-existing status. Preserve the existing status when the incoming
+    // object has no status field of its own.
+    const existing = this.store.get(key) as (K8sObject & { status?: unknown }) | undefined;
+    const incoming = obj as K8sObject & { status?: unknown };
+    if (existing?.status !== undefined && incoming.status === undefined) {
+      this.store.set(key, { ...obj, status: existing.status });
+    } else {
+      this.store.set(key, obj);
+    }
   }
 
   async delete(apiVersion: string, kind: string, namespace: string, name: string): Promise<void> {

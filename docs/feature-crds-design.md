@@ -579,20 +579,27 @@ Rationale:
 | Repo | Dependency | Status |
 |---|---|---|
 | **event-catalog** | `FeatureBundle` concept — bundle-lookup API endpoint + bundle schema | **Needs design + implementation.** `BundleResolver` cannot ship until event-catalog exposes `/api/bundles/:name/:version`. |
-| **distributed-core** | `ControlPlaneChannel` primitive — pub/sub channel for operator→runtime derived-config push | **Does not exist yet.** Must be designed and built in DC before `ControlPlaneClient` can be wired. Interim: feature controllers write derived config to a K8s ConfigMap as a fallback. |
+| **distributed-core** | `ControlPlaneChannel` primitive — pub/sub channel for operator→runtime derived-config push | **DONE (DC v0.36.0).** `ControlPlaneClient` now delegates to `ControlPlaneChannel` (Phase 3, see Phase 3 section below). ConfigMap path preserved as `fallbackToConfigMap` safety net. |
 | **websocket-gateway** | Subscribe to `ControlPlaneChannel` for runtime route registration on new `RealtimeChannel` / `ChatRoom` manifests | **Needs WS route registration hook.** Gateway already has channel infrastructure; adding a control-plane subscriber is ~1 day of work once DC primitive exists. |
 | **platform-api** | Subscribe to `ControlPlaneChannel` for `AgenticPipeline` manifest reconciliation (pipeline definition lookup) | **Needs control-plane subscriber.** Pipeline definition validation probe can be implemented as a simple HTTP health check in the interim. |
 
 The operator subsystem can be built and tested locally against kind with the
-ConfigMap fallback until the DC `ControlPlaneChannel` primitive ships.
+ConfigMap fallback (`fallbackToConfigMap: true` in `ControlPlaneClientOptions`).
+DC `ControlPlaneChannel` is now the primary path (v0.36.0); ConfigMap is the
+safety net when Redis is unreachable.
 
 ---
 
-## 10. `ControlPlaneChannel` — DC Primitive (Stub Design)
+## 10. `ControlPlaneChannel` — DC Primitive (SHIPPED v0.36.0)
 
-This primitive does not exist yet and must be designed + built in distributed-core.
-This section captures the minimum interface so the operator and runtime consumers
-can be designed in parallel.
+**Status: DONE.** `ControlPlaneChannel` shipped in distributed-core v0.36.0 and
+`ControlPlaneClient` was wired in Phase 3 (see commit `feat(control-plane): swap
+ConfigMap fallback for DC ControlPlaneChannel (Phase 3) + bump DC v0.36`).
+
+Primary path: Redis Pub/Sub + snapshot caching via `ControlPlaneChannel`.
+Fallback: ConfigMap write when Redis is unreachable (`fallbackToConfigMap: true`).
+
+The original stub design is preserved below for reference:
 
 ```typescript
 // In distributed-core — to be designed
@@ -649,14 +656,19 @@ Deliverables:
 
 Acceptance: `ChatRoom` CRUD end-to-end with child channel garbage collection.
 
+### Phase 3 — Control-plane swap (DONE)
+
+`ControlPlaneClient` now delegates to DC `ControlPlaneChannel` (Redis Pub/Sub +
+snapshot). ConfigMap path preserved as `fallbackToConfigMap` safety net.
+DC pin bumped to v0.36.0. Operator bootstraps `start()`/`stop()` lifecycle.
+11 new ControlPlaneClient unit tests added.
+
 ### Phase 3 — M2.3: `CollaborativeDocument` + `AgenticPipeline`
 
 Deliverables:
 - `crds/collaborativedocument/types.ts`, `crds/agenticpipeline/types.ts`
 - `CollaborativeDocumentController` (Y.js snapshot table provisioning)
 - `AgenticPipelineController` (pipeline definition probe + audit table)
-- `ControlPlaneClient` wired to real DC `ControlPlaneChannel` (dependency:
-  DC primitive ships before this phase)
 - platform-api `ControlPlaneChannel` subscriber for pipeline manifests
 - Unit tests for both controllers
 

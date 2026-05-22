@@ -55,7 +55,7 @@
   "author": "",
   "license": "MIT",
   "peerDependencies": {
-    "distributed-core": "^0.34.0"
+    "distributed-core": "^0.36.0"
   },
   "dependencies": {
     "@kubernetes/client-node": "^0.21.0",
@@ -67,7 +67,7 @@
     "@types/jest": "^30.0.0",
     "@types/js-yaml": "^4.0.9",
     "@types/node": "^22.5.0",
-    "distributed-core": "github:connorhoehn/distributed-core#distributed-core-v0.34.0",
+    "distributed-core": "github:connorhoehn/distributed-core#distributed-core-v0.36.0",
     "eslint": "^9.0.0",
     "jest": "^30.0.0",
     "ts-jest": "^29.4.9",

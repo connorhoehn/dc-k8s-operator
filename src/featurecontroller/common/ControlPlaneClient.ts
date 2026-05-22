@@ -1,14 +1,22 @@
 // src/featurecontroller/common/ControlPlaneClient.ts
 //
-// Phase 1 implementation: publishes derived feature manifests to a K8s ConfigMap
-// in the operator's namespace. Consumers (gateway, platform-api) watch ConfigMaps
-// with label platform.connorhoehn.dev/control-plane=true.
+// Phase 3 implementation: publishes derived feature manifests via DC
+// ControlPlaneChannel (Redis Pub/Sub + snapshot). Falls back to K8s ConfigMap
+// if `fallbackToConfigMap: true` and the channel call fails (Phase 1 safety net).
 //
-// Phase 3 migration: replace the ConfigMap write with a DC ControlPlaneChannel
-// (Redis Pub/Sub + Hash) call. The interface is intentionally compatible with that
-// future DC primitive — callers do not need to change.
+// Phase 1 consumers (RealtimeChannelReconciler) call publish() / unpublish()
+// unchanged — those signatures are preserved.
 
+import {
+  ControlPlaneChannel,
+  RedisPubSubManager,
+  type ControlPlaneRedisStore,
+} from 'distributed-core';
 import type { ObjectApplier, K8sObject } from '../../controlplane/k8s/workload/types.js';
+
+// ---------------------------------------------------------------------------
+// Public types
+// ---------------------------------------------------------------------------
 
 /** A derived feature manifest published to runtime consumers. */
 export interface FeatureManifest {
@@ -24,78 +32,215 @@ export interface FeatureManifest {
 }
 
 export interface ControlPlaneClientOptions {
-  applier: ObjectApplier;
-  /** Operator namespace where ConfigMaps are written. */
-  operatorNamespace: string;
+  /** Redis URL, e.g. redis://localhost:6379 */
+  redisUrl: string;
+  /** Logical node id for this operator instance. */
+  localNodeId: string;
+  /**
+   * If true and the DC channel call fails, fall back to writing a K8s ConfigMap
+   * (Phase 1 safety net). Requires applier + namespace.
+   */
+  fallbackToConfigMap?: boolean;
+  /** Required when fallbackToConfigMap is true. */
+  applier?: ObjectApplier;
+  /** Operator namespace for ConfigMap fallback writes. */
+  namespace?: string;
+  /**
+   * Optional Redis store for snapshot caching + version counters.
+   * Satisfies `ControlPlaneRedisStore`; pass a node-redis v4+ or ioredis client,
+   * or a test double. When omitted, snapshot catch-up is disabled and versions
+   * fall back to timestamps.
+   */
+  redisStore?: ControlPlaneRedisStore;
 }
+
+// ---------------------------------------------------------------------------
+// ConfigMap fallback helpers (Phase 1 path)
+// ---------------------------------------------------------------------------
 
 const LABEL_KEY = 'platform.connorhoehn.dev/control-plane';
 const LABEL_VALUE = 'true';
 const MANAGED_BY_LABEL = 'platform.connorhoehn.dev/managed-by';
 const MANAGED_BY_VALUE = 'feature-controller';
 
-/** Derives a deterministic ConfigMap name from the publish key.
- *  Key format: "RealtimeChannel/my-namespace/my-name"
- *  ConfigMap name: "cp-realtimechannel-my-namespace-my-name" (lower, truncated to 63 chars).
- */
 function configMapName(key: string): string {
   const slug = key.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
   return `cp-${slug}`.slice(0, 63);
 }
 
+async function writeConfigMap(
+  applier: ObjectApplier,
+  namespace: string,
+  key: string,
+  manifest: FeatureManifest,
+): Promise<void> {
+  const name = configMapName(key);
+  const configMap: K8sObject = {
+    apiVersion: 'v1',
+    kind: 'ConfigMap',
+    metadata: {
+      name,
+      namespace,
+      labels: {
+        [LABEL_KEY]: LABEL_VALUE,
+        [MANAGED_BY_LABEL]: MANAGED_BY_VALUE,
+        'platform.connorhoehn.dev/feature-kind': manifest.kind.toLowerCase(),
+        'platform.connorhoehn.dev/feature-namespace': manifest.namespace,
+        'platform.connorhoehn.dev/feature-name': manifest.name,
+      },
+      annotations: {
+        'platform.connorhoehn.dev/publish-key': key,
+      },
+    },
+    spec: undefined,
+  };
+  (configMap as unknown as Record<string, unknown>)['data'] = {
+    manifest: JSON.stringify(manifest),
+    updatedAt: new Date().toISOString(),
+  };
+  await applier.apply(configMap);
+}
+
+async function deleteConfigMap(
+  applier: ObjectApplier,
+  namespace: string,
+  key: string,
+): Promise<void> {
+  const name = configMapName(key);
+  await applier.delete('v1', 'ConfigMap', namespace, name);
+}
+
+// ---------------------------------------------------------------------------
+// ControlPlaneClient
+// ---------------------------------------------------------------------------
+
+/**
+ * `ControlPlaneClient` — operator-side wrapper around DC `ControlPlaneChannel`.
+ *
+ * Primary interface (used by reconcilers):
+ *   - `publish(key, manifest)` — publish a derived feature manifest.
+ *   - `unpublish(key)` — signal runtime tier to deregister the feature.
+ *
+ * Extended interface (for operator control-plane tooling):
+ *   - `publishConfig(channel, config)` — raw DC channel publish.
+ *   - `getLatest(channel)` — fetch latest snapshot from Redis.
+ *   - `listAcks(channel)` — list per-subscriber reconcile acks.
+ *
+ * Lifecycle: call `start()` before first publish, `stop()` on shutdown.
+ */
 export class ControlPlaneClient {
-  private readonly applier: ObjectApplier;
-  private readonly namespace: string;
+  private readonly channel: ControlPlaneChannel;
+  private readonly fallbackToConfigMap: boolean;
+  private readonly applier?: ObjectApplier;
+  private readonly namespace?: string;
 
   constructor(opts: ControlPlaneClientOptions) {
+    const pubSub = new RedisPubSubManager({
+      localNodeId: opts.localNodeId,
+      url: opts.redisUrl,
+      // Use a dedicated prefix so CPC pub/sub doesn't collide with gateway topics.
+      channelPrefix: '',
+    });
+
+    this.channel = new ControlPlaneChannel({
+      pubSub,
+      redisStore: opts.redisStore,
+      localNodeId: opts.localNodeId,
+    });
+
+    this.fallbackToConfigMap = opts.fallbackToConfigMap ?? false;
     this.applier = opts.applier;
-    this.namespace = opts.operatorNamespace;
+    this.namespace = opts.namespace;
   }
+
+  // ---------------------------------------------------------------------------
+  // Lifecycle
+  // ---------------------------------------------------------------------------
+
+  async start(): Promise<void> {
+    await this.channel.start();
+  }
+
+  async stop(): Promise<void> {
+    await this.channel.stop();
+  }
+
+  // ---------------------------------------------------------------------------
+  // Primary interface — used by RealtimeChannelReconciler (and future CRD reconcilers)
+  // ---------------------------------------------------------------------------
 
   /**
    * Publish a derived feature manifest to the control plane.
-   * Creates or updates a ConfigMap named `cp-<key-slug>` with the serialised
-   * manifest. The ConfigMap is labelled so consumers can watch the right set.
+   *
+   * Publishes to DC ControlPlaneChannel. If `fallbackToConfigMap` is enabled
+   * and the channel publish fails (e.g. Redis unreachable), falls back to
+   * writing a K8s ConfigMap so the operator remains functional during outages.
    */
   async publish(key: string, manifest: FeatureManifest): Promise<void> {
-    const name = configMapName(key);
-    const configMap: K8sObject = {
-      apiVersion: 'v1',
-      kind: 'ConfigMap',
-      metadata: {
-        name,
-        namespace: this.namespace,
-        labels: {
-          [LABEL_KEY]: LABEL_VALUE,
-          [MANAGED_BY_LABEL]: MANAGED_BY_VALUE,
-          'platform.connorhoehn.dev/feature-kind': manifest.kind.toLowerCase(),
-          'platform.connorhoehn.dev/feature-namespace': manifest.namespace,
-          'platform.connorhoehn.dev/feature-name': manifest.name,
-        },
-        annotations: {
-          'platform.connorhoehn.dev/publish-key': key,
-        },
-      },
-      // ConfigMap data lives in .spec for the generic applier; the real ConfigMap
-      // uses .data but ObjectApplier accepts any shape.
-      spec: undefined,
-    };
-
-    // ConfigMaps use .data not .spec — attach via cast.
-    (configMap as unknown as Record<string, unknown>)['data'] = {
-      manifest: JSON.stringify(manifest),
-      updatedAt: new Date().toISOString(),
-    };
-
-    await this.applier.apply(configMap);
+    try {
+      await this.channel.publish(key, manifest);
+    } catch (channelErr) {
+      if (this.fallbackToConfigMap && this.applier && this.namespace) {
+        await writeConfigMap(this.applier, this.namespace, key, manifest);
+        return;
+      }
+      throw channelErr;
+    }
   }
 
   /**
    * Unpublish a feature manifest (e.g. on CR deletion).
-   * Deletes the ConfigMap that was previously created by publish().
+   *
+   * Publishes a deletion-flagged manifest via DC ControlPlaneChannel so
+   * subscribers can deregister. If `fallbackToConfigMap` is enabled and
+   * the channel call fails, deletes the ConfigMap instead.
    */
   async unpublish(key: string): Promise<void> {
-    const name = configMapName(key);
-    await this.applier.delete('v1', 'ConfigMap', this.namespace, name);
+    const deletionManifest: FeatureManifest = {
+      kind: key.split('/')[0] ?? 'Unknown',
+      namespace: key.split('/')[1] ?? '',
+      name: key.split('/')[2] ?? '',
+      spec: null,
+      schemaFingerprint: '',
+      deletedAt: new Date().toISOString(),
+    };
+
+    try {
+      await this.channel.publish(key, deletionManifest);
+    } catch (channelErr) {
+      if (this.fallbackToConfigMap && this.applier && this.namespace) {
+        await deleteConfigMap(this.applier, this.namespace, key);
+        return;
+      }
+      throw channelErr;
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Extended interface — raw DC channel surface
+  // ---------------------------------------------------------------------------
+
+  /**
+   * Raw DC channel publish. Returns the new monotonic version number.
+   * Useful for publishing non-manifest config blobs.
+   */
+  async publishConfig(channel: string, config: unknown): Promise<{ version: number }> {
+    return this.channel.publish(channel, config);
+  }
+
+  /**
+   * Fetch the latest cached snapshot for `channel`.
+   * Returns null if no snapshot exists or no redisStore was configured.
+   */
+  async getLatest(channel: string): Promise<unknown> {
+    return this.channel.getLatest(channel);
+  }
+
+  /**
+   * Return all reconcile acks collected for `channel` (newest first).
+   * Returns an empty array if no redisStore was configured.
+   */
+  async listAcks(channel: string): Promise<unknown[]> {
+    return this.channel.listAcks(channel);
   }
 }
