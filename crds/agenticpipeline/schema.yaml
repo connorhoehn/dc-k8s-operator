@@ -1,0 +1,169 @@
+# crds/agenticpipeline/schema.yaml
+# OpenAPI v3 schema for the AgenticPipeline CRD.
+# Embedded by helm/platform-feature-crds/templates/agenticpipeline.yaml.
+
+type: object
+required:
+  - spec
+properties:
+  apiVersion:
+    type: string
+  kind:
+    type: string
+  metadata:
+    type: object
+  spec:
+    type: object
+    required:
+      - name
+      - eventBundle
+      - definition
+      - triggers
+    properties:
+      name:
+        type: string
+        description: Logical name for this pipeline (used in run IDs and audit logs).
+      eventBundle:
+        type: string
+        description: "event-catalog FeatureBundle ref (e.g. \"agentic-pipeline@1.0.0\")."
+      definition:
+        type: object
+        required:
+          - steps
+        properties:
+          steps:
+            type: array
+            minItems: 1
+            items:
+              type: object
+              required:
+                - id
+                - type
+                - config
+              properties:
+                id:
+                  type: string
+                  description: Unique step identifier within this pipeline.
+                type:
+                  type: string
+                  enum: [llm, tool-call, approval, webhook, wait]
+                  description: Step execution type.
+                config:
+                  type: object
+                  x-kubernetes-preserve-unknown-fields: true
+                  description: Step-type-specific configuration.
+                onFailure:
+                  type: string
+                  enum: [retry, fail, skip]
+                  description: Failure handling strategy. Defaults to fail.
+                maxAttempts:
+                  type: integer
+                  minimum: 1
+                  description: Maximum retry attempts when onFailure=retry.
+          edges:
+            type: array
+            items:
+              type: object
+              required:
+                - from
+                - to
+              properties:
+                from:
+                  type: string
+                  description: Source step ID.
+                to:
+                  type: string
+                  description: Target step ID.
+                condition:
+                  type: string
+                  description: Optional CEL expression gating traversal.
+      triggers:
+        type: array
+        minItems: 1
+        items:
+          type: object
+          required:
+            - type
+            - config
+          properties:
+            type:
+              type: string
+              enum: [manual, webhook, cron, event]
+            config:
+              type: object
+              x-kubernetes-preserve-unknown-fields: true
+      approvalPolicy:
+        type: object
+        required:
+          - enabled
+        properties:
+          enabled:
+            type: boolean
+          requiredRoles:
+            type: array
+            items:
+              type: string
+          timeoutMs:
+            type: integer
+            minimum: 1
+      audit:
+        type: object
+        required:
+          - destination
+        properties:
+          destination:
+            type: string
+            enum: [ddb, mq, none]
+          tableName:
+            type: string
+            description: DDB table name when destination=ddb.
+          queueName:
+            type: string
+            description: MQ queue name when destination=mq.
+      persistence:
+        type: object
+        properties:
+          walFilePath:
+            type: string
+          retainOnDelete:
+            type: boolean
+            default: true
+            description: When true (default), audit infra is retained on CR deletion.
+  status:
+    type: object
+    properties:
+      phase:
+        type: string
+        enum: [Pending, Provisioning, Ready, Failed]
+      conditions:
+        type: array
+        items:
+          type: object
+          required: [type, status]
+          properties:
+            type:
+              type: string
+            status:
+              type: string
+              enum: [True, False, Unknown]
+            reason:
+              type: string
+            message:
+              type: string
+            lastTransitionTime:
+              type: string
+              format: date-time
+      resources:
+        type: object
+        properties:
+          schemaFingerprint:
+            type: string
+          auditTable:
+            type: string
+          auditQueue:
+            type: string
+          walFilePath:
+            type: string
+      lastPublishedVersion:
+        type: integer
+    x-kubernetes-preserve-unknown-fields: true

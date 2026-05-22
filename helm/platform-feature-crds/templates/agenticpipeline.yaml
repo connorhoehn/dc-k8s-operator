@@ -1,8 +1,195 @@
 {{- if .Values.crds.agenticpipeline.enabled }}
-{{/*
-AgenticPipeline CRD — placeholder.
-Implementation not yet shipped.  Enable via:
-  crds.agenticpipeline.enabled: true
-Replace this comment block with the real schema when crds/agenticpipeline/ lands.
-*/}}
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: agenticpipelines.platform.connorhoehn.dev
+  annotations:
+    "helm.sh/resource-policy": keep
+spec:
+  group: platform.connorhoehn.dev
+  names:
+    kind: AgenticPipeline
+    listKind: AgenticPipelineList
+    plural: agenticpipelines
+    singular: agenticpipeline
+    shortNames:
+      - ap
+      - agpipe
+    categories: [platform-features]
+  scope: Namespaced
+  versions:
+    - name: v1alpha1
+      served: true
+      storage: true
+      additionalPrinterColumns:
+        - name: Name
+          type: string
+          jsonPath: .spec.name
+        - name: Phase
+          type: string
+          jsonPath: .status.phase
+        - name: Bundle
+          type: string
+          jsonPath: .spec.eventBundle
+        - name: Age
+          type: date
+          jsonPath: .metadata.creationTimestamp
+      schema:
+        openAPIV3Schema:
+          type: object
+          required:
+            - spec
+          properties:
+            apiVersion:
+              type: string
+            kind:
+              type: string
+            metadata:
+              type: object
+            spec:
+              type: object
+              required:
+                - name
+                - eventBundle
+                - definition
+                - triggers
+              properties:
+                name:
+                  type: string
+                  description: Logical name for this pipeline (used in run IDs and audit logs).
+                eventBundle:
+                  type: string
+                  description: "event-catalog FeatureBundle ref (e.g. \"agentic-pipeline@1.0.0\")."
+                definition:
+                  type: object
+                  required:
+                    - steps
+                  properties:
+                    steps:
+                      type: array
+                      minItems: 1
+                      items:
+                        type: object
+                        required:
+                          - id
+                          - type
+                          - config
+                        properties:
+                          id:
+                            type: string
+                          type:
+                            type: string
+                            enum: [llm, tool-call, approval, webhook, wait]
+                          config:
+                            type: object
+                            x-kubernetes-preserve-unknown-fields: true
+                          onFailure:
+                            type: string
+                            enum: [retry, fail, skip]
+                          maxAttempts:
+                            type: integer
+                            minimum: 1
+                    edges:
+                      type: array
+                      items:
+                        type: object
+                        required:
+                          - from
+                          - to
+                        properties:
+                          from:
+                            type: string
+                          to:
+                            type: string
+                          condition:
+                            type: string
+                triggers:
+                  type: array
+                  minItems: 1
+                  items:
+                    type: object
+                    required:
+                      - type
+                      - config
+                    properties:
+                      type:
+                        type: string
+                        enum: [manual, webhook, cron, event]
+                      config:
+                        type: object
+                        x-kubernetes-preserve-unknown-fields: true
+                approvalPolicy:
+                  type: object
+                  required:
+                    - enabled
+                  properties:
+                    enabled:
+                      type: boolean
+                    requiredRoles:
+                      type: array
+                      items:
+                        type: string
+                    timeoutMs:
+                      type: integer
+                      minimum: 1
+                audit:
+                  type: object
+                  required:
+                    - destination
+                  properties:
+                    destination:
+                      type: string
+                      enum: [ddb, mq, none]
+                    tableName:
+                      type: string
+                    queueName:
+                      type: string
+                persistence:
+                  type: object
+                  properties:
+                    walFilePath:
+                      type: string
+                    retainOnDelete:
+                      type: boolean
+                      default: true
+            status:
+              type: object
+              properties:
+                phase:
+                  type: string
+                  enum: [Pending, Provisioning, Ready, Failed]
+                conditions:
+                  type: array
+                  items:
+                    type: object
+                    required: [type, status]
+                    properties:
+                      type:
+                        type: string
+                      status:
+                        type: string
+                        enum: [True, False, Unknown]
+                      reason:
+                        type: string
+                      message:
+                        type: string
+                      lastTransitionTime:
+                        type: string
+                        format: date-time
+                resources:
+                  type: object
+                  properties:
+                    schemaFingerprint:
+                      type: string
+                    auditTable:
+                      type: string
+                    auditQueue:
+                      type: string
+                    walFilePath:
+                      type: string
+                lastPublishedVersion:
+                  type: integer
+              x-kubernetes-preserve-unknown-fields: true
+      subresources:
+        status: {}
 {{- end }}
