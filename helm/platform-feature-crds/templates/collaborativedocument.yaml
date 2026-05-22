@@ -1,8 +1,160 @@
 {{- if .Values.crds.collaborativedocument.enabled }}
-{{/*
-CollaborativeDocument CRD — placeholder.
-Implementation not yet shipped.  Enable via:
-  crds.collaborativedocument.enabled: true
-Replace this comment block with the real schema when crds/collaborativedocument/ lands.
-*/}}
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: collaborativedocuments.platform.connorhoehn.dev
+  annotations:
+    "helm.sh/resource-policy": keep
+spec:
+  group: platform.connorhoehn.dev
+  names:
+    kind: CollaborativeDocument
+    listKind: CollaborativeDocumentList
+    plural: collaborativedocuments
+    singular: collaborativedocument
+    shortNames:
+      - collab
+      - collabdoc
+    categories: [platform-features]
+  scope: Namespaced
+  versions:
+    - name: v1alpha1
+      served: true
+      storage: true
+      additionalPrinterColumns:
+        - name: Channel
+          type: string
+          jsonPath: .spec.channel
+        - name: Phase
+          type: string
+          jsonPath: .status.phase
+        - name: Bundle
+          type: string
+          jsonPath: .spec.eventBundle
+        - name: Backend
+          type: string
+          jsonPath: .spec.snapshotStore.backend
+        - name: Age
+          type: date
+          jsonPath: .metadata.creationTimestamp
+      schema:
+        openAPIV3Schema:
+          type: object
+          required:
+            - spec
+          properties:
+            apiVersion:
+              type: string
+            kind:
+              type: string
+            metadata:
+              type: object
+            spec:
+              type: object
+              required:
+                - channel
+                - eventBundle
+                - snapshotStore
+                - permissions
+              x-kubernetes-validations:
+                - rule: "self.channel == oldSelf.channel"
+                  message: "spec.channel is immutable"
+              properties:
+                channel:
+                  type: string
+                  description: WS namespace path registered on the gateway (e.g. "docs:my-doc").
+                eventBundle:
+                  type: string
+                  description: "event-catalog FeatureBundle ref (e.g. \"crdt-document@1.0.0\")."
+                snapshotStore:
+                  type: object
+                  required:
+                    - backend
+                  properties:
+                    backend:
+                      type: string
+                      enum: [ddb, s3]
+                    tableName:
+                      type: string
+                    bucketName:
+                      type: string
+                    checkpointIntervalMs:
+                      type: integer
+                      minimum: 1000
+                      default: 30000
+                    retentionDays:
+                      type: integer
+                      minimum: 1
+                    retainOnDelete:
+                      type: boolean
+                      default: true
+                awareness:
+                  type: object
+                  properties:
+                    debounceMs:
+                      type: integer
+                      minimum: 0
+                      default: 50
+                    heartbeatMs:
+                      type: integer
+                      minimum: 1000
+                      default: 5000
+                permissions:
+                  type: object
+                  required:
+                    - editors
+                  properties:
+                    editors:
+                      type: array
+                      items:
+                        type: string
+                    viewers:
+                      type: array
+                      items:
+                        type: string
+            status:
+              type: object
+              properties:
+                phase:
+                  type: string
+                  enum: [Pending, Provisioning, WaitingForChannel, Ready, Failed]
+                conditions:
+                  type: array
+                  items:
+                    type: object
+                    required: [type, status, reason, message, lastTransitionTime]
+                    properties:
+                      type:
+                        type: string
+                      status:
+                        type: string
+                        enum: [True, False, Unknown]
+                      reason:
+                        type: string
+                      message:
+                        type: string
+                      lastTransitionTime:
+                        type: string
+                        format: date-time
+                resources:
+                  type: object
+                  properties:
+                    realtimeChannelRef:
+                      type: object
+                      properties:
+                        name:
+                          type: string
+                        namespace:
+                          type: string
+                    snapshotTable:
+                      type: string
+                    snapshotBucket:
+                      type: string
+                    schemaFingerprint:
+                      type: string
+                observedGeneration:
+                  type: integer
+              x-kubernetes-preserve-unknown-fields: true
+      subresources:
+        status: {}
 {{- end }}

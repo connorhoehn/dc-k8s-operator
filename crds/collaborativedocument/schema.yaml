@@ -1,0 +1,130 @@
+# crds/collaborativedocument/schema.yaml
+# OpenAPI v3 schema for the CollaborativeDocument CRD.
+# Embedded by helm/platform-feature-crds/templates/collaborativedocument.yaml.
+
+type: object
+required:
+  - spec
+properties:
+  apiVersion:
+    type: string
+  kind:
+    type: string
+  metadata:
+    type: object
+  spec:
+    type: object
+    required:
+      - channel
+      - eventBundle
+      - snapshotStore
+      - permissions
+    x-kubernetes-validations:
+      - rule: "self.channel == oldSelf.channel"
+        message: "spec.channel is immutable"
+    properties:
+      channel:
+        type: string
+        description: WS namespace path registered on the gateway (e.g. "docs:my-doc").
+      eventBundle:
+        type: string
+        description: "event-catalog FeatureBundle ref (e.g. \"crdt-document@1.0.0\")."
+      snapshotStore:
+        type: object
+        required:
+          - backend
+        properties:
+          backend:
+            type: string
+            enum: [ddb, s3]
+            description: Snapshot store backend. Use ddb for DynamoDB or s3 for S3.
+          tableName:
+            type: string
+            description: DDB table name. Required when backend=ddb. Defaults to collab-doc-{namespace}-{name}.
+          bucketName:
+            type: string
+            description: S3 bucket name. Required when backend=s3. Defaults to collab-doc-{namespace}-{name}.
+          checkpointIntervalMs:
+            type: integer
+            minimum: 1000
+            default: 30000
+            description: Interval between CRDT snapshots in milliseconds. Default 30000.
+          retentionDays:
+            type: integer
+            minimum: 1
+            description: Snapshot retention in days. Enables TTL when set.
+          retainOnDelete:
+            type: boolean
+            default: true
+            description: When true (default), backing store is retained on CR deletion.
+      awareness:
+        type: object
+        properties:
+          debounceMs:
+            type: integer
+            minimum: 0
+            default: 50
+            description: Awareness state debounce in milliseconds. Default 50.
+          heartbeatMs:
+            type: integer
+            minimum: 1000
+            default: 5000
+            description: Awareness heartbeat interval in milliseconds. Default 5000.
+      permissions:
+        type: object
+        required:
+          - editors
+        properties:
+          editors:
+            type: array
+            items:
+              type: string
+            description: Role names permitted to edit the document.
+          viewers:
+            type: array
+            items:
+              type: string
+            description: Role names permitted to view the document (read-only).
+  status:
+    type: object
+    properties:
+      phase:
+        type: string
+        enum: [Pending, Provisioning, WaitingForChannel, Ready, Failed]
+      conditions:
+        type: array
+        items:
+          type: object
+          required: [type, status, reason, message, lastTransitionTime]
+          properties:
+            type:
+              type: string
+            status:
+              type: string
+              enum: [True, False, Unknown]
+            reason:
+              type: string
+            message:
+              type: string
+            lastTransitionTime:
+              type: string
+              format: date-time
+      resources:
+        type: object
+        properties:
+          realtimeChannelRef:
+            type: object
+            properties:
+              name:
+                type: string
+              namespace:
+                type: string
+          snapshotTable:
+            type: string
+          snapshotBucket:
+            type: string
+          schemaFingerprint:
+            type: string
+      observedGeneration:
+        type: integer
+    x-kubernetes-preserve-unknown-fields: true
