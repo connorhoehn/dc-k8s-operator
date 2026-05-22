@@ -1,8 +1,173 @@
 {{- if .Values.crds.fileuploadendpoint.enabled }}
-{{/*
-FileUploadEndpoint CRD — placeholder.
-Implementation not yet shipped.  Enable via:
-  crds.fileuploadendpoint.enabled: true
-Replace this comment block with the real schema when crds/fileuploadendpoint/ lands.
-*/}}
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: fileuploadendpoints.platform.connorhoehn.dev
+  annotations:
+    "helm.sh/resource-policy": keep
+spec:
+  group: platform.connorhoehn.dev
+  names:
+    kind: FileUploadEndpoint
+    listKind: FileUploadEndpointList
+    plural: fileuploadendpoints
+    singular: fileuploadendpoint
+    shortNames:
+      - fue
+      - fupload
+    categories: [platform-features]
+  scope: Namespaced
+  versions:
+    - name: v1alpha1
+      served: true
+      storage: true
+      additionalPrinterColumns:
+        - name: Phase
+          type: string
+          jsonPath: .status.phase
+        - name: Bundle
+          type: string
+          jsonPath: .spec.eventBundle
+        - name: Backend
+          type: string
+          jsonPath: .spec.storage.backend
+        - name: Bucket
+          type: string
+          jsonPath: .status.resources.bucketName
+        - name: Age
+          type: date
+          jsonPath: .metadata.creationTimestamp
+      schema:
+        openAPIV3Schema:
+          type: object
+          required:
+            - spec
+          properties:
+            apiVersion:
+              type: string
+            kind:
+              type: string
+            metadata:
+              type: object
+            spec:
+              type: object
+              required:
+                - name
+                - eventBundle
+                - storage
+                - presignedUrl
+                - permissions
+              properties:
+                name:
+                  type: string
+                  description: Human-readable identifier for this upload endpoint.
+                eventBundle:
+                  type: string
+                  description: "event-catalog FeatureBundle ref (e.g. \"file-upload@1.0.0\")."
+                storage:
+                  type: object
+                  required:
+                    - backend
+                  properties:
+                    backend:
+                      type: string
+                      enum: [s3, mns]
+                      description: Storage backend type.
+                    bucketName:
+                      type: string
+                      description: Bucket name. Defaults to fileupload-{namespace}-{name}.
+                    region:
+                      type: string
+                      description: AWS region or MNS region.
+                    pathPrefix:
+                      type: string
+                      description: Optional key prefix for all uploads.
+                presignedUrl:
+                  type: object
+                  required:
+                    - expiresSec
+                  properties:
+                    expiresSec:
+                      type: integer
+                      minimum: 1
+                      default: 3600
+                      description: Presigned URL expiry in seconds.
+                    maxSizeBytes:
+                      type: integer
+                      minimum: 1
+                      description: Maximum upload size in bytes.
+                    allowedContentTypes:
+                      type: array
+                      items:
+                        type: string
+                      description: Allowed MIME types.
+                scan:
+                  type: object
+                  required:
+                    - enabled
+                  properties:
+                    enabled:
+                      type: boolean
+                      description: Whether to route uploads through virus scanning.
+                    quarantineBucketName:
+                      type: string
+                      description: Bucket for quarantined files.
+                permissions:
+                  type: object
+                  required:
+                    - uploaders
+                  properties:
+                    uploaders:
+                      type: array
+                      items:
+                        type: string
+                      description: Roles that may request presigned upload URLs.
+                    downloaders:
+                      type: array
+                      items:
+                        type: string
+                      description: Roles that may request presigned download URLs.
+                persistence:
+                  type: object
+                  properties:
+                    retainOnDelete:
+                      type: boolean
+                      default: true
+                      description: When true (default), buckets are retained on CR deletion.
+            status:
+              type: object
+              properties:
+                phase:
+                  type: string
+                  enum: [Pending, Provisioning, Ready, Failed]
+                conditions:
+                  type: array
+                  items:
+                    type: object
+                    required: [type, status, reason, message, lastTransitionTime]
+                    properties:
+                      type:
+                        type: string
+                      status:
+                        type: string
+                        enum: [True, False, Unknown]
+                      reason:
+                        type: string
+                      message:
+                        type: string
+                      lastTransitionTime:
+                        type: string
+                        format: date-time
+                resources:
+                  type: object
+                  properties:
+                    bucketName:
+                      type: string
+                    schemaFingerprint:
+                      type: string
+                observedGeneration:
+                  type: integer
+              x-kubernetes-preserve-unknown-fields: true
+      subresources:
+        status: {}
 {{- end }}

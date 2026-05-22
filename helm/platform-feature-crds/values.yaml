@@ -29,7 +29,9 @@ crds:
     enabled: false
 
   videohangout:
-    enabled: false
+    # Phase 3c.  VideoHangout publishes signaling channel config; LVS manages session lifecycle.
+    enabled: true
 
   fileuploadendpoint:
-    enabled: false
+    # Phase 3c.  Provisions S3 bucket + gateway presigned-URL route.
+    enabled: true

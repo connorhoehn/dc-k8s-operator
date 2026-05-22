@@ -1,0 +1,133 @@
+# crds/fileuploadendpoint/schema.yaml
+# OpenAPI v3 schema for the FileUploadEndpoint CRD.
+# Embedded by helm/platform-feature-crds/templates/fileuploadendpoint.yaml.
+
+type: object
+required:
+  - spec
+properties:
+  apiVersion:
+    type: string
+  kind:
+    type: string
+  metadata:
+    type: object
+  spec:
+    type: object
+    required:
+      - name
+      - eventBundle
+      - storage
+      - presignedUrl
+      - permissions
+    properties:
+      name:
+        type: string
+        description: Human-readable identifier for this upload endpoint.
+      eventBundle:
+        type: string
+        description: "event-catalog FeatureBundle ref (e.g. \"file-upload@1.0.0\")."
+      storage:
+        type: object
+        required:
+          - backend
+        properties:
+          backend:
+            type: string
+            enum: [s3, mns]
+            description: Storage backend type.
+          bucketName:
+            type: string
+            description: Bucket name. Defaults to fileupload-{namespace}-{name}.
+          region:
+            type: string
+            description: AWS region or MNS region (default from operator env).
+          pathPrefix:
+            type: string
+            description: Optional key prefix for all uploads in this endpoint.
+      presignedUrl:
+        type: object
+        required:
+          - expiresSec
+        properties:
+          expiresSec:
+            type: integer
+            minimum: 1
+            default: 3600
+            description: Presigned URL expiry in seconds.
+          maxSizeBytes:
+            type: integer
+            minimum: 1
+            description: Maximum upload size in bytes (enforced via S3 conditions).
+          allowedContentTypes:
+            type: array
+            items:
+              type: string
+            description: Allowed MIME types (enforced via S3 conditions).
+      scan:
+        type: object
+        required:
+          - enabled
+        properties:
+          enabled:
+            type: boolean
+            description: Whether to route uploads through virus scanning.
+          quarantineBucketName:
+            type: string
+            description: Bucket for quarantined files. Provisioned if scan.enabled=true.
+      permissions:
+        type: object
+        required:
+          - uploaders
+        properties:
+          uploaders:
+            type: array
+            items:
+              type: string
+            description: Roles that may request presigned upload URLs.
+          downloaders:
+            type: array
+            items:
+              type: string
+            description: Roles that may request presigned download URLs.
+      persistence:
+        type: object
+        properties:
+          retainOnDelete:
+            type: boolean
+            default: true
+            description: When true (default), buckets are retained on CR deletion.
+  status:
+    type: object
+    properties:
+      phase:
+        type: string
+        enum: [Pending, Provisioning, Ready, Failed]
+      conditions:
+        type: array
+        items:
+          type: object
+          required: [type, status, reason, message, lastTransitionTime]
+          properties:
+            type:
+              type: string
+            status:
+              type: string
+              enum: [True, False, Unknown]
+            reason:
+              type: string
+            message:
+              type: string
+            lastTransitionTime:
+              type: string
+              format: date-time
+      resources:
+        type: object
+        properties:
+          bucketName:
+            type: string
+          schemaFingerprint:
+            type: string
+      observedGeneration:
+        type: integer
+    x-kubernetes-preserve-unknown-fields: true
