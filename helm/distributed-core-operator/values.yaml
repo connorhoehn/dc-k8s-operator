@@ -140,7 +140,21 @@ securityContext:
 featureWebhook:
   enabled: false  # opt-in; requires TLS + caBundle for kube-apiserver to trust
   port: 9443
-  caBundle: ''    # base64-encoded DER of the CA cert (as set by cert-manager's caBundle injection or manual base64 of PEM)
+  caBundle: ''    # base64-encoded DER of the CA cert; required if certManager.enabled is false
+
+  certManager:
+    # When enabled, cert-manager provisions a TLS cert for the operator Service
+    # and injects the caBundle automatically via the cert-manager.io/inject-ca-from
+    # annotation on the ValidatingWebhookConfiguration.
+    # Requires cert-manager installed in the cluster: https://cert-manager.io/
+    enabled: false
+    issuerName: selfsigned   # name of the Issuer / ClusterIssuer to use
+    issuerKind: ClusterIssuer  # "Issuer" or "ClusterIssuer"
+
+  # service.name: override the operator Service name referenced in the webhook.
+  # Defaults to <operator-fullname> (normally correct).
+  service:
+    name: ''
 
 monitoring:
   serviceMonitor:

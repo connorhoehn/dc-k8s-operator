@@ -14,6 +14,10 @@ metadata:
   name: feature-crds.platform.connorhoehn.dev
   labels:
     {{- include "distributed-core-operator.labels" . | nindent 4 }}
+  {{- if .Values.featureWebhook.certManager.enabled }}
+  annotations:
+    cert-manager.io/inject-ca-from: {{ .Release.Namespace }}/{{ include "distributed-core-operator.fullname" . }}-webhook-cert
+  {{- end }}
 webhooks:
   - name: validate.platform.connorhoehn.dev
     clientConfig:

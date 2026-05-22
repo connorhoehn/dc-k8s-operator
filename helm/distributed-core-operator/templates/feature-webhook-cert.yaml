@@ -1,0 +1,27 @@
+{{- if and .Values.featureWebhook.enabled .Values.featureWebhook.certManager.enabled }}
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: {{ include "distributed-core-operator.fullname" . }}-webhook-cert
+  namespace: {{ .Release.Namespace }}
+spec:
+  secretName: {{ include "distributed-core-operator.fullname" . }}-webhook-tls
+  duration: 8760h  # 1 year
+  renewBefore: 720h  # renew 30 days before expiry
+  dnsNames:
+    - {{ include "distributed-core-operator.fullname" . }}.{{ .Release.Namespace }}.svc
+    - {{ include "distributed-core-operator.fullname" . }}.{{ .Release.Namespace }}.svc.cluster.local
+  issuerRef:
+    name: {{ .Values.featureWebhook.certManager.issuerName | default "selfsigned" }}
+    kind: {{ .Values.featureWebhook.certManager.issuerKind | default "ClusterIssuer" }}
+
+---
+{{- if eq (.Values.featureWebhook.certManager.issuerName | default "selfsigned") "selfsigned" }}
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: selfsigned
+spec:
+  selfSigned: {}
+{{- end }}
+{{- end }}
