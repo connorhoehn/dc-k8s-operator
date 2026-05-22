@@ -22,8 +22,6 @@
 //
 // NOTE: This reconciler does NOT provision LVS sessions.
 // LVS sessions are created on-demand when users start hangouts; LVS owns its own lifecycle.
-//
-// TODO(operator-registration): Wire VideoHangoutReconciler into operator.ts when Phase 3c lands.
 
 import type { BundleResolver } from '../../common/BundleResolver.js';
 import type { ControlPlaneClient, FeatureManifest } from '../../common/ControlPlaneClient.js';

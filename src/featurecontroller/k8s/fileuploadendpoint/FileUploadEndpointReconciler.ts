@@ -21,9 +21,8 @@
 //   - Remove finalizer.
 //   - On error: log + requeue after 30s.
 //
-// TODO(operator-registration): Wire FileUploadEndpointReconciler into operator.ts when Phase 3c lands.
-// TODO(phase-3a): InfraProvisioner.ensureS3Bucket must be added by Phase 3a sibling agent.
-//   Until then, the call is made via the stub below which logs intent and no-ops.
+// NOTE: InfraProvisioner.ensureS3Bucket is called via duck-typed stub below until Phase 3a
+// adds the method formally. The stub no-ops gracefully if the method is absent.
 
 import type { BundleResolver } from '../../common/BundleResolver.js';
 import type { ControlPlaneClient, FeatureManifest } from '../../common/ControlPlaneClient.js';

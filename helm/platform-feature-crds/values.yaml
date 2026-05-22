@@ -20,13 +20,15 @@ crds:
     # Phase 2.  Requires realtimechannel.enabled: true.
     enabled: true
 
-  # --- PLACEHOLDER (implementation not yet shipped) ---
+  # --- PHASE 3 (controllers wired in operator) ---
 
   collaborativedocument:
-    enabled: false
+    # Phase 3a.  Provisions child RealtimeChannel + publishes CRDT config to ControlPlane.
+    enabled: true
 
   agenticpipeline:
-    enabled: false
+    # Phase 3b.  Publishes pipeline config to ControlPlane; gateway registers SSE/WS route.
+    enabled: true
 
   videohangout:
     # Phase 3c.  VideoHangout publishes signaling channel config; LVS manages session lifecycle.

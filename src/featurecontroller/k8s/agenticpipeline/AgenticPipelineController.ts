@@ -3,9 +3,6 @@
 // Controller for AgenticPipeline CRs (platform.connorhoehn.dev/v1alpha1).
 // Extends the base Controller class; delegates business logic to
 // AgenticPipelineReconciler.
-//
-// TODO: Wire this controller into src/controlplane/operator/cmd/operator.ts
-//       when Phase 3c lands. A sibling agent owns that file — do not modify it here.
 
 import { Controller, type ControllerOptions, type ReconcileOutcome, type ReconcileRequest } from '../../../controlplane/k8s/operator/Controller.js';
 import { AgenticPipelineReconciler } from './AgenticPipelineReconciler.js';

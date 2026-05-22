@@ -11,6 +11,10 @@ import { ResourceClaimController } from '../../k8s/resources/ResourceClaimContro
 import { RealtimeChannelController } from '../../../featurecontroller/k8s/realtimechannel/RealtimeChannelController.js';
 import { ChatRoomController } from '../../../featurecontroller/k8s/chatroom/ChatRoomController.js';
 import { PresenceGroupController } from '../../../featurecontroller/k8s/presencegroup/PresenceGroupController.js';
+import { CollaborativeDocumentController } from '../../../featurecontroller/k8s/collaborativedocument/CollaborativeDocumentController.js';
+import { AgenticPipelineController } from '../../../featurecontroller/k8s/agenticpipeline/AgenticPipelineController.js';
+import { VideoHangoutController } from '../../../featurecontroller/k8s/videohangout/VideoHangoutController.js';
+import { FileUploadEndpointController } from '../../../featurecontroller/k8s/fileuploadendpoint/FileUploadEndpointController.js';
 import { BundleResolver } from '../../../featurecontroller/common/BundleResolver.js';
 import { ControlPlaneClient } from '../../../featurecontroller/common/ControlPlaneClient.js';
 import { InfraProvisioner } from '../../../featurecontroller/common/InfraProvisioner.js';
@@ -103,6 +107,34 @@ export function createControllers(
       applier,
       controlPlaneClient: featureDeps.controlPlaneClient,
     });
+    // Phase 3 controllers
+    base.collaborativeDocument = new CollaborativeDocumentController({
+      name: 'collaborative-document',
+      applier,
+      bundleResolver: featureDeps.bundleResolver,
+      controlPlaneClient: featureDeps.controlPlaneClient,
+      infraProvisioner: featureDeps.infraProvisioner,
+    });
+    base.agenticPipeline = new AgenticPipelineController({
+      name: 'agentic-pipeline',
+      applier,
+      bundleResolver: featureDeps.bundleResolver,
+      controlPlaneClient: featureDeps.controlPlaneClient,
+      infraProvisioner: featureDeps.infraProvisioner,
+    });
+    base.videoHangout = new VideoHangoutController({
+      name: 'video-hangout',
+      applier,
+      bundleResolver: featureDeps.bundleResolver,
+      controlPlaneClient: featureDeps.controlPlaneClient,
+    });
+    base.fileUploadEndpoint = new FileUploadEndpointController({
+      name: 'file-upload-endpoint',
+      applier,
+      bundleResolver: featureDeps.bundleResolver,
+      controlPlaneClient: featureDeps.controlPlaneClient,
+      infraProvisioner: featureDeps.infraProvisioner,
+    });
   }
 
   return base;
@@ -185,6 +217,23 @@ export async function buildManager(config: OperatorConfig): Promise<ManagerBundl
       : []),
     ...(controllers.presenceGroup
       ? [wireInformer(kc, controllers.presenceGroup, 'PresenceGroup', ns, undefined, 'namespaced',
+          FEATURE_API_VERSION)]
+      : []),
+    // Phase 3 controller informers.
+    ...(controllers.collaborativeDocument
+      ? [wireInformer(kc, controllers.collaborativeDocument, 'CollaborativeDocument', ns, undefined, 'namespaced',
+          FEATURE_API_VERSION)]
+      : []),
+    ...(controllers.agenticPipeline
+      ? [wireInformer(kc, controllers.agenticPipeline, 'AgenticPipeline', ns, undefined, 'namespaced',
+          FEATURE_API_VERSION)]
+      : []),
+    ...(controllers.videoHangout
+      ? [wireInformer(kc, controllers.videoHangout, 'VideoHangout', ns, undefined, 'namespaced',
+          FEATURE_API_VERSION)]
+      : []),
+    ...(controllers.fileUploadEndpoint
+      ? [wireInformer(kc, controllers.fileUploadEndpoint, 'FileUploadEndpoint', ns, undefined, 'namespaced',
           FEATURE_API_VERSION)]
       : []),
   ];

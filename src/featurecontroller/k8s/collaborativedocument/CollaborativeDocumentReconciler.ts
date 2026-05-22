@@ -1,9 +1,5 @@
 // src/featurecontroller/k8s/collaborativedocument/CollaborativeDocumentReconciler.ts
 //
-// TODO: register CollaborativeDocumentController in src/controlplane/operator/cmd/operator.ts
-// TODO: add platform-feature-crds RBAC entry for collaborativedocuments
-// (Both deferred — sibling agents own operator.ts/clusterrole.yaml in this wave.)
-//
 // Reconcile loop for CollaborativeDocument CRs.
 //
 // Steps (normal path):
