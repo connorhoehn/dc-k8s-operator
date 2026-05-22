@@ -139,6 +139,23 @@ existing cluster, point `KUBECONFIG` at it:
 KUBECONFIG=~/.kube/config npx jest test/integration/featurecontroller --maxWorkers=1
 ```
 
+## Deployment smoke (M4 sign-off)
+
+```bash
+./scripts/test-deployment-smoke.sh
+```
+
+Validates: helm install everything + apply all 7 CRDs + reconcile to Ready.
+
+The script spins up a throwaway kind cluster, runs `helm install
+platform-feature-crds` + `helm install distributed-core-operator`, then
+executes `test/integration/deployment/full-stack-deploy.test.ts`. The
+cluster is deleted on exit (even on failure). Requires Docker, kind, kubectl,
+helm, and node ≥ 20.
+
+The test suite is skip-friendly: without `KUBECONFIG` + `CI_HAS_KIND` set,
+all tests are skipped so `npm test` is unaffected.
+
 ## Open Items
 
 - DC's `src/cli/commands/operator.ts` + `src/cli/commands/dashboard.ts`
