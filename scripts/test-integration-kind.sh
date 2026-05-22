@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # scripts/test-integration-kind.sh
 #
-# Spin up a throwaway kind cluster, install the RealtimeChannel CRD,
-# run the featurecontroller integration tests, then tear down.
+# Spin up a throwaway kind cluster, install the feature CRDs
+# (RealtimeChannel, ChatRoom, PresenceGroup), run the featurecontroller
+# integration tests against all three suites, then tear down.
 #
 # Requirements:
 #   - Docker (running)
@@ -26,6 +27,8 @@ cleanup() {
 }
 trap cleanup EXIT
 
+# ── Install CRDs ──────────────────────────────────────────────────────────────
+
 echo "[crd] Installing RealtimeChannel CRD"
 kubectl apply \
   -f "${REPO_ROOT}/crds/realtimechannel/schema.yaml" \
@@ -36,7 +39,14 @@ kubectl wait crd realtimechannels.platform.connorhoehn.dev \
   --timeout=60s \
   --kubeconfig "${KUBECONFIG_FILE}"
 
-echo "[test] Running featurecontroller integration tests"
+# ChatRoom and PresenceGroup CRDs are installed by their e2e beforeAll hooks
+# (the helm templates contain Helm conditionals so we inline them there).
+# The wait crd calls inside the test's beforeAll are authoritative; the
+# cluster just needs to be up and kubeconfig exported, which we do below.
+
+# ── Run tests ─────────────────────────────────────────────────────────────────
+
+echo "[test] Running featurecontroller integration tests (RealtimeChannel + ChatRoom + PresenceGroup)"
 export KUBECONFIG="${KUBECONFIG_FILE}"
 export CI_HAS_KIND=true
 

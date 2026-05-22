@@ -112,8 +112,16 @@ responsible for reading them and instantiating its DC cluster.
 ## Integration tests (optional)
 
 Requires Docker + [kind](https://kind.sigs.k8s.io/) installed. The suite spins
-up a throwaway cluster, installs the RealtimeChannel CRD, runs reconciler tests
-against it, and tears down on exit.
+up a throwaway cluster, installs the feature CRDs, runs reconciler tests
+against them, and tears down on exit.
+
+Three e2e suites live under `test/integration/featurecontroller/`:
+
+| Suite file | Kind / CRD | Tests |
+|---|---|---|
+| `realtimechannel-e2e.test.ts` | RealtimeChannel | 3 |
+| `chatroom-e2e.test.ts` | ChatRoom + RealtimeChannel child | 5 |
+| `presencegroup-e2e.test.ts` | PresenceGroup + RealtimeChannel child | 4 |
 
 ```bash
 # Requires Docker + kind installed
