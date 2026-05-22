@@ -107,6 +107,14 @@ spec:
               value: {{ .Values.metrics.port | quote }}
             - name: HEALTH_PORT
               value: {{ .Values.health.port | quote }}
+            - name: INFRA_DRY_RUN
+              value: {{ .Values.infra.dryRun | quote }}
+            {{- if .Values.infra.ddb.endpoint }}
+            - name: DYNAMODB_ENDPOINT
+              value: {{ .Values.infra.ddb.endpoint | quote }}
+            {{- end }}
+            - name: AWS_REGION
+              value: {{ .Values.infra.ddb.region | quote }}
           ports:
             - name: metrics
               containerPort: {{ .Values.metrics.port }}

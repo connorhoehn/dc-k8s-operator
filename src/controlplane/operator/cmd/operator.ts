@@ -18,6 +18,7 @@ import { FileUploadEndpointController } from '../../../featurecontroller/k8s/fil
 import { BundleResolver } from '../../../featurecontroller/common/BundleResolver.js';
 import { ControlPlaneClient } from '../../../featurecontroller/common/ControlPlaneClient.js';
 import { InfraProvisioner } from '../../../featurecontroller/common/InfraProvisioner.js';
+import { createDdbClient } from '../../../featurecontroller/common/ddb-client-factory.js';
 import { Controller } from '../../k8s/operator/Controller.js';
 import { wireInformer } from '../../k8s/operator/KubeInformer.js';
 import { CrdMetricEmitter } from '../../k8s/metrics/CrdMetricEmitter.js';
@@ -180,13 +181,12 @@ export async function buildManager(config: OperatorConfig): Promise<ManagerBundl
     bundleResolver: new BundleResolver({ eventCatalogBaseUrl: eventCatalogUrl }),
     controlPlaneClient,
     infraProvisioner: new InfraProvisioner({
-      // Phase 1: stub DDB client; replaced by real aws-sdk client when aws-sdk is added.
-      ddbClient: {
-        async describeTable() { return {}; },
-        async createTable() { /* no-op */ },
-        async updateTimeToLive() { /* no-op */ },
-        async deleteTable() { /* no-op */ },
-      },
+      // Real DDB client: points at MNS/dynamodb-local in dev (DYNAMODB_ENDPOINT set),
+      // uses IAM credential chain in prod (DYNAMODB_ENDPOINT unset).
+      ddbClient: createDdbClient({
+        endpoint: process.env['DYNAMODB_ENDPOINT'],
+        region: process.env['AWS_REGION'],
+      }),
       dryRun: process.env.INFRA_DRY_RUN === 'true',
     }),
   };

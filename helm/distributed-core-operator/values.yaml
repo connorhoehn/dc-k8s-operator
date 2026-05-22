@@ -156,6 +156,20 @@ featureWebhook:
   service:
     name: ''
 
+infra:
+  # dryRun: when true, InfraProvisioner logs intent but makes no real AWS API calls.
+  # Set to true for local dev without real AWS credentials.
+  dryRun: false
+
+  ddb:
+    # endpoint: override the DynamoDB endpoint.
+    # Leave empty for production (AWS DynamoDB via IAM credential chain).
+    # Set to MNS URL for local dev, e.g. http://mns.platform.svc:8000
+    # or http://dynamodb-local:8000 for a standalone dynamodb-local container.
+    endpoint: ''
+    # region: AWS region for DynamoDB. Defaults to us-east-1.
+    region: 'us-east-1'
+
 monitoring:
   serviceMonitor:
     # enabled: set to true to create a Prometheus Operator ServiceMonitor.

@@ -1,6 +1,6 @@
 {
   "name": "@connorhoehn/dc-k8s-operator",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Kubernetes operator for distributed-core applications. Provides CRD reconcilers (Workload, AlertRule, ScalingPolicy, Application, Policy, Runbook, ResourceClaim) that translate declarative intent into Pod/StatefulSet/Job manifests and orchestrate pod lifecycle, scaling, and monitoring.",
   "main": "dist/controlplane/index.js",
   "types": "dist/controlplane/index.d.ts",
@@ -58,6 +58,7 @@
     "distributed-core": "^0.37.0"
   },
   "dependencies": {
+    "@aws-sdk/client-dynamodb": "3.1019.0",
     "@kubernetes/client-node": "^0.21.0",
     "js-yaml": "^4.1.0",
     "prom-client": "^15.1.3"
