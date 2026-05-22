@@ -444,8 +444,9 @@ If the editor loads blank after a refresh once Phase 3 ships:
 
 ## Next Steps
 
-- **Tutorial 03** — Declare an `AgenticPipeline` CR and trigger a durable agent
-  workflow via webhook.
+- **Tutorial 03** — Declare an `AgenticPipeline` CR, trigger the OrgIQ researcher
+  pipeline via webhook, resolve an approval gate, and observe step events stream
+  to the gateway in real time. See `docs/tutorials/03-agentic-pipeline.md`.
 - **Tutorial 04** — Wire a `FileUploadEndpoint` CR for presigned S3 uploads with
   optional scan policy.
 - **CRD schema reference** — `crds/presencegroup/schema.yaml` for the full
