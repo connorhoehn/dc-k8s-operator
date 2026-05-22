@@ -201,7 +201,7 @@ describe('PresenceGroupReconciler', () => {
       name: 'workspace-presence-channel',
       namespace: 'my-app',
     });
-    expect(status?.resources?.presenceConfigKey).toBe('PresenceGroup/my-app/workspace-presence');
+    expect(status?.resources?.presenceConfigKey).toBe('feature.presence-group.my-app.workspace-presence');
     expect(status?.observedGeneration).toBe(1);
   });
 
@@ -210,7 +210,7 @@ describe('PresenceGroupReconciler', () => {
     await reconciler.reconcile(makeCR());
 
     expect(cp.publish).toHaveBeenCalledWith(
-      'PresenceGroup/my-app/workspace-presence',
+      'feature.presence-group.my-app.workspace-presence',
       expect.objectContaining({
         spec: expect.objectContaining({
           heartbeatInterval: 15_000,
@@ -334,7 +334,7 @@ describe('PresenceGroupReconciler', () => {
 
     const result = await reconciler.reconcile(cr);
 
-    expect(cp.unpublish).toHaveBeenCalledWith('PresenceGroup/my-app/workspace-presence');
+    expect(cp.unpublish).toHaveBeenCalledWith('feature.presence-group.my-app.workspace-presence');
     expect(infra.deleteRedisKeyspace).toHaveBeenCalledWith('presence:my-app:workspace-presence:');
 
     const finalizerPatch = applier.applied.find(
@@ -361,7 +361,7 @@ describe('PresenceGroupReconciler', () => {
 
     const result = await reconciler.reconcile(cr);
 
-    expect(cp.unpublish).toHaveBeenCalledWith('PresenceGroup/my-app/workspace-presence');
+    expect(cp.unpublish).toHaveBeenCalledWith('feature.presence-group.my-app.workspace-presence');
     expect(result.requeue).toBe(false);
   });
 

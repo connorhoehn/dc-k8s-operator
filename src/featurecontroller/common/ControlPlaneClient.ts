@@ -55,6 +55,29 @@ export interface ControlPlaneClientOptions {
 }
 
 // ---------------------------------------------------------------------------
+// Topic-key builder
+// ---------------------------------------------------------------------------
+
+/**
+ * Build the control-plane topic key for a CRD instance.
+ *
+ * Format: `feature.<kind-lowercase-kebab>.<namespace>.<name>`
+ * e.g. `feature.realtime-channel.default.my-room`
+ *
+ * The gateway subscribes to `feature.realtime-channel.*` etc. via PSUBSCRIBE,
+ * so every distinct CR gets its own topic and the gateway receives all of them
+ * through a single pattern subscription per kind.
+ */
+export function buildFeatureTopic(kind: string, namespace: string, name: string): string {
+  // Convert PascalCase kind to lowercase-kebab: RealtimeChannel → realtime-channel
+  const kindKebab = kind
+    .replace(/([a-z])([A-Z])/g, '$1-$2')
+    .replace(/([A-Z]+)([A-Z][a-z])/g, '$1-$2')
+    .toLowerCase();
+  return `feature.${kindKebab}.${namespace}.${name}`;
+}
+
+// ---------------------------------------------------------------------------
 // ConfigMap fallback helpers (Phase 1 path)
 // ---------------------------------------------------------------------------
 
@@ -196,10 +219,21 @@ export class ControlPlaneClient {
    * the channel call fails, deletes the ConfigMap instead.
    */
   async unpublish(key: string): Promise<void> {
+    // key is a feature topic: feature.<kind-kebab>.<namespace>.<name>
+    // Parse the 4 dot-segments to extract kind/namespace/name for the deletion manifest.
+    const parts = key.split('.');
+    const kindKebab = parts[1] ?? 'unknown';
+    const namespace = parts[2] ?? '';
+    const name = parts[3] ?? '';
+    // Convert kebab back to PascalCase for the manifest kind field (best-effort).
+    const kind = kindKebab
+      .split('-')
+      .map((s) => s.charAt(0).toUpperCase() + s.slice(1))
+      .join('');
     const deletionManifest: FeatureManifest = {
-      kind: key.split('/')[0] ?? 'Unknown',
-      namespace: key.split('/')[1] ?? '',
-      name: key.split('/')[2] ?? '',
+      kind,
+      namespace,
+      name,
       spec: null,
       schemaFingerprint: '',
       deletedAt: new Date().toISOString(),

@@ -176,7 +176,7 @@ describe('RealtimeChannelReconciler', () => {
     await reconciler.reconcile(cr);
 
     expect(cp.publish).toHaveBeenCalledWith(
-      'RealtimeChannel/my-app/chat-general',
+      'feature.realtime-channel.my-app.chat-general',
       expect.objectContaining({
         kind: 'RealtimeChannel',
         namespace: 'my-app',
@@ -333,7 +333,7 @@ describe('RealtimeChannelReconciler', () => {
 
     const result = await reconciler.reconcile(cr);
 
-    expect(cp.unpublish).toHaveBeenCalledWith('RealtimeChannel/my-app/chat-general');
+    expect(cp.unpublish).toHaveBeenCalledWith('feature.realtime-channel.my-app.chat-general');
     expect(infra.deleteDdbTable).not.toHaveBeenCalled();
 
     // Finalizer removed
@@ -363,7 +363,7 @@ describe('RealtimeChannelReconciler', () => {
 
     const result = await reconciler.reconcile(cr);
 
-    expect(cp.unpublish).toHaveBeenCalledWith('RealtimeChannel/my-app/chat-general');
+    expect(cp.unpublish).toHaveBeenCalledWith('feature.realtime-channel.my-app.chat-general');
     expect(infra.deleteDdbTable).toHaveBeenCalledWith('rtc-events');
     expect(result.requeue).toBe(false);
   });

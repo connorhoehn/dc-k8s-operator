@@ -295,7 +295,7 @@ describe('ChatRoomReconciler', () => {
     await reconciler.reconcile(cr);
 
     expect(cp.publish).toHaveBeenCalledWith(
-      'ChatRoom/my-app/engineering-general',
+      'feature.chat-room.my-app.engineering-general',
       expect.objectContaining({
         kind: 'ChatRoom',
         namespace: 'my-app',
@@ -433,7 +433,7 @@ describe('ChatRoomReconciler', () => {
 
     const result = await reconciler.reconcile(cr);
 
-    expect(cp.unpublish).toHaveBeenCalledWith('ChatRoom/my-app/engineering-general');
+    expect(cp.unpublish).toHaveBeenCalledWith('feature.chat-room.my-app.engineering-general');
     expect(infra.deleteDdbTable).not.toHaveBeenCalled();
 
     const finalizerPatch = applier.applied.find(
@@ -462,7 +462,7 @@ describe('ChatRoomReconciler', () => {
 
     const result = await reconciler.reconcile(cr);
 
-    expect(cp.unpublish).toHaveBeenCalledWith('ChatRoom/my-app/engineering-general');
+    expect(cp.unpublish).toHaveBeenCalledWith('feature.chat-room.my-app.engineering-general');
     expect(infra.deleteDdbTable).toHaveBeenCalledWith('chat-msgs');
     expect(result.requeue).toBe(false);
   });

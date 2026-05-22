@@ -20,6 +20,7 @@
 
 import type { BundleResolver } from '../../common/BundleResolver.js';
 import type { ControlPlaneClient, FeatureManifest } from '../../common/ControlPlaneClient.js';
+import { buildFeatureTopic } from '../../common/ControlPlaneClient.js';
 import type { InfraProvisioner } from '../../common/InfraProvisioner.js';
 import type { ObjectApplier } from '../../../controlplane/k8s/workload/types.js';
 import type { RealtimeChannelCR, RealtimeChannelStatus } from './types.js';
@@ -94,7 +95,7 @@ export class RealtimeChannelReconciler {
   private async handleDeletion(cr: RealtimeChannelCR): Promise<ReconcileResult> {
     const { name, namespace } = cr.metadata;
     const retain = cr.spec.persistence?.retainOnDelete ?? true;
-    const cpKey = `${KIND}/${namespace}/${name}`;
+    const cpKey = buildFeatureTopic(KIND, namespace, name);
 
     try {
       // Unpublish from ControlPlaneChannel so subscribers deregister.
@@ -196,7 +197,7 @@ export class RealtimeChannelReconciler {
     }
 
     // Step 4: Publish to ControlPlane.
-    const cpKey = `${KIND}/${namespace}/${name}`;
+    const cpKey = buildFeatureTopic(KIND, namespace, name);
     const manifest: FeatureManifest = {
       kind: KIND,
       namespace,

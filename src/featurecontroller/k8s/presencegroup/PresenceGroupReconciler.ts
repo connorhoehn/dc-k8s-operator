@@ -20,6 +20,7 @@
 // On error: phase=Failed, condition with reason + message.
 
 import type { ControlPlaneClient, FeatureManifest } from '../../common/ControlPlaneClient.js';
+import { buildFeatureTopic } from '../../common/ControlPlaneClient.js';
 import type { InfraProvisioner } from '../../common/InfraProvisioner.js';
 import type { ObjectApplier, K8sObject } from '../../../controlplane/k8s/workload/types.js';
 import type { PresenceGroupCR, PresenceGroupStatus } from './types.js';
@@ -64,9 +65,9 @@ function childChannelName(presenceGroupName: string): string {
   return `${presenceGroupName}-channel`;
 }
 
-/** ConfigMap key for the presence config published to the ControlPlane. */
+/** Control-plane topic key for the presence config. */
 function presenceConfigKey(namespace: string, name: string): string {
-  return `${KIND}/${namespace}/${name}`;
+  return buildFeatureTopic(KIND, namespace, name);
 }
 
 export class PresenceGroupReconciler {
