@@ -1,0 +1,48 @@
+{{- if .Values.featureWebhook.enabled }}
+# ValidatingWebhookConfiguration for feature CRDs (platform.connorhoehn.dev/v1alpha1).
+#
+# Catches authoring errors at `kubectl apply` time:
+#   - spec.eventBundle references not found in event-catalog
+#   - spec.channel / spec.channelName format violations
+#   - Duplicate step IDs in AgenticPipeline specs
+#
+# Set featureWebhook.enabled=true and supply featureWebhook.caBundle (base64 PEM
+# of the serving CA) in production. Keep disabled in development clusters.
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingWebhookConfiguration
+metadata:
+  name: feature-crds.platform.connorhoehn.dev
+  labels:
+    {{- include "distributed-core-operator.labels" . | nindent 4 }}
+webhooks:
+  - name: validate.platform.connorhoehn.dev
+    clientConfig:
+      service:
+        name: {{ include "distributed-core-operator.fullname" . }}
+        namespace: {{ .Release.Namespace }}
+        path: /validate-feature-crd
+        port: {{ .Values.featureWebhook.port | default 9443 }}
+      caBundle: {{ .Values.featureWebhook.caBundle | default "" | quote }}
+    rules:
+      - apiGroups:
+          - platform.connorhoehn.dev
+        apiVersions:
+          - v1alpha1
+        operations:
+          - CREATE
+          - UPDATE
+        resources:
+          - realtimechannels
+          - chatrooms
+          - presencegroups
+          - collaborativedocuments
+          - agenticpipelines
+          - videohangouts
+          - fileuploadendpoints
+        scope: Namespaced
+    sideEffects: None
+    admissionReviewVersions:
+      - v1
+    failurePolicy: Fail
+    timeoutSeconds: 10
+{{- end }}

@@ -129,6 +129,19 @@ securityContext:
     drop:
       - ALL
 
+# featureWebhook: validating admission webhook for feature CRDs.
+# Catches authoring errors (bad eventBundle refs, channel format, duplicate step IDs)
+# at `kubectl apply` time instead of waiting for reconciler failure.
+#
+# Disabled by default. To enable in production:
+#   1. Provision TLS cert for the operator Service (cert-manager is the easiest path).
+#   2. Set caBundle to the base64-encoded PEM of the signing CA.
+#   3. Ensure the operator Service exposes port 9443 (add to service.yaml ports).
+featureWebhook:
+  enabled: false  # opt-in; requires TLS + caBundle for kube-apiserver to trust
+  port: 9443
+  caBundle: ''    # base64-encoded DER of the CA cert (as set by cert-manager's caBundle injection or manual base64 of PEM)
+
 monitoring:
   serviceMonitor:
     # enabled: set to true to create a Prometheus Operator ServiceMonitor.
