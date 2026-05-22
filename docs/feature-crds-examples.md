@@ -498,6 +498,13 @@ spec:
 
 ## 5. AgenticPipeline — `apiVersion: platform.connorhoehn.dev/v1alpha1`
 
+> **Bundle migration note (v0.3.45):** `eventBundle: "agentic-pipeline@1.0.0"` is
+> deprecated. Use `agentic-pipeline-signal@1.0.0` as the primary bundle. If the
+> pipeline uses human-in-the-loop approval, also reference
+> `agentic-pipeline-durable@1.0.0` for approval gate events on the durable bus.
+> The CRD schema currently accepts a single `eventBundle` string; array support
+> (`eventBundles: [...]`) is planned for the next CRD schema revision.
+
 ### Use case
 
 Scheduled report-generation pipeline that runs weekday mornings at 09:00, can
@@ -528,7 +535,9 @@ spec:
     destination: ddb
     tableName: pipeline-audit-log-my-app
     retentionDays: 365
-  eventBundle: "pipeline@1.0.0"
+  # Primary signal bundle — WS lifecycle events (run, step, join, breakpoint)
+  eventBundle: "agentic-pipeline-signal@1.0.0"
+  # NOTE: no approval events needed here (approval.required: false)
 status:
   phase: Ready
   conditions:
@@ -545,11 +554,10 @@ status:
     - type: BundleResolved
       status: "True"
       reason: BundleFound
-      message: "pipeline@1.0.0 fingerprint: sha256:j1k2l3"
+      message: "agentic-pipeline-signal@1.0.0 fingerprint resolved"
       lastTransitionTime: "2026-05-21T08:49:57Z"
   resources:
     auditTable: pipeline-audit-log-my-app
-    schemaFingerprint: "sha256:j1k2l3"
     webhookRouteId: "pipeline-webhook-report-generator"
 ```
 
@@ -581,7 +589,7 @@ spec:
   pipelineDefinitionRef:
     name: summarizer-v1
     version: "1.0.0"
-  eventBundle: "pipeline@1.0.0"
+  eventBundle: "agentic-pipeline-signal@1.0.0"
 ```
 
 **With human-in-the-loop approval:**
@@ -603,12 +611,26 @@ spec:
     destination: ddb
     tableName: deploy-audit-log
     retentionDays: 730
-  eventBundle: "pipeline@1.0.0"
+  # Signal bundle covers WS lifecycle frames.
+  # agentic-pipeline-durable@1.0.0 covers approval.{requested,recorded,resolved}
+  # on the durable bus — reference both once eventBundles array support lands.
+  eventBundle: "agentic-pipeline-signal@1.0.0"
+  # TODO(next-wave): replace with eventBundles:
+  #   - agentic-pipeline-signal@1.0.0
+  #   - agentic-pipeline-durable@1.0.0
 ```
+
+> **Deprecated reference (do not use for new CRDs):**
+> `eventBundle: "agentic-pipeline@1.0.0"` — this single bundle excluded
+> approval events due to transport mismatch. Replaced by the signal/durable
+> split in event-catalog v0.3.45. Old fingerprint pins remain valid but
+> ec-lint-crd will emit a deprecation warning.
 
 ### References
 
-- Event bundle: `event-catalog/declarations/bundles/pipeline.ts`
+- Event bundles: `event-catalog/src/declarations/bundles/agentic-pipeline-signal.ts`,
+  `event-catalog/src/declarations/bundles/agentic-pipeline-durable.ts`
+- Deprecated: `event-catalog/src/declarations/bundles/agentic-pipeline.ts`
 - Platform-api service: `PipelineExecutionService` (pipeline definition lookup + run orchestration)
 - Reconciler: `src/featurecontroller/k8s/agenticpipeline/AgenticPipelineController.ts`
 - Design: [feature-crds-design.md §3.5](./feature-crds-design.md)
