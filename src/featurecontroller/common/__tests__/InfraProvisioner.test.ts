@@ -28,23 +28,31 @@ function makeGenericError(): Error {
   return e;
 }
 
-function makeDdbClient(overrides: Partial<DdbClient> = {}): DdbClient {
-  return {
-    describeTable: jest.fn().mockResolvedValue({}),
-    createTable: jest.fn().mockResolvedValue(undefined),
-    updateTimeToLive: jest.fn().mockResolvedValue(undefined),
-    deleteTable: jest.fn().mockResolvedValue(undefined),
-    ...overrides,
-  } as DdbClient;
+interface DdbClientMock {
+  describeTable: jest.Mock;
+  createTable: jest.Mock;
+  updateTimeToLive: jest.Mock;
+  deleteTable: jest.Mock;
 }
 
-function makeS3Client(overrides: Partial<S3Client> = {}): S3Client {
+function makeDdbClient(overrides: Partial<DdbClientMock> = {}): DdbClientMock & DdbClient {
+  const client = {
+    describeTable: overrides.describeTable ?? jest.fn().mockResolvedValue({}),
+    createTable: overrides.createTable ?? jest.fn().mockResolvedValue(undefined),
+    updateTimeToLive: overrides.updateTimeToLive ?? jest.fn().mockResolvedValue(undefined),
+    deleteTable: overrides.deleteTable ?? jest.fn().mockResolvedValue(undefined),
+  };
+  return client as unknown as DdbClientMock & DdbClient;
+}
+
+function makeS3Client(headBucketImpl?: () => Promise<void>): S3Client {
   return {
-    createBucket: jest.fn().mockResolvedValue(undefined),
-    deleteBucket: jest.fn().mockResolvedValue(undefined),
-    headBucket: jest.fn().mockResolvedValue(undefined),
-    ...overrides,
-  } as S3Client;
+    createBucket: jest.fn().mockResolvedValue(undefined) as unknown as S3Client['createBucket'],
+    deleteBucket: jest.fn().mockResolvedValue(undefined) as unknown as S3Client['deleteBucket'],
+    headBucket: headBucketImpl
+      ? (jest.fn().mockImplementation(headBucketImpl) as unknown as S3Client['headBucket'])
+      : (jest.fn().mockResolvedValue(undefined) as unknown as S3Client['headBucket']),
+  };
 }
 
 function makeMqClient(ok = true): MqHttpClient {
@@ -60,7 +68,7 @@ function makeMqClient(ok = true): MqHttpClient {
 describe('InfraProvisioner.ensureDdbTable', () => {
   test('creates table when it does not exist (describeTable throws ResourceNotFoundException)', async () => {
     const ddb = makeDdbClient({
-      describeTable: jest.fn().mockRejectedValue(makeNotFoundError()),
+      describeTable: jest.fn().mockRejectedValue(makeNotFoundError()) as jest.Mock,
     });
     const provisioner = new InfraProvisioner({ ddbClient: ddb });
 
@@ -78,7 +86,7 @@ describe('InfraProvisioner.ensureDdbTable', () => {
 
   test('skips createTable when table already exists (describeTable returns Table)', async () => {
     const ddb = makeDdbClient({
-      describeTable: jest.fn().mockResolvedValue({ Table: { TableStatus: 'ACTIVE' } }),
+      describeTable: jest.fn().mockResolvedValue({ Table: { TableStatus: 'ACTIVE' } }) as jest.Mock,
     });
     const provisioner = new InfraProvisioner({ ddbClient: ddb });
 
@@ -89,8 +97,8 @@ describe('InfraProvisioner.ensureDdbTable', () => {
 
   test('treats ResourceInUseException on createTable as idempotent success', async () => {
     const ddb = makeDdbClient({
-      describeTable: jest.fn().mockRejectedValue(makeNotFoundError()),
-      createTable: jest.fn().mockRejectedValue(makeResourceInUseError()),
+      describeTable: jest.fn().mockRejectedValue(makeNotFoundError()) as jest.Mock,
+      createTable: jest.fn().mockRejectedValue(makeResourceInUseError()) as jest.Mock,
     });
     const provisioner = new InfraProvisioner({ ddbClient: ddb });
 
@@ -100,8 +108,8 @@ describe('InfraProvisioner.ensureDdbTable', () => {
 
   test('re-throws non-ResourceInUse errors from createTable', async () => {
     const ddb = makeDdbClient({
-      describeTable: jest.fn<DdbClient['describeTable']>().mockRejectedValue(makeNotFoundError()),
-      createTable: jest.fn<DdbClient['createTable']>().mockRejectedValue(makeGenericError()),
+      describeTable: jest.fn().mockRejectedValue(makeNotFoundError()) as jest.Mock,
+      createTable: jest.fn().mockRejectedValue(makeGenericError()) as jest.Mock,
     });
     const provisioner = new InfraProvisioner({ ddbClient: ddb });
 
@@ -112,20 +120,21 @@ describe('InfraProvisioner.ensureDdbTable', () => {
 
   test('includes sortKey in KeySchema and AttributeDefinitions when provided', async () => {
     const ddb = makeDdbClient({
-      describeTable: jest.fn<DdbClient['describeTable']>().mockRejectedValue(makeNotFoundError()),
+      describeTable: jest.fn().mockRejectedValue(makeNotFoundError()) as jest.Mock,
     });
     const provisioner = new InfraProvisioner({ ddbClient: ddb });
 
     await provisioner.ensureDdbTable({ name: 'sk-table', partitionKey: 'pk', sortKey: 'sk' });
 
-    const call = (ddb.createTable as jest.Mock).mock.calls[0]![0] as Parameters<DdbClient['createTable']>[0];
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const call = (ddb.createTable as jest.Mock).mock.calls[0]![0] as any;
     expect(call.KeySchema).toContainEqual({ AttributeName: 'sk', KeyType: 'RANGE' });
     expect(call.AttributeDefinitions).toContainEqual({ AttributeName: 'sk', AttributeType: 'S' });
   });
 
   test('enables TTL when ttlAttribute is provided', async () => {
     const ddb = makeDdbClient({
-      describeTable: jest.fn<DdbClient['describeTable']>().mockRejectedValue(makeNotFoundError()),
+      describeTable: jest.fn().mockRejectedValue(makeNotFoundError()) as jest.Mock,
     });
     const provisioner = new InfraProvisioner({ ddbClient: ddb });
 
@@ -149,7 +158,7 @@ describe('InfraProvisioner.ensureDdbTable', () => {
 
   test('builds GlobalSecondaryIndexes from gsi option', async () => {
     const ddb = makeDdbClient({
-      describeTable: jest.fn<DdbClient['describeTable']>().mockRejectedValue(makeNotFoundError()),
+      describeTable: jest.fn().mockRejectedValue(makeNotFoundError()) as jest.Mock,
     });
     const provisioner = new InfraProvisioner({ ddbClient: ddb });
 
@@ -159,9 +168,10 @@ describe('InfraProvisioner.ensureDdbTable', () => {
       gsi: [{ indexName: 'by-user', partitionKey: 'userId', projectionType: 'ALL' }],
     });
 
-    const call = (ddb.createTable as jest.Mock).mock.calls[0]![0] as Parameters<DdbClient['createTable']>[0];
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const call = (ddb.createTable as jest.Mock).mock.calls[0]![0] as any;
     expect(call.GlobalSecondaryIndexes).toHaveLength(1);
-    expect(call.GlobalSecondaryIndexes![0]!.IndexName).toBe('by-user');
+    expect(call.GlobalSecondaryIndexes[0].IndexName).toBe('by-user');
   });
 });
 
@@ -172,7 +182,7 @@ describe('InfraProvisioner.ensureDdbTable', () => {
 describe('InfraProvisioner.deleteDdbTable', () => {
   test('deletes when table exists', async () => {
     const ddb = makeDdbClient({
-      describeTable: jest.fn<DdbClient['describeTable']>().mockResolvedValue({ Table: { TableStatus: 'ACTIVE' } }),
+      describeTable: jest.fn().mockResolvedValue({ Table: { TableStatus: 'ACTIVE' } }) as jest.Mock,
     });
     const provisioner = new InfraProvisioner({ ddbClient: ddb });
 
@@ -183,7 +193,7 @@ describe('InfraProvisioner.deleteDdbTable', () => {
 
   test('no-op when table does not exist', async () => {
     const ddb = makeDdbClient({
-      describeTable: jest.fn<DdbClient['describeTable']>().mockRejectedValue(makeNotFoundError()),
+      describeTable: jest.fn().mockRejectedValue(makeNotFoundError()) as jest.Mock,
     });
     const provisioner = new InfraProvisioner({ ddbClient: ddb });
 
@@ -194,7 +204,7 @@ describe('InfraProvisioner.deleteDdbTable', () => {
 
   test('dryRun: true skips deleteTable call', async () => {
     const ddb = makeDdbClient({
-      describeTable: jest.fn<DdbClient['describeTable']>().mockResolvedValue({ Table: {} }),
+      describeTable: jest.fn().mockResolvedValue({ Table: {} }) as jest.Mock,
     });
     const provisioner = new InfraProvisioner({ ddbClient: ddb, dryRun: true });
 
@@ -212,9 +222,7 @@ describe('InfraProvisioner.ensureS3Bucket', () => {
   test('creates bucket when it does not exist', async () => {
     const noSuchBucket = new Error('NoSuchBucket');
     (noSuchBucket as { name: string }).name = 'NoSuchBucket';
-    const s3 = makeS3Client({
-      headBucket: jest.fn<S3Client['headBucket']>().mockRejectedValue(noSuchBucket),
-    });
+    const s3 = makeS3Client(() => Promise.reject(noSuchBucket));
     const provisioner = new InfraProvisioner({ ddbClient: makeDdbClient(), s3Client: s3 });
 
     await provisioner.ensureS3Bucket({ name: 'my-bucket' });
