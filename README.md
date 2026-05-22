@@ -12,6 +12,11 @@ primitives — it only manages DC applications running in Kubernetes.
 
 ## Status
 
+**M4 COMPLETE (2026-05-22)** — All 7 feature CRDs (RealtimeChannel, ChatRoom,
+PresenceGroup, CollaborativeDocument, AgenticPipeline, VideoHangout,
+FileUploadEndpoint) ship with reconcilers + controllers + Helm + RBAC + finalizers
++ kind e2e + deployment smoke + validating webhook. 617 unit tests green.
+
 Extracted from `distributed-core` on 2026-05-14 (history preserved via
 `git subtree split` on six prefixes: `src/controlplane`, `src/operator`,
 `crds`, `helm`, `deploy`, `k8s`).
