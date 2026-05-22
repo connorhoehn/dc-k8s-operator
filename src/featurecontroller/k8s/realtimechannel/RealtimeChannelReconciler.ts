@@ -2,11 +2,19 @@
 //
 // Reconcile loop for RealtimeChannel CRs.
 //
-// Steps:
-//   1. Resolve eventBundle via BundleResolver → schemaFingerprint
-//   2. If persistence.enabled && backend=ddb: ensureDdbTable via InfraProvisioner
-//   3. Publish derived manifest to ControlPlaneClient (gateway ConfigMap watcher)
-//   4. Patch CR status: phase=Ready, conditions=[Ready, BundleResolved, InfraProvisioned]
+// Steps (normal path):
+//   0. If deletionTimestamp set → handleDeletion()
+//   1. Ensure FEATURE_FINALIZER is present (registers cleanup handler with K8s GC).
+//   2. Resolve eventBundle via BundleResolver → schemaFingerprint
+//   3. If persistence.enabled && backend=ddb: ensureDdbTable via InfraProvisioner
+//   4. Publish derived manifest to ControlPlaneClient (gateway ConfigMap watcher)
+//   5. Patch CR status: phase=Ready, conditions=[Ready, BundleResolved, InfraProvisioned]
+//
+// Deletion path (handleDeletion):
+//   - Unpublish from ControlPlaneChannel (runtime tier deregisters)
+//   - If retainOnDelete=false && tableName known: deleteDdbTable
+//   - Remove finalizer so K8s can GC the CR
+//   - On error: log + requeue after 30s (finalizer stays → retry)
 //
 // On error: phase=Failed, condition with reason + message.
 
@@ -15,9 +23,15 @@ import type { ControlPlaneClient, FeatureManifest } from '../../common/ControlPl
 import type { InfraProvisioner } from '../../common/InfraProvisioner.js';
 import type { ObjectApplier } from '../../../controlplane/k8s/workload/types.js';
 import type { RealtimeChannelCR, RealtimeChannelStatus } from './types.js';
+import { FEATURE_FINALIZER } from '../../common/finalizers.js';
 
 const API_VERSION = 'platform.connorhoehn.dev/v1alpha1';
 const KIND = 'RealtimeChannel';
+
+export interface ReconcileResult {
+  requeue: boolean;
+  requeueAfterMs?: number;
+}
 
 export interface RealtimeChannelReconcilerOptions {
   applier: ObjectApplier;
@@ -52,7 +66,67 @@ export class RealtimeChannelReconciler {
     this.infra = opts.infraProvisioner;
   }
 
-  async reconcile(cr: RealtimeChannelCR): Promise<void> {
+  async reconcile(cr: RealtimeChannelCR): Promise<ReconcileResult> {
+    // Step 0: Handle deletion before any other work.
+    if (cr.metadata.deletionTimestamp) {
+      return this.handleDeletion(cr);
+    }
+
+    // Step 1: Ensure finalizer is registered so cleanup runs before K8s GC.
+    if (!cr.metadata.finalizers?.includes(FEATURE_FINALIZER)) {
+      await this.applier.apply({
+        apiVersion: API_VERSION,
+        kind: KIND,
+        metadata: {
+          name: cr.metadata.name,
+          namespace: cr.metadata.namespace,
+          finalizers: [...(cr.metadata.finalizers ?? []), FEATURE_FINALIZER],
+        },
+      });
+      return { requeue: false };
+    }
+
+    // Steps 2-5: Normal reconcile.
+    await this.normalReconcile(cr);
+    return { requeue: false };
+  }
+
+  private async handleDeletion(cr: RealtimeChannelCR): Promise<ReconcileResult> {
+    const { name, namespace } = cr.metadata;
+    const retain = cr.spec.persistence?.retainOnDelete ?? true;
+    const cpKey = `${KIND}/${namespace}/${name}`;
+
+    try {
+      // Unpublish from ControlPlaneChannel so subscribers deregister.
+      await this.cp.unpublish(cpKey);
+
+      // Optionally tear down the DDB table.
+      const tableName = cr.status?.resources?.tableName;
+      if (!retain && tableName) {
+        await this.infra.deleteDdbTable(tableName);
+      }
+
+      // Remove finalizer so K8s can proceed with GC.
+      await this.applier.apply({
+        apiVersion: API_VERSION,
+        kind: KIND,
+        metadata: {
+          name,
+          namespace,
+          finalizers: (cr.metadata.finalizers ?? []).filter(
+            (f) => f !== FEATURE_FINALIZER,
+          ),
+        },
+      });
+
+      return { requeue: false };
+    } catch (err) {
+      // Finalizer stays; workqueue will retry.
+      return { requeue: true, requeueAfterMs: 30_000 };
+    }
+  }
+
+  private async normalReconcile(cr: RealtimeChannelCR): Promise<void> {
     const { name, namespace, generation } = cr.metadata;
 
     // Mark Provisioning immediately.
@@ -62,7 +136,7 @@ export class RealtimeChannelReconciler {
       conditions: [makeCondition('Ready', 'False', 'Provisioning', 'Reconcile in progress')],
     });
 
-    // Step 1: Resolve event bundle.
+    // Step 2: Resolve event bundle.
     let schemaFingerprint: string;
     try {
       const bundle = await this.bundleResolver.resolveBundle(cr.spec.eventBundle);
@@ -93,7 +167,7 @@ export class RealtimeChannelReconciler {
       return;
     }
 
-    // Step 2: Provision DDB table if needed.
+    // Step 3: Provision DDB table if needed.
     let tableName: string | undefined;
     if (cr.spec.persistence?.enabled && cr.spec.persistence.backend === 'ddb') {
       tableName = cr.spec.persistence.tableName ?? `rtc-${namespace}-${name}`;
@@ -121,7 +195,7 @@ export class RealtimeChannelReconciler {
       }
     }
 
-    // Step 3: Publish to ControlPlane.
+    // Step 4: Publish to ControlPlane.
     const cpKey = `${KIND}/${namespace}/${name}`;
     const manifest: FeatureManifest = {
       kind: KIND,
@@ -161,7 +235,7 @@ export class RealtimeChannelReconciler {
       return;
     }
 
-    // Step 4: All done — mark Ready.
+    // Step 5: All done — mark Ready.
     await this.patchStatus(cr, {
       phase: 'Ready',
       observedGeneration: generation,

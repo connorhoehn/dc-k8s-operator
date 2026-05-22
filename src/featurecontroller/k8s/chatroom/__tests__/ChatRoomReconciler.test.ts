@@ -6,10 +6,12 @@ import type { ControlPlaneClient } from '../../../common/ControlPlaneClient';
 import type { InfraProvisioner } from '../../../common/InfraProvisioner';
 import type { ChatRoomCR } from '../types';
 import type { K8sObject } from '../../../../controlplane/k8s/workload/types';
+import { FEATURE_FINALIZER } from '../../../common/finalizers';
 
 // ── Factories ─────────────────────────────────────────────────────────────────
 
-function makeCR(overrides: Partial<ChatRoomCR['spec']> = {}): ChatRoomCR {
+/** CR without finalizer — used for finalizer-add tests. */
+function makeCRNoFinalizer(overrides: Partial<ChatRoomCR['spec']> = {}): ChatRoomCR {
   return {
     apiVersion: 'platform.connorhoehn.dev/v1alpha1',
     kind: 'ChatRoom',
@@ -24,6 +26,20 @@ function makeCR(overrides: Partial<ChatRoomCR['spec']> = {}): ChatRoomCR {
       eventBundle: 'chat@1.0.0',
       permissions: { publishers: ['role:member'], subscribers: ['role:member'] },
       ...overrides,
+    },
+  };
+}
+
+/** CR with finalizer already set — used for normal-reconcile and deletion tests. */
+function makeCR(overrides: Partial<ChatRoomCR['spec']> = {}): ChatRoomCR {
+  return {
+    ...makeCRNoFinalizer(overrides),
+    metadata: {
+      name: 'engineering-general',
+      namespace: 'my-app',
+      uid: 'uid-chatroom-1',
+      generation: 1,
+      finalizers: [FEATURE_FINALIZER],
     },
   };
 }
@@ -369,5 +385,118 @@ describe('ChatRoomReconciler', () => {
         }),
       }),
     );
+  });
+
+  // ── Finalizer — first reconcile ───────────────────────────────────────────
+
+  test('first reconcile (no finalizer): adds finalizer and returns without doing normal reconcile work', async () => {
+    const cr = makeCRNoFinalizer();
+    const result = await reconciler.reconcile(cr);
+
+    const finalizerPatch = applier.applied.find(
+      (o: K8sObject) => o.kind === 'ChatRoom' &&
+        (o.metadata.finalizers as string[] | undefined)?.includes(FEATURE_FINALIZER),
+    );
+    expect(finalizerPatch).toBeDefined();
+
+    expect(bundleResolver.resolveBundle).not.toHaveBeenCalled();
+    expect(infra.ensureDdbTable).not.toHaveBeenCalled();
+    expect(cp.publish).not.toHaveBeenCalled();
+    expect(result.requeue).toBe(false);
+  });
+
+  test('second reconcile (finalizer present): proceeds to normal reconcile', async () => {
+    seedReadyChannel(applier, 'engineering-general-channel', 'my-app');
+    const cr = makeCR();
+    await reconciler.reconcile(cr);
+
+    expect(cp.publish).toHaveBeenCalled();
+    const status = lastStatus(applier);
+    expect(status?.phase).toBe('Ready');
+  });
+
+  // ── Deletion — retainOnDelete=true (default) ──────────────────────────────
+
+  test('deletion with retainOnDelete=true: unpublishes, preserves messages table, removes finalizer', async () => {
+    const cr: ChatRoomCR = {
+      ...makeCR({ persistence: { backend: 'ddb', tableName: 'chat-msgs', retainOnDelete: true } }),
+      metadata: {
+        name: 'engineering-general',
+        namespace: 'my-app',
+        uid: 'uid-chatroom-1',
+        generation: 1,
+        finalizers: [FEATURE_FINALIZER],
+        deletionTimestamp: '2026-05-22T00:00:00Z',
+      },
+      status: { resources: { messagesTable: 'chat-msgs' } },
+    };
+
+    const result = await reconciler.reconcile(cr);
+
+    expect(cp.unpublish).toHaveBeenCalledWith('ChatRoom/my-app/engineering-general');
+    expect(infra.deleteDdbTable).not.toHaveBeenCalled();
+
+    const finalizerPatch = applier.applied.find(
+      (o: K8sObject) => o.kind === 'ChatRoom' &&
+        !(o.metadata.finalizers as string[] | undefined)?.includes(FEATURE_FINALIZER),
+    );
+    expect(finalizerPatch).toBeDefined();
+    expect(result.requeue).toBe(false);
+  });
+
+  // ── Deletion — retainOnDelete=false ──────────────────────────────────────
+
+  test('deletion with retainOnDelete=false: unpublishes and deletes messages table', async () => {
+    const cr: ChatRoomCR = {
+      ...makeCR({ persistence: { backend: 'ddb', tableName: 'chat-msgs', retainOnDelete: false } }),
+      metadata: {
+        name: 'engineering-general',
+        namespace: 'my-app',
+        uid: 'uid-chatroom-1',
+        generation: 1,
+        finalizers: [FEATURE_FINALIZER],
+        deletionTimestamp: '2026-05-22T00:00:00Z',
+      },
+      status: { resources: { messagesTable: 'chat-msgs' } },
+    };
+
+    const result = await reconciler.reconcile(cr);
+
+    expect(cp.unpublish).toHaveBeenCalledWith('ChatRoom/my-app/engineering-general');
+    expect(infra.deleteDdbTable).toHaveBeenCalledWith('chat-msgs');
+    expect(result.requeue).toBe(false);
+  });
+
+  // ── Deletion — error retries ──────────────────────────────────────────────
+
+  test('deletion error: finalizer not removed, requeue scheduled', async () => {
+    (infra.deleteDdbTable as ReturnType<typeof jest.fn>).mockRejectedValueOnce(
+      new Error('DDB delete denied'),
+    );
+
+    const cr: ChatRoomCR = {
+      ...makeCR({ persistence: { backend: 'ddb', tableName: 'chat-msgs', retainOnDelete: false } }),
+      metadata: {
+        name: 'engineering-general',
+        namespace: 'my-app',
+        uid: 'uid-chatroom-1',
+        generation: 1,
+        finalizers: [FEATURE_FINALIZER],
+        deletionTimestamp: '2026-05-22T00:00:00Z',
+      },
+      status: { resources: { messagesTable: 'chat-msgs' } },
+    };
+
+    const result = await reconciler.reconcile(cr);
+
+    const finalizerRemoved = applier.applied.some(
+      (o: K8sObject) =>
+        o.kind === 'ChatRoom' &&
+        Array.isArray(o.metadata.finalizers) &&
+        !(o.metadata.finalizers as string[]).includes(FEATURE_FINALIZER),
+    );
+    expect(finalizerRemoved).toBe(false);
+    expect(result.requeue).toBe(true);
+    expect(result.requeueAfterMs).toBe(30_000);
   });
 });

@@ -2,12 +2,15 @@ import { describe, test, expect, beforeEach, jest } from '@jest/globals';
 import { PresenceGroupReconciler } from '../PresenceGroupReconciler';
 import { InMemoryObjectApplier } from '../../../../controlplane/k8s/operator/__tests__/testHelpers';
 import type { ControlPlaneClient } from '../../../common/ControlPlaneClient';
+import type { InfraProvisioner } from '../../../common/InfraProvisioner';
 import type { PresenceGroupCR } from '../types';
 import type { K8sObject } from '../../../../controlplane/k8s/workload/types';
+import { FEATURE_FINALIZER } from '../../../common/finalizers';
 
 // ── Factories ─────────────────────────────────────────────────────────────────
 
-function makeCR(overrides: Partial<PresenceGroupCR['spec']> = {}): PresenceGroupCR {
+/** CR without finalizer — used for finalizer-add tests. */
+function makeCRNoFinalizer(overrides: Partial<PresenceGroupCR['spec']> = {}): PresenceGroupCR {
   return {
     apiVersion: 'platform.connorhoehn.dev/v1alpha1',
     kind: 'PresenceGroup',
@@ -25,6 +28,20 @@ function makeCR(overrides: Partial<PresenceGroupCR['spec']> = {}): PresenceGroup
   };
 }
 
+/** CR with finalizer already set — used for normal-reconcile and deletion tests. */
+function makeCR(overrides: Partial<PresenceGroupCR['spec']> = {}): PresenceGroupCR {
+  return {
+    ...makeCRNoFinalizer(overrides),
+    metadata: {
+      name: 'workspace-presence',
+      namespace: 'my-app',
+      uid: 'uid-pg-1',
+      generation: 1,
+      finalizers: [FEATURE_FINALIZER],
+    },
+  };
+}
+
 // ── Mock factories ─────────────────────────────────────────────────────────────
 
 function makeControlPlaneClient(failPublish = false): ControlPlaneClient {
@@ -35,6 +52,15 @@ function makeControlPlaneClient(failPublish = false): ControlPlaneClient {
     publish: publishFn,
     unpublish: jest.fn<() => Promise<void>>().mockResolvedValue(undefined),
   } as unknown as ControlPlaneClient;
+}
+
+function makeInfraProvisioner(): InfraProvisioner {
+  return {
+    ensureDdbTable: jest.fn<() => Promise<void>>().mockResolvedValue(undefined),
+    ensureRedisKeyspace: jest.fn<() => Promise<void>>().mockResolvedValue(undefined),
+    deleteDdbTable: jest.fn<() => Promise<void>>().mockResolvedValue(undefined),
+    deleteRedisKeyspace: jest.fn<() => Promise<void>>().mockResolvedValue(undefined),
+  } as unknown as InfraProvisioner;
 }
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -261,5 +287,115 @@ describe('PresenceGroupReconciler', () => {
     );
     const firstPhase = (patches[0] as unknown as { status: PresenceGroupCR['status'] }).status?.phase;
     expect(firstPhase).toBe('Provisioning');
+  });
+
+  // ── Finalizer — first reconcile ───────────────────────────────────────────
+
+  test('first reconcile (no finalizer): adds finalizer and returns without normal reconcile work', async () => {
+    const cr = makeCRNoFinalizer();
+    const result = await reconciler.reconcile(cr);
+
+    const finalizerPatch = applier.applied.find(
+      (o: K8sObject) => o.kind === 'PresenceGroup' &&
+        (o.metadata.finalizers as string[] | undefined)?.includes(FEATURE_FINALIZER),
+    );
+    expect(finalizerPatch).toBeDefined();
+    expect(cp.publish).not.toHaveBeenCalled();
+    expect(result.requeue).toBe(false);
+  });
+
+  test('second reconcile (finalizer present): proceeds to normal reconcile', async () => {
+    seedReadyChannel(applier, 'workspace-presence-channel', 'my-app');
+    const cr = makeCR();
+    await reconciler.reconcile(cr);
+
+    expect(cp.publish).toHaveBeenCalled();
+    const status = lastStatus(applier);
+    expect(status?.phase).toBe('Ready');
+  });
+
+  // ── Deletion — unpublish + keyspace cleanup + finalizer removal ───────────
+
+  test('deletion: unpublishes presence config and removes finalizer', async () => {
+    const infra = makeInfraProvisioner();
+    reconciler = new PresenceGroupReconciler({ applier, controlPlaneClient: cp, infraProvisioner: infra });
+
+    const cr: PresenceGroupCR = {
+      ...makeCR(),
+      metadata: {
+        name: 'workspace-presence',
+        namespace: 'my-app',
+        uid: 'uid-pg-1',
+        generation: 1,
+        finalizers: [FEATURE_FINALIZER],
+        deletionTimestamp: '2026-05-22T00:00:00Z',
+      },
+    };
+
+    const result = await reconciler.reconcile(cr);
+
+    expect(cp.unpublish).toHaveBeenCalledWith('PresenceGroup/my-app/workspace-presence');
+    expect(infra.deleteRedisKeyspace).toHaveBeenCalledWith('presence:my-app:workspace-presence:');
+
+    const finalizerPatch = applier.applied.find(
+      (o: K8sObject) => o.kind === 'PresenceGroup' &&
+        !(o.metadata.finalizers as string[] | undefined)?.includes(FEATURE_FINALIZER),
+    );
+    expect(finalizerPatch).toBeDefined();
+    expect(result.requeue).toBe(false);
+  });
+
+  test('deletion without infraProvisioner: unpublishes and removes finalizer (no Redis call)', async () => {
+    // PresenceGroupReconciler with no infraProvisioner — deletion still succeeds.
+    const cr: PresenceGroupCR = {
+      ...makeCR(),
+      metadata: {
+        name: 'workspace-presence',
+        namespace: 'my-app',
+        uid: 'uid-pg-1',
+        generation: 1,
+        finalizers: [FEATURE_FINALIZER],
+        deletionTimestamp: '2026-05-22T00:00:00Z',
+      },
+    };
+
+    const result = await reconciler.reconcile(cr);
+
+    expect(cp.unpublish).toHaveBeenCalledWith('PresenceGroup/my-app/workspace-presence');
+    expect(result.requeue).toBe(false);
+  });
+
+  // ── Deletion — error retries ──────────────────────────────────────────────
+
+  test('deletion error: finalizer not removed, requeue scheduled', async () => {
+    const failCp = makeControlPlaneClient(false);
+    (failCp.unpublish as ReturnType<typeof jest.fn>).mockRejectedValueOnce(
+      new Error('Redis unavailable'),
+    );
+    reconciler = new PresenceGroupReconciler({ applier, controlPlaneClient: failCp });
+
+    const cr: PresenceGroupCR = {
+      ...makeCR(),
+      metadata: {
+        name: 'workspace-presence',
+        namespace: 'my-app',
+        uid: 'uid-pg-1',
+        generation: 1,
+        finalizers: [FEATURE_FINALIZER],
+        deletionTimestamp: '2026-05-22T00:00:00Z',
+      },
+    };
+
+    const result = await reconciler.reconcile(cr);
+
+    const finalizerRemoved = applier.applied.some(
+      (o: K8sObject) =>
+        o.kind === 'PresenceGroup' &&
+        Array.isArray(o.metadata.finalizers) &&
+        !(o.metadata.finalizers as string[]).includes(FEATURE_FINALIZER),
+    );
+    expect(finalizerRemoved).toBe(false);
+    expect(result.requeue).toBe(true);
+    expect(result.requeueAfterMs).toBe(30_000);
   });
 });

@@ -712,28 +712,42 @@ Options:
 
 Option (b) is the default recommendation. Decide before Phase 1 ships.
 
-### Q3: CRD deletion semantics — cascade and deletion-protection granularity
+### Q3: CRD deletion semantics — cascade and deletion-protection granularity — RESOLVED
 
-When a `ChatRoom` is deleted:
-- Child `RealtimeChannel` is garbage-collected via owner reference (automatic).
-- The DDB table behind `spec.persistence` is NOT automatically deleted — data
-  loss is irreversible.
+**Status: RESOLVED (2026-05-22)**
 
-The current design uses an annotation `platform.connorhoehn.dev/deletion-protection: "true"`
-to block infra teardown. But the annotation is on the CRD object, which is
-being deleted. The reconciler must read it during the finalizer phase before the
-object is gone.
+When a `ChatRoom` or `RealtimeChannel` is deleted, the finalizer
+`platform.connorhoehn.dev/feature-cleanup` (defined in
+`src/featurecontroller/common/finalizers.ts`) gates K8s GC until cleanup runs.
 
-Decision needed:
-- Default behavior: retain or delete backing infra on CRD delete?
-- Scope: per-field (e.g., `spec.persistence.retainOnDelete: true`) vs.
-  per-object annotation vs. namespace-level policy?
-- Cascade policy: if `ChatRoom` is deleted, does its child `RealtimeChannel`
-  deletion trigger `RealtimeChannelController` infra teardown independently?
-  (Yes, via owner-reference GC — so both finalizers must be consistent.)
+**Decisions:**
 
-Recommendation: default to **retain** (safe); require explicit
-`spec.persistence.retainOnDelete: false` to enable deletion.
+1. **Default: retain.** `spec.persistence.retainOnDelete` defaults to `true`
+   (already enforced by CRD schema `default: true`). Infra is only torn down
+   when `retainOnDelete: false` is explicitly set.
+
+2. **Scope: per-field.** The `spec.persistence.retainOnDelete` boolean field is
+   used — not a per-object annotation. This is readable during the finalizer
+   phase before the object is GC'd (the spec is still present in the CR while
+   `deletionTimestamp` is set).
+
+3. **Cascade:** Each CRD reconciler owns its own infra:
+   - `RealtimeChannelReconciler.handleDeletion()` tears down its DDB table
+     (if `retainOnDelete=false`).
+   - `ChatRoomReconciler.handleDeletion()` tears down the messages DDB table
+     (if `retainOnDelete=false`). The child `RealtimeChannel` is GC'd via owner
+     reference, which triggers the `RealtimeChannelReconciler` finalizer for its
+     own infra.
+   - `PresenceGroupReconciler.handleDeletion()` calls `deleteRedisKeyspace()`
+     (Phase 1 no-op) and unpublishes. Child `RealtimeChannel` cascades via
+     owner reference.
+
+4. **Error retry:** On any error in `handleDeletion`, the finalizer is **not**
+   removed and the workqueue retries after 30 seconds.
+
+5. **Unpublish always:** `ControlPlaneClient.unpublish()` is always called on
+   deletion regardless of `retainOnDelete`, so the runtime tier (gateway)
+   deregisters the channel immediately.
 
 ---
 
