@@ -1,0 +1,8 @@
+{{- if .Values.crds.collaborativedocument.enabled }}
+{{/*
+CollaborativeDocument CRD — placeholder.
+Implementation not yet shipped.  Enable via:
+  crds.collaborativedocument.enabled: true
+Replace this comment block with the real schema when crds/collaborativedocument/ lands.
+*/}}
+{{- end }}

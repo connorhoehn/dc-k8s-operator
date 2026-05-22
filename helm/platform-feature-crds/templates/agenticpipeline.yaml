@@ -1,0 +1,8 @@
+{{- if .Values.crds.agenticpipeline.enabled }}
+{{/*
+AgenticPipeline CRD — placeholder.
+Implementation not yet shipped.  Enable via:
+  crds.agenticpipeline.enabled: true
+Replace this comment block with the real schema when crds/agenticpipeline/ lands.
+*/}}
+{{- end }}

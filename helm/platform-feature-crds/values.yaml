@@ -1,0 +1,35 @@
+# platform-feature-crds — values.yaml
+#
+# Each key under crds controls whether that CRD is installed.
+# Set enabled: false for CRDs whose implementation has not yet shipped.
+# The RBAC in distributed-core-operator already covers all 7 resources,
+# so toggling these flags is safe at any point.
+
+crds:
+  # --- IMPLEMENTED ---
+
+  realtimechannel:
+    # Base primitive.  ChatRoom + PresenceGroup create child RealtimeChannel CRs.
+    enabled: true
+
+  chatroom:
+    # Phase 2.  Requires realtimechannel.enabled: true.
+    enabled: true
+
+  presencegroup:
+    # Phase 2.  Requires realtimechannel.enabled: true.
+    enabled: true
+
+  # --- PLACEHOLDER (implementation not yet shipped) ---
+
+  collaborativedocument:
+    enabled: false
+
+  agenticpipeline:
+    enabled: false
+
+  videohangout:
+    enabled: false
+
+  fileuploadendpoint:
+    enabled: false

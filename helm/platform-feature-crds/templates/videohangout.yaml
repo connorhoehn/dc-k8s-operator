@@ -1,0 +1,8 @@
+{{- if .Values.crds.videohangout.enabled }}
+{{/*
+VideoHangout CRD — placeholder.
+Implementation not yet shipped.  Enable via:
+  crds.videohangout.enabled: true
+Replace this comment block with the real schema when crds/videohangout/ lands.
+*/}}
+{{- end }}

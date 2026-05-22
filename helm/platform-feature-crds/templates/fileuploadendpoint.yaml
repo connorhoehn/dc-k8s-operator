@@ -1,0 +1,8 @@
+{{- if .Values.crds.fileuploadendpoint.enabled }}
+{{/*
+FileUploadEndpoint CRD — placeholder.
+Implementation not yet shipped.  Enable via:
+  crds.fileuploadendpoint.enabled: true
+Replace this comment block with the real schema when crds/fileuploadendpoint/ lands.
+*/}}
+{{- end }}
