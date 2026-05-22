@@ -39,14 +39,15 @@ kubectl wait crd realtimechannels.platform.connorhoehn.dev \
   --timeout=60s \
   --kubeconfig "${KUBECONFIG_FILE}"
 
-# ChatRoom and PresenceGroup CRDs are installed by their e2e beforeAll hooks
-# (the helm templates contain Helm conditionals so we inline them there).
-# The wait crd calls inside the test's beforeAll are authoritative; the
+# Phase 1+2 CRDs (ChatRoom, PresenceGroup) and Phase 3 CRDs (CollaborativeDocument,
+# AgenticPipeline, VideoHangout, FileUploadEndpoint) are installed by their e2e
+# beforeAll hooks (the helm templates contain Helm conditionals so we inline them there).
+# The wait crd calls inside each test's beforeAll are authoritative; the
 # cluster just needs to be up and kubeconfig exported, which we do below.
 
 # ── Run tests ─────────────────────────────────────────────────────────────────
 
-echo "[test] Running featurecontroller integration tests (RealtimeChannel + ChatRoom + PresenceGroup)"
+echo "[test] Running featurecontroller integration tests (Phase 1+2: RealtimeChannel + ChatRoom + PresenceGroup; Phase 3: CollaborativeDocument + AgenticPipeline + VideoHangout + FileUploadEndpoint)"
 export KUBECONFIG="${KUBECONFIG_FILE}"
 export CI_HAS_KIND=true
 

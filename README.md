@@ -115,13 +115,17 @@ Requires Docker + [kind](https://kind.sigs.k8s.io/) installed. The suite spins
 up a throwaway cluster, installs the feature CRDs, runs reconciler tests
 against them, and tears down on exit.
 
-Three e2e suites live under `test/integration/featurecontroller/`:
+Seven e2e suites live under `test/integration/featurecontroller/`:
 
-| Suite file | Kind / CRD | Tests |
-|---|---|---|
-| `realtimechannel-e2e.test.ts` | RealtimeChannel | 3 |
-| `chatroom-e2e.test.ts` | ChatRoom + RealtimeChannel child | 5 |
-| `presencegroup-e2e.test.ts` | PresenceGroup + RealtimeChannel child | 4 |
+| Suite file | Kind / CRD | Tests | Phase |
+|---|---|---|---|
+| `realtimechannel-e2e.test.ts` | RealtimeChannel | 3 | 1 |
+| `chatroom-e2e.test.ts` | ChatRoom + RealtimeChannel child | 5 | 2 |
+| `presencegroup-e2e.test.ts` | PresenceGroup + RealtimeChannel child | 4 | 2 |
+| `collaborativedocument-e2e.test.ts` | CollaborativeDocument + RealtimeChannel child + DDB/S3 snapshot | 6 | 3 |
+| `agenticpipeline-e2e.test.ts` | AgenticPipeline + DDB/MQ audit + definition validation | 5 | 3 |
+| `videohangout-e2e.test.ts` | VideoHangout + RealtimeChannel child + LVS health | 4 | 3 |
+| `fileuploadendpoint-e2e.test.ts` | FileUploadEndpoint + S3 bucket + quarantine bucket | 5 | 3 |
 
 ```bash
 # Requires Docker + kind installed
