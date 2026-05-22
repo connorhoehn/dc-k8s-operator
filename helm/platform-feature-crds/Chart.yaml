@@ -1,0 +1,19 @@
+apiVersion: v2
+name: platform-feature-crds
+description: >
+  Feature CRDs for the platform.connorhoehn.dev/v1alpha1 API group.
+  Provides declarative capability definitions (RealtimeChannel, ChatRoom,
+  PresenceGroup, etc.) that the distributed-core-operator reconciles into
+  backing infrastructure and runtime configuration.
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
+keywords:
+  - platform
+  - feature-crds
+  - realtimechannel
+home: https://github.com/distributed-core/distributed-core
+maintainers:
+  - name: distributed-core
+annotations:
+  helm.sh/resource-policy: keep

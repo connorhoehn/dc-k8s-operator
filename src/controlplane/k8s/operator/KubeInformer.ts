@@ -15,6 +15,13 @@ import type { Controller } from './Controller.js';
 const DCORE_GROUP = 'distributed-core.dev';
 const DCORE_VERSION = 'v1alpha1';
 
+/** Parses "group/version" or "version" into { group, version }. */
+function parseApiVersion(apiVersion: string): { group: string; version: string } {
+  const slash = apiVersion.indexOf('/');
+  if (slash === -1) return { group: DCORE_GROUP, version: apiVersion };
+  return { group: apiVersion.slice(0, slash), version: apiVersion.slice(slash + 1) };
+}
+
 function kindToPlural(kind: string): string {
   const lower = kind.toLowerCase();
   if (lower.endsWith('y')) return `${lower.slice(0, -1)}ies`;
@@ -44,6 +51,8 @@ export interface KubeInformerHandle {
  * cluster-scoped CRDs (Application, ClusterMember, ResourceClass) — passing
  * a namespace for a cluster-scoped resource yields a 404 from the API.
  * Pass `createInformer` in tests to inject a fake informer.
+ * Pass `apiVersion` (e.g. "platform.connorhoehn.dev/v1alpha1") to watch a
+ * different API group; defaults to "distributed-core.dev/v1alpha1".
  */
 export function wireInformer(
   kc: KubeConfig,
@@ -52,11 +61,16 @@ export function wireInformer(
   namespace: string,
   createInformer?: InformerCreator,
   scope: 'namespaced' | 'cluster' = 'namespaced',
+  apiVersion?: string,
 ): KubeInformerHandle {
+  const { group, version } = apiVersion
+    ? parseApiVersion(apiVersion)
+    : { group: DCORE_GROUP, version: DCORE_VERSION };
+
   const plural = kindToPlural(kind);
   const path = scope === 'cluster'
-    ? `/apis/${DCORE_GROUP}/${DCORE_VERSION}/${plural}`
-    : `/apis/${DCORE_GROUP}/${DCORE_VERSION}/namespaces/${namespace}/${plural}`;
+    ? `/apis/${group}/${version}/${plural}`
+    : `/apis/${group}/${version}/namespaces/${namespace}/${plural}`;
 
   let informer: InformerLike;
   if (createInformer) {
@@ -65,8 +79,8 @@ export function wireInformer(
     const api = kc.makeApiClient(CustomObjectsApi);
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const listFn = (): any => scope === 'cluster'
-      ? api.listClusterCustomObject(DCORE_GROUP, DCORE_VERSION, plural)
-      : api.listNamespacedCustomObject(DCORE_GROUP, DCORE_VERSION, namespace, plural);
+      ? api.listClusterCustomObject(group, version, plural)
+      : api.listNamespacedCustomObject(group, version, namespace, plural);
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     informer = makeInformer(kc, path, listFn) as any as InformerLike;
   }

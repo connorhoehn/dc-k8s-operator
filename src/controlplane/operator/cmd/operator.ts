@@ -8,6 +8,10 @@ import { WorkloadController } from '../../k8s/workload/WorkloadController.js';
 import { ApplicationController } from '../../k8s/application/ApplicationController.js';
 import { ScalingPolicyController } from '../../k8s/scaling/ScalingPolicyController.js';
 import { ResourceClaimController } from '../../k8s/resources/ResourceClaimController.js';
+import { RealtimeChannelController } from '../../../featurecontroller/k8s/realtimechannel/RealtimeChannelController.js';
+import { BundleResolver } from '../../../featurecontroller/common/BundleResolver.js';
+import { ControlPlaneClient } from '../../../featurecontroller/common/ControlPlaneClient.js';
+import { InfraProvisioner } from '../../../featurecontroller/common/InfraProvisioner.js';
 import { Controller } from '../../k8s/operator/Controller.js';
 import { wireInformer } from '../../k8s/operator/KubeInformer.js';
 import { CrdMetricEmitter } from '../../k8s/metrics/CrdMetricEmitter.js';
@@ -56,18 +60,37 @@ export interface ManagerBundle {
   healthServer: HealthServer;
 }
 
-/** Instantiates all 4 operator controllers. Exported for unit testing. */
+export interface FeatureControllerDeps {
+  bundleResolver: BundleResolver;
+  controlPlaneClient: ControlPlaneClient;
+  infraProvisioner: InfraProvisioner;
+}
+
+/** Instantiates all operator controllers (workload + feature). Exported for unit testing. */
 export function createControllers(
   applier: ObjectApplier,
   recorder: EventRecorder,
   emitter?: CrdMetricEmitter,
+  featureDeps?: FeatureControllerDeps,
 ): Record<string, Controller> {
-  return {
+  const base: Record<string, Controller> = {
     workload:      new WorkloadController({ name: 'workload', applier, emitter }),
     application:   new ApplicationController({ name: 'application', applier }),
     scalingPolicy: new ScalingPolicyController({ name: 'scaling-policy', applier }),
     resourceClaim: new ResourceClaimController({ name: 'resource-claim', applier, recorder, emitter }),
   };
+
+  if (featureDeps) {
+    base.realtimeChannel = new RealtimeChannelController({
+      name: 'realtime-channel',
+      applier,
+      bundleResolver: featureDeps.bundleResolver,
+      controlPlaneClient: featureDeps.controlPlaneClient,
+      infraProvisioner: featureDeps.infraProvisioner,
+    });
+  }
+
+  return base;
 }
 
 export async function buildManager(config: OperatorConfig): Promise<ManagerBundle> {
@@ -90,7 +113,26 @@ export async function buildManager(config: OperatorConfig): Promise<ManagerBundl
   const ns = config.namespace;
   const metricsServer = new OperatorMetricsServer({ port: config.metricsPort });
   const crdMetricEmitter = new CrdMetricEmitter(metricsServer.getRegistry());
-  const controllers = createControllers(applier, recorder, crdMetricEmitter);
+
+  // Build feature controller dependencies (Phase 1: ConfigMap-based ControlPlane).
+  // EVENT_CATALOG_URL defaults to in-cluster service name; override via env.
+  const eventCatalogUrl = process.env.EVENT_CATALOG_URL ?? 'http://event-catalog:4000';
+  const featureDeps: FeatureControllerDeps = {
+    bundleResolver: new BundleResolver({ eventCatalogBaseUrl: eventCatalogUrl }),
+    controlPlaneClient: new ControlPlaneClient({ applier, operatorNamespace: ns }),
+    infraProvisioner: new InfraProvisioner({
+      // Phase 1: stub DDB client; replaced by real aws-sdk client when aws-sdk is added.
+      ddbClient: {
+        async describeTable() { return {}; },
+        async createTable() { /* no-op */ },
+        async updateTimeToLive() { /* no-op */ },
+        async deleteTable() { /* no-op */ },
+      },
+      dryRun: process.env.INFRA_DRY_RUN === 'true',
+    }),
+  };
+
+  const controllers = createControllers(applier, recorder, crdMetricEmitter, featureDeps);
 
   for (const ctrl of Object.values(controllers)) {
     mgr.add(ctrl);
@@ -99,11 +141,17 @@ export async function buildManager(config: OperatorConfig): Promise<ManagerBundl
   // Wire event-driven reconciles: informers call controller.enqueue() on watch events.
   // Informers are started only after leader election succeeds so non-leaders stay idle.
   // Application is cluster-scoped (see crds/application.yaml); the rest are namespaced.
+  const FEATURE_API_VERSION = 'platform.connorhoehn.dev/v1alpha1';
   const informers = [
-    wireInformer(kc, controllers.workload,      'Workload',      ns),
-    wireInformer(kc, controllers.application,   'Application',   ns, undefined, 'cluster'),
-    wireInformer(kc, controllers.scalingPolicy, 'ScalingPolicy', ns),
-    wireInformer(kc, controllers.resourceClaim, 'ResourceClaim', ns),
+    wireInformer(kc, controllers.workload,      'Workload',       ns),
+    wireInformer(kc, controllers.application,   'Application',    ns, undefined, 'cluster'),
+    wireInformer(kc, controllers.scalingPolicy, 'ScalingPolicy',  ns),
+    wireInformer(kc, controllers.resourceClaim, 'ResourceClaim',  ns),
+    // Feature CRD informers (platform.connorhoehn.dev/v1alpha1).
+    ...(controllers.realtimeChannel
+      ? [wireInformer(kc, controllers.realtimeChannel, 'RealtimeChannel', ns, undefined, 'namespaced',
+          FEATURE_API_VERSION)]
+      : []),
   ];
 
   for (const ctrl of Object.values(controllers)) {

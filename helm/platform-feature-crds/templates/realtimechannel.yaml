@@ -1,0 +1,147 @@
+{{- if .Values.crds.install | default true }}
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: realtimechannels.platform.connorhoehn.dev
+  annotations:
+    "helm.sh/resource-policy": keep
+spec:
+  group: platform.connorhoehn.dev
+  names:
+    kind: RealtimeChannel
+    listKind: RealtimeChannelList
+    plural: realtimechannels
+    singular: realtimechannel
+    shortNames:
+      - rtc
+      - rtchan
+    categories: [platform-features]
+  scope: Namespaced
+  versions:
+    - name: v1alpha1
+      served: true
+      storage: true
+      additionalPrinterColumns:
+        - name: Channel
+          type: string
+          jsonPath: .spec.channelName
+        - name: Phase
+          type: string
+          jsonPath: .status.phase
+        - name: Bundle
+          type: string
+          jsonPath: .spec.eventBundle
+        - name: Age
+          type: date
+          jsonPath: .metadata.creationTimestamp
+      schema:
+        openAPIV3Schema:
+          type: object
+          required:
+            - spec
+          properties:
+            apiVersion:
+              type: string
+            kind:
+              type: string
+            metadata:
+              type: object
+            spec:
+              type: object
+              required:
+                - channelName
+                - eventBundle
+              x-kubernetes-validations:
+                - rule: "self.channelName == oldSelf.channelName"
+                  message: "spec.channelName is immutable"
+              properties:
+                channelName:
+                  type: string
+                  description: WS namespace path registered on the gateway (e.g. "chat:general").
+                permissions:
+                  type: object
+                  properties:
+                    publishers:
+                      type: array
+                      items:
+                        type: string
+                      default: []
+                    subscribers:
+                      type: array
+                      items:
+                        type: string
+                      default: []
+                persistence:
+                  type: object
+                  properties:
+                    enabled:
+                      type: boolean
+                      default: false
+                    backend:
+                      type: string
+                      enum: [ddb, redis, none]
+                      default: none
+                    tableName:
+                      type: string
+                      description: DDB table name. Defaults to rtc-{namespace}-{name}.
+                    retentionDays:
+                      type: integer
+                      minimum: 1
+                      description: TTL retention in days. Enables DDB TTL when set.
+                    retainOnDelete:
+                      type: boolean
+                      default: true
+                      description: When true (default), backing DDB table is retained on CR deletion.
+                eventBundle:
+                  type: string
+                  description: "event-catalog FeatureBundle ref (e.g. \"realtime@1.0.0\")."
+                rateLimit:
+                  type: object
+                  properties:
+                    publishesPerSecond:
+                      type: integer
+                      minimum: 1
+                metadata:
+                  type: object
+                  x-kubernetes-preserve-unknown-fields: true
+            status:
+              type: object
+              properties:
+                phase:
+                  type: string
+                  enum: [Pending, Provisioning, Ready, Failed, Terminating]
+                conditions:
+                  type: array
+                  items:
+                    type: object
+                    required: [type, status, reason, message, lastTransitionTime]
+                    properties:
+                      type:
+                        type: string
+                      status:
+                        type: string
+                        enum: [True, False, Unknown]
+                      reason:
+                        type: string
+                      message:
+                        type: string
+                      lastTransitionTime:
+                        type: string
+                        format: date-time
+                resources:
+                  type: object
+                  properties:
+                    gatewayChannelId:
+                      type: string
+                    tableName:
+                      type: string
+                    redisKeyspace:
+                      type: string
+                    schemaFingerprint:
+                      type: string
+                observedGeneration:
+                  type: integer
+              x-kubernetes-preserve-unknown-fields: true
+      subresources:
+        status: {}
+{{- end }}
