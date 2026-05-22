@@ -109,6 +109,24 @@ responsible for reading them and instantiating its DC cluster.
 - `DCORE_LEADER_ELECT` — `1` enables leader election (default), `0` disables
 - `DCORE_LEADER_ELECT_NAMESPACE` — default `dcore-system`
 
+## Integration tests (optional)
+
+Requires Docker + [kind](https://kind.sigs.k8s.io/) installed. The suite spins
+up a throwaway cluster, installs the RealtimeChannel CRD, runs reconciler tests
+against it, and tears down on exit.
+
+```bash
+# Requires Docker + kind installed
+./scripts/test-integration-kind.sh
+```
+
+Tests are skipped by default (`npm test` is unaffected). To run against an
+existing cluster, point `KUBECONFIG` at it:
+
+```bash
+KUBECONFIG=~/.kube/config npx jest test/integration/featurecontroller --maxWorkers=1
+```
+
 ## Open Items
 
 - DC's `src/cli/commands/operator.ts` + `src/cli/commands/dashboard.ts`
