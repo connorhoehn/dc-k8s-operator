@@ -1,6 +1,6 @@
 {
   "name": "@connorhoehn/dc-k8s-operator",
-  "version": "0.2.0",
+  "version": "0.30.0",
   "description": "Kubernetes operator for distributed-core applications. Provides CRD reconcilers (Workload, AlertRule, ScalingPolicy, Application, Policy, Runbook, ResourceClaim) that translate declarative intent into Pod/StatefulSet/Job manifests and orchestrate pod lifecycle, scaling, and monitoring.",
   "main": "dist/controlplane/index.js",
   "types": "dist/controlplane/index.d.ts",

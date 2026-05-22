@@ -1,11 +1,12 @@
 # Changelog
 
-## v0.2.0 (2026-05-22)
+## v0.30.0 (2026-05-22)
 
 This is the first true operator release. The previous tag `v0.20.0` was
 inherited from the DC version at the time of extraction and did not reflect
-the operator's own surface area. v0.2.0 resets to the operator's own semver
-lineage.
+the operator's own surface area. v0.30.0 continues the numeric lineage
+from v0.20.0 without colliding with DC's v0.2x tags (which also exist in
+this repo's tag namespace from the extraction).
 
 ### Added
 - New `platform.connorhoehn.dev/v1alpha1` API group

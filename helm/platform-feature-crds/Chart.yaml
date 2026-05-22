@@ -6,8 +6,8 @@ description: >
   PresenceGroup, etc.) that the distributed-core-operator reconciles into
   backing infrastructure and runtime configuration.
 type: application
-version: 0.2.0
-appVersion: "0.2.0"
+version: 0.30.0
+appVersion: "0.30.0"
 keywords:
   - platform
   - feature-crds

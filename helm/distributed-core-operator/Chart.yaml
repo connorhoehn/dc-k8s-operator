@@ -5,8 +5,8 @@ description: >
   Ships the operator binary deployment, RBAC, and all CRDs in a single chart.
   CRDs can be disabled via crds.install=false for out-of-band CRD management.
 type: application
-version: 0.2.0
-appVersion: "0.2.0"
+version: 0.30.0
+appVersion: "0.30.0"
 keywords:
   - distributed-core
   - operator
