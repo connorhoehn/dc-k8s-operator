@@ -1,4 +1,4 @@
-{{- if .Values.hooks.preUpgradeValidation.enabled -}}
+{{- if .Values.crds.hooks.preUpgradeValidation.enabled -}}
 # Pre-install / pre-upgrade hook: validates new CRD schemas before applying.
 #
 # The Job runs `kubectl explain` against each CRD group to verify that the
@@ -22,7 +22,7 @@ metadata:
     "helm.sh/hook-delete-policy": before-hook-creation,hook-succeeded
 spec:
   backoffLimit: 0
-  activeDeadlineSeconds: {{ .Values.hooks.preUpgradeValidation.timeoutSeconds | default 60 }}
+  activeDeadlineSeconds: {{ .Values.crds.hooks.preUpgradeValidation.timeoutSeconds | default 60 }}
   template:
     metadata:
       labels:
@@ -36,7 +36,7 @@ spec:
         runAsUser: 65534  # nobody
       containers:
         - name: validate
-          image: {{ .Values.hooks.preUpgradeValidation.image | default "bitnami/kubectl:latest" | quote }}
+          image: {{ .Values.crds.hooks.preUpgradeValidation.image | default "bitnami/kubectl:latest" | quote }}
           imagePullPolicy: IfNotPresent
           securityContext:
             allowPrivilegeEscalation: false

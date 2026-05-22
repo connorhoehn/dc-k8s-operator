@@ -1,4 +1,4 @@
-{{- if .Values.conversionWebhook.enabled }}
+{{- if .Values.crds.conversionWebhook.enabled }}
 # Conversion webhook Service — routes kube-apiserver calls to the operator pod
 # when a CRD version conversion is needed (v1alpha1 ↔ v1beta1, etc.).
 #
@@ -34,7 +34,7 @@ metadata:
     app.kubernetes.io/name: distributed-core-webhook
     app.kubernetes.io/instance: {{ .Release.Name }}
     app.kubernetes.io/component: conversion-webhook
-  {{- if .Values.conversionWebhook.certManagerEnabled }}
+  {{- if .Values.crds.conversionWebhook.certManagerEnabled }}
   annotations:
     # cert-manager injects the CA bundle into every CRD's
     # spec.conversion.webhook.clientConfig.caBundle when this annotation is
@@ -49,7 +49,7 @@ spec:
   ports:
     - name: https-webhook
       port: 443
-      targetPort: {{ .Values.conversionWebhook.port }}
+      targetPort: {{ .Values.crds.conversionWebhook.port }}
       protocol: TCP
 {{- end }}
 

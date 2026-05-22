@@ -1,16 +1,12 @@
 #!/usr/bin/env bash
 # Update version and appVersion fields across all distributed-core Helm charts.
-# Also keeps the umbrella chart's dependency version pins in sync.
 #
 # Usage:
 #   ./scripts/bump-chart-version.sh --chart-version X.Y.Z [--app-version A.B.C]
 #
-# --chart-version   Semver applied to every chart's `version:` field and to the
-#                   umbrella chart's dependency pin entries.
-# --app-version     Semver applied to `appVersion:` in the umbrella, operator,
-#                   and dashboard charts. The crds chart uses a CRD API label
-#                   ("v1alpha1") and is intentionally left unchanged.
-#                   If omitted, appVersion fields are not touched.
+# --chart-version   Semver applied to every chart's `version:` field.
+# --app-version     Semver applied to `appVersion:` in operator, dashboard, and
+#                   app charts. If omitted, appVersion fields are not touched.
 
 set -euo pipefail
 
@@ -46,19 +42,11 @@ if [[ -n "$APP_VERSION" ]] && ! [[ "$APP_VERSION" =~ $SEMVER_RE ]]; then
   exit 1
 fi
 
-# Charts whose appVersion tracks the library release.
-# distributed-core-crds is excluded — its appVersion is a CRD API label.
-APP_VERSION_CHARTS=(
-  "distributed-core"
-  "distributed-core-dashboard"
-  "distributed-core-operator"
-)
-
+# All charts managed by this repo.
 ALL_CHARTS=(
-  "distributed-core"
-  "distributed-core-crds"
-  "distributed-core-dashboard"
   "distributed-core-operator"
+  "distributed-core-dashboard"
+  "distributed-core-app"
 )
 
 inplace_sed() {
@@ -78,30 +66,12 @@ update_chart() {
   # Top-level `version:` field (unquoted in Chart.yaml spec)
   inplace_sed "s|^version: .*|version: $CHART_VERSION|" "$chart_yaml"
 
-  # Top-level `appVersion:` field (quoted string) — skip crds
+  # Top-level `appVersion:` field (quoted string)
   if [[ -n "$APP_VERSION" ]]; then
-    local skip=true
-    for c in "${APP_VERSION_CHARTS[@]}"; do
-      [[ "$c" == "$chart" ]] && skip=false && break
-    done
-    if [[ "$skip" == false ]]; then
-      inplace_sed "s|^appVersion: .*|appVersion: \"$APP_VERSION\"|" "$chart_yaml"
-    fi
+    inplace_sed "s|^appVersion: .*|appVersion: \"$APP_VERSION\"|" "$chart_yaml"
   fi
 
   echo "  $chart → version=$CHART_VERSION${APP_VERSION:+, appVersion=$APP_VERSION}"
-}
-
-update_umbrella_deps() {
-  # The umbrella chart lists each sub-chart with an indented `version:` entry
-  # under `dependencies:`.  Bump all of them to the new chart version.
-  local chart_yaml="$REPO_ROOT/helm/distributed-core/Chart.yaml"
-
-  # Dependency version lines are indented with spaces; top-level version is not.
-  # Match lines with leading whitespace + `version:`.
-  inplace_sed "s|^\([[:space:]]\{1,\}version: \)\"[^\"]*\"|\1\"$CHART_VERSION\"|g" "$chart_yaml"
-
-  echo "  distributed-core umbrella dependency pins → $CHART_VERSION"
 }
 
 echo "Bumping Helm chart versions: chart-version=$CHART_VERSION${APP_VERSION:+, app-version=$APP_VERSION}"
@@ -109,8 +79,6 @@ echo "Bumping Helm chart versions: chart-version=$CHART_VERSION${APP_VERSION:+, 
 for chart in "${ALL_CHARTS[@]}"; do
   update_chart "$chart"
 done
-
-update_umbrella_deps
 
 echo ""
 echo "Done. Verify with: grep -r 'version:' helm/*/Chart.yaml"

@@ -28,9 +28,10 @@ src/
     index.ts         Public barrel
   operator/          Operator-level infrastructure (metrics server, K8s event recorder)
 crds/                CRD TypeScript type definitions (~12 groups)
-helm/                Helm charts (distributed-core, distributed-core-app,
-                     distributed-core-crds, distributed-core-dashboard,
-                     distributed-core-operator)
+helm/                Helm charts (3 charts):
+                       distributed-core-operator  — operator binary + embedded CRDs
+                       distributed-core-dashboard — control plane dashboard
+                       distributed-core-app       — spin-off consumer app template
 deploy/              Raw K8s deploy assets (RBAC, kustomize overlays, Grafana,
                      audit policies, netpol)
 k8s/                 Raw K8s manifests (StatefulSet, Service, ConfigMap, observability)

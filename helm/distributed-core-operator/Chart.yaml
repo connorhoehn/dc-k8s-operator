@@ -1,21 +1,23 @@
 apiVersion: v2
 name: distributed-core-operator
-description: Kubernetes operator for the distributed-core platform
+description: >
+  Kubernetes operator for the distributed-core platform.
+  Ships the operator binary deployment, RBAC, and all CRDs in a single chart.
+  CRDs can be disabled via crds.install=false for out-of-band CRD management.
 type: application
 version: 0.1.0
 appVersion: "0.20.0"
 keywords:
   - distributed-core
   - operator
+  - crds
 home: https://github.com/distributed-core/distributed-core
 sources:
   - https://github.com/distributed-core/distributed-core
 maintainers:
   - name: distributed-core
-dependencies:
-  - name: distributed-core-crds
-    version: ">=0.1.0"
-    repository: "file://../distributed-core-crds"
-    condition: crds.install
-# Install distributed-core-crds chart before this one.
+annotations:
+  # CRDs embedded in this chart are annotated helm.sh/resource-policy: keep,
+  # so `helm uninstall` will NOT delete them unless crds.keep=false.
+  helm.sh/resource-policy: keep
 # helm install dcore-operator ./helm/distributed-core-operator

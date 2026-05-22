@@ -1,4 +1,4 @@
-{{- if .Values.features.consumerGroup | default false }}
+{{- if .Values.crds.features.consumerGroup | default false }}
 # ConsumerGroup CRD — only ship when R7 (sqs-equivalent) confirms it needs it.
 # Gate: features.consumerGroup=true (default: false).
 # Schema: spec.queueRef + spec.members[] + spec.partitionStrategy.

@@ -11,8 +11,8 @@ the eventual split of distributed-core into two packages:
 - [ ] `src/controlplane/` has been moved to the spin-off repo (hub#1672)
 - [ ] Downstream consumers (live-video-streaming, websocket-gateway, vnl-ads)
       have been updated to import from `dcore-control-plane` (hub#1673)
-- [ ] `helm/distributed-core-crds` passes `helm lint`, kubeconform, and the
-      `helm-kind-smoke` CI job on main
+- [ ] `helm/distributed-core-operator` (which includes embedded CRDs) passes
+      `helm lint`, kubeconform, and the `helm-kind-smoke` CI job on main
 - [ ] All controllers (WorkloadController, AlertRuleController,
       AnomalyRuleController, PolicyController, PolicyExecutionController,
       RunbookController, RunbookExecutionController, ScalingPolicyController)
@@ -63,17 +63,18 @@ git push origin vN.0.0
 
 ```sh
 # In dcore-control-plane repo (after spin-off repo is set up)
-# Package each chart
-helm package helm/distributed-core-crds -d dist/charts/
-helm package helm/distributed-core-operator -d dist/charts/
+# CRDs are embedded in the operator chart — only 3 charts to package
+helm package helm/distributed-core-operator  -d dist/charts/  # operator + CRDs
 helm package helm/distributed-core-dashboard -d dist/charts/
-helm package helm/distributed-core -d dist/charts/
+helm package helm/distributed-core-app       -d dist/charts/
 
 # Push to GHCR OCI registry (requires GITHUB_TOKEN with packages:write)
-helm push dist/charts/distributed-core-crds-*.tgz oci://ghcr.io/connorhoehn/charts
-helm push dist/charts/distributed-core-operator-*.tgz oci://ghcr.io/connorhoehn/charts
+helm push dist/charts/distributed-core-operator-*.tgz  oci://ghcr.io/connorhoehn/charts
 helm push dist/charts/distributed-core-dashboard-*.tgz oci://ghcr.io/connorhoehn/charts
-helm push dist/charts/distributed-core-*.tgz oci://ghcr.io/connorhoehn/charts
+helm push dist/charts/distributed-core-app-*.tgz       oci://ghcr.io/connorhoehn/charts
+
+# Or use the release script:
+./scripts/helm-release.sh --version 0.1.0
 
 # Tag the spin-off repo
 git tag v0.1.0 -m "Initial release of dcore-control-plane"
@@ -99,8 +100,8 @@ npm install dcore-control-plane@^0.1.0
 
 If a critical bug is found post-release:
 
-1. **Helm**: `helm rollback dcore-crds 1` reverts to the previous CRD revision.
-   CRDs are not deleted on rollback (`helm.sh/resource-policy: keep`).
+1. **Helm**: `helm rollback dcore-operator 1` reverts the operator to the previous
+   revision. CRDs are not deleted on rollback (`helm.sh/resource-policy: keep`).
 2. **npm**: Pin to `dcore-control-plane@0.0.x` (patch-compatible previous release).
 3. **distributed-core**: Pin to the previous semver range in consumers.
 

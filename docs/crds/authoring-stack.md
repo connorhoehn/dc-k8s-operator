@@ -47,13 +47,13 @@ way around.
 | `zod` | `^3.x` | Schema definition + runtime validation in operator and dashboard |
 | `zod-to-json-schema` | `^3.x` | Converts Zod schemas to OpenAPI v3 structural schema JSON |
 | `js-yaml` | `^4.x` | Serialises the generated JSON to YAML for CRD manifests |
-| `npm run crd-gen` | (custom script) | Orchestrates the above; writes to `helm/distributed-core-crds/templates/` |
+| `npm run crd-gen` | (custom script) | Orchestrates the above; writes to `helm/distributed-core-operator/templates/crds/` |
 
 ## File layout
 
 ```
 crds/distributed-core.dev/<kind>_types.ts   ← Zod schema (source of truth)
-helm/distributed-core-crds/templates/<kind>.yaml  ← generated CRD YAML
+helm/distributed-core-operator/templates/crds/<kind>.yaml  ← generated CRD YAML
 ```
 
 The `_types.ts` file exports:
@@ -71,7 +71,7 @@ crd-gen
   │     merge into CRD template (apiVersion, metadata, spec.versions[].schema)
   │     add printer columns, short names, scope from kindMeta
   │     add `helm.sh/resource-policy: keep` annotation
-  │     write to helm/distributed-core-crds/templates/<kind>.yaml
+  │     write to helm/distributed-core-operator/templates/crds/<kind>.yaml
   └── exit 0 (CI fails if files changed)
 ```
 
@@ -94,4 +94,4 @@ This avoids copy-paste drift across CRDs.
    `statusSchema`, and `kindMeta`.
 2. Run `npm run crd-gen` — the script picks up the new file automatically.
 3. Commit the generated YAML alongside the TS file.
-4. The new CRD is ready for `helm upgrade dcore-crds ./helm/distributed-core-crds`.
+4. The new CRD is ready for `helm upgrade dcore-operator ./helm/distributed-core-operator`.

@@ -49,12 +49,40 @@ health:
   port: 8081
 
 crds:
+  # install: when false, skip rendering all CRD templates. Use only when you
+  # are managing CRDs out-of-band (e.g. via a GitOps pipeline or ArgoCD).
   install: true
-  # waitForCrds: when true, adds an initContainer to the operator Deployment
-  # that polls until all distributed-core CRDs are registered. Ensures the
-  # operator never starts before the CRD API group is available, even when
-  # the CRD sub-chart and operator sub-chart are installed simultaneously.
+
+  # keep: matches the helm.sh/resource-policy: keep annotation on every CRD.
+  # When true, `helm uninstall` will NOT delete the CRDs (and all CR instances
+  # in the cluster will be preserved). Set false only if you explicitly want
+  # cascade-deletion on chart removal.
+  keep: true
+
+  # waitForCrds: adds an initContainer to the operator Deployment that polls
+  # until all distributed-core CRDs are registered. Ensures the operator never
+  # starts before the CRD API group is available.
   waitForCrds: true
+
+  # Feature-gated CRDs: only install when the corresponding feature is confirmed
+  # needed by a consumer.
+  features:
+    # consumerGroup: install ConsumerGroup CRD for SQS-style consumer groups.
+    consumerGroup: false
+
+  # conversionWebhook: scaffolding for a CRD version conversion webhook.
+  # Disabled by default — requires a running webhook handler + valid TLS cert.
+  conversionWebhook:
+    enabled: false
+    port: 9443
+    certManagerEnabled: false
+
+  # hooks: pre-install/pre-upgrade validation job.
+  hooks:
+    preUpgradeValidation:
+      enabled: true
+      image: "bitnami/kubectl:latest"
+      timeoutSeconds: 60
 
 # affinity: override the entire affinity block. When empty (default),
 # a soft pod anti-affinity across nodes is generated automatically.

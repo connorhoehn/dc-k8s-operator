@@ -3,8 +3,8 @@
 # helm-validate.sh — Re-render Helm charts and diff against golden files.
 #
 # Usage:
-#   ./scripts/helm-validate.sh      # validate all charts
-#   ./scripts/helm-validate.sh crds # validate just CRDs chart
+#   ./scripts/helm-validate.sh           # validate all charts
+#   ./scripts/helm-validate.sh operator  # validate just the operator chart
 #
 # Exit 0 if golden files match rendered output, exit 1 otherwise.
 
@@ -18,6 +18,7 @@ charts="${1:-all}"
 validate_chart() {
   local name=$1
   local chart_path=$2
+  local extra_args="${3:-}"
   local golden_file="$GOLDEN_DIR/${name}.yaml"
 
   if [[ ! -f "$golden_file" ]]; then
@@ -27,7 +28,8 @@ validate_chart() {
 
   echo "Validating $name chart..."
   local rendered
-  rendered=$(helm template "dcore-$name" "$chart_path" 2>&1) || {
+  # shellcheck disable=SC2086
+  rendered=$(helm template "dcore-$name" "$chart_path" $extra_args 2>&1) || {
     echo "❌ helm template failed for $chart_path"
     echo "$rendered"
     return 1
@@ -43,21 +45,22 @@ validate_chart() {
 
 case "$charts" in
   all)
-    validate_chart crds "$REPO_ROOT/helm/distributed-core-crds"
-    validate_chart dashboard "$REPO_ROOT/helm/distributed-core-dashboard"
-    validate_chart app "$REPO_ROOT/helm/distributed-core-app"
+    validate_chart operator  "$REPO_ROOT/helm/distributed-core-operator"
+    validate_chart dashboard "$REPO_ROOT/helm/distributed-core-dashboard" "--set auth.tokenSecret=dummy"
+    validate_chart app       "$REPO_ROOT/helm/distributed-core-app"
     ;;
-  crds)
-    validate_chart crds "$REPO_ROOT/helm/distributed-core-crds"
+  operator)
+    validate_chart operator "$REPO_ROOT/helm/distributed-core-operator"
     ;;
   dashboard)
-    validate_chart dashboard "$REPO_ROOT/helm/distributed-core-dashboard"
+    validate_chart dashboard "$REPO_ROOT/helm/distributed-core-dashboard" "--set auth.tokenSecret=dummy"
     ;;
   app)
     validate_chart app "$REPO_ROOT/helm/distributed-core-app"
     ;;
   *)
     echo "Unknown chart: $charts"
+    echo "Valid options: all | operator | dashboard | app"
     exit 1
     ;;
 esac

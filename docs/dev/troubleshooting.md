@@ -32,7 +32,7 @@ Common failures when running `./scripts/dev-up.sh` or `tilt up`.
 **Fix**:
 1. Apply CRDs manually:
    ```sh
-   helm upgrade --install dcore-crds helm/distributed-core-crds \
+   helm upgrade --install dcore-operator helm/distributed-core-operator \
      -n dcore-system --create-namespace
    ```
 2. Or run `tilt up` — the `crd-apply` Tilt resource applies them first.

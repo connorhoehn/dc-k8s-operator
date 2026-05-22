@@ -10,24 +10,19 @@ Kubernetes cluster (Colima, Docker Desktop, or kind).
 - A running Kubernetes cluster (Colima + `colima start --kubernetes` is the
   recommended local setup — see the Tiltfile for dev workflow)
 
-## 1. Install CRDs
+## 1. Install the operator (includes CRDs)
 
-CRDs must be installed before the operator or dashboard can start:
-
-```bash
-helm install dcore-crds ./helm/distributed-core-crds
-```
-
-Verify:
-
-```bash
-kubectl get crds | grep distributed-core.dev
-```
-
-## 2. Install the operator
+CRDs are embedded in the operator chart. A single install registers all CRDs
+and starts the operator:
 
 ```bash
 helm install dcore-operator ./helm/distributed-core-operator
+```
+
+Verify CRDs are registered:
+
+```bash
+kubectl get crds | grep distributed-core.dev
 ```
 
 Wait for the operator to become ready:
@@ -36,7 +31,10 @@ Wait for the operator to become ready:
 kubectl rollout status deployment/dcore-operator
 ```
 
-## 3. Install the dashboard
+> **CRD management out-of-band:** If you manage CRDs separately (GitOps /
+> ArgoCD), skip CRD installation with `--set crds.install=false`.
+
+## 2. Install the dashboard
 
 ```bash
 helm install dcore-dashboard ./helm/distributed-core-dashboard \
@@ -46,7 +44,7 @@ helm install dcore-dashboard ./helm/distributed-core-dashboard \
 > **Production note:** Use `--set auth.existingSecret=<secret-name>` instead
 > of an inline token. See [production-checklist.md](production-checklist.md).
 
-## 4. Open the dashboard
+## 3. Open the dashboard
 
 Port-forward the dashboard service to your local machine:
 
@@ -56,46 +54,25 @@ kubectl port-forward svc/dcore-dashboard 9000:9000
 
 Then open [http://localhost:9000](http://localhost:9000) in your browser.
 
-## 5. Log in
+## 4. Log in
 
-Use the token you set in step 3 (`change-me`). The dashboard authenticates
+Use the token you set in step 2 (`change-me`). The dashboard authenticates
 against the Kubernetes API using the pod's ServiceAccount token — no separate
 backend auth server is required.
-
-## Umbrella chart (one-liner)
-
-If you prefer a single release that manages CRDs, operator, and dashboard
-together:
-
-```bash
-helm install dcore ./helm/distributed-core \
-  --set dashboard.auth.tokenSecret=change-me
-```
-
-> The umbrella chart installs sub-charts in dependency order (crds → operator
-> → dashboard). You still need to upgrade the `dcore-crds` release separately
-> on version bumps — see [upgrade-guide.md](upgrade-guide.md).
 
 ## Uninstall
 
 ```bash
 helm uninstall dcore-dashboard dcore-operator
-# Delete CRDs separately (Helm does not remove CRDs on uninstall by default)
+# CRDs are annotated helm.sh/resource-policy: keep — Helm does NOT delete them.
+# To also remove CRDs (destroys all CR instances in the cluster):
 kubectl delete crds \
   alerts.distributed-core.dev \
   alertrules.distributed-core.dev \
-  anomalyrules.distributed-core.dev \
   applications.distributed-core.dev \
-  clustermembers.distributed-core.dev \
-  policies.distributed-core.dev \
-  policyexecutions.distributed-core.dev \
   resourceclaims.distributed-core.dev \
-  resourceclasses.distributed-core.dev \
-  runbooks.distributed-core.dev \
-  runbookexecutions.distributed-core.dev \
   scalingpolicies.distributed-core.dev \
   workloads.distributed-core.dev
-helm uninstall dcore-crds
 ```
 
 ## Tilt (dev inner loop)

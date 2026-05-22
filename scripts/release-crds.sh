@@ -17,7 +17,8 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
-CRD_TEMPLATES_DIR="$REPO_ROOT/helm/distributed-core-crds/templates"
+# CRDs are now embedded in the operator chart under templates/crds/.
+CRD_TEMPLATES_DIR="$REPO_ROOT/helm/distributed-core-operator/templates/crds"
 HANDOFF_DIR="$REPO_ROOT/docs/handoff"
 
 # ── parse args ────────────────────────────────────────────────────────────────
@@ -53,14 +54,14 @@ removed_files=()
 while IFS= read -r line; do
   status="${line:0:1}"
   file="${line:2}"
-  if [[ "$file" == helm/distributed-core-crds/templates/*.yaml ]]; then
+  if [[ "$file" == helm/distributed-core-operator/templates/crds/*.yaml ]]; then
     case "$status" in
       A) added_files+=("$file") ;;
       D) removed_files+=("$file") ;;
       M) changed_files+=("$file") ;;
     esac
   fi
-done < <(git -C "$REPO_ROOT" diff --name-status "${BASE_TAG}"..HEAD -- "helm/distributed-core-crds/templates/")
+done < <(git -C "$REPO_ROOT" diff --name-status "${BASE_TAG}"..HEAD -- "helm/distributed-core-operator/templates/crds/")
 
 total=$(( ${#added_files[@]} + ${#changed_files[@]} + ${#removed_files[@]} ))
 
@@ -122,7 +123,7 @@ $(printf '%b' "$crd_details")
 
 1. Update CRDs in cluster:
    \`\`\`sh
-   helm upgrade --install dcore-crds helm/distributed-core-crds \\
+   helm upgrade --install dcore-operator helm/distributed-core-operator \\
      -n dcore-system --create-namespace
    \`\`\`
 2. For each modified CRD, check if any field was renamed or removed and update consumers.

@@ -29,7 +29,7 @@ fi
 
 # Graceful skip when any required chart can't be rendered (e.g. missing dependencies).
 _REPO_ROOT_PROBE="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-for _chart in distributed-core-crds distributed-core-operator distributed-core-dashboard; do
+for _chart in distributed-core-operator distributed-core-dashboard; do
   _extra_args=""
   [[ "$_chart" == "distributed-core-dashboard" ]] && _extra_args="--set auth.tokenSecret=dummy"
   # shellcheck disable=SC2086
@@ -37,7 +37,7 @@ for _chart in distributed-core-crds distributed-core-operator distributed-core-d
        --values "$_REPO_ROOT_PROBE/helm/$_chart/values.yaml" \
        $_extra_args \
        >/dev/null 2>&1; then
-    echo "SKIP helm/kustomize parity check: helm template failed for $_chart (run helm dependency build or check chart)."
+    echo "SKIP helm/kustomize parity check: helm template failed for $_chart (check chart)."
     exit 0
   fi
 done
@@ -66,10 +66,7 @@ cleanup() { rm -rf "$HELM_TMPDIR" "$KUSTOMIZE_TMPDIR"; }
 trap cleanup EXIT
 
 log "Rendering helm templates ..."
-helm template dcore-crds "$REPO_ROOT/helm/distributed-core-crds" \
-  --values "$REPO_ROOT/helm/distributed-core-crds/values.yaml" \
-  2>/dev/null > "$HELM_TMPDIR/crds.yaml"
-
+# Operator chart now includes embedded CRDs (distributed-core-crds was merged in).
 helm template dcore-operator "$REPO_ROOT/helm/distributed-core-operator" \
   --values "$REPO_ROOT/helm/distributed-core-operator/values.yaml" \
   2>/dev/null > "$HELM_TMPDIR/operator.yaml"
@@ -81,7 +78,7 @@ helm template dcore-dashboard "$REPO_ROOT/helm/distributed-core-dashboard" \
   2>/dev/null > "$HELM_TMPDIR/dashboard.yaml"
 
 # Concatenate all helm output
-cat "$HELM_TMPDIR/crds.yaml" "$HELM_TMPDIR/operator.yaml" "$HELM_TMPDIR/dashboard.yaml" \
+cat "$HELM_TMPDIR/operator.yaml" "$HELM_TMPDIR/dashboard.yaml" \
   > "$HELM_TMPDIR/all.yaml"
 
 log "Rendering kustomize base ..."

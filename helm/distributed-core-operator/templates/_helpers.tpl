@@ -61,3 +61,26 @@ ServiceAccount name — uses .Values.serviceAccount.name if set, else fullname.
 {{- default "default" .Values.serviceAccount.name }}
 {{- end }}
 {{- end }}
+
+{{/*
+─── CRD helpers (merged from distributed-core-crds) ────────────────────────────
+These aliases allow the CRD templates to reference their original helper names
+without modification after being inlined into the operator chart.
+*/}}
+{{- define "distributed-core-crds.name" -}}
+{{- include "distributed-core-operator.name" . }}-crds
+{{- end }}
+
+{{/*
+CRD common labels — inherits the operator label set plus a crds component tag.
+*/}}
+{{- define "distributed-core-crds.labels" -}}
+helm.sh/chart: {{ include "distributed-core-operator.chart" . }}
+app.kubernetes.io/name: {{ include "distributed-core-crds.name" . }}
+app.kubernetes.io/instance: {{ .Release.Name }}
+app.kubernetes.io/managed-by: {{ .Release.Service }}
+app.kubernetes.io/component: crds
+{{- if .Chart.AppVersion }}
+app.kubernetes.io/version: {{ .Chart.AppVersion | quote }}
+{{- end }}
+{{- end }}
