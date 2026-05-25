@@ -86,6 +86,7 @@ describe('NodeKeySecretManager', () => {
     const throwingApplier: ObjectApplier = {
       get: async () => { throw new Error('connection refused'); },
       apply: applier.apply.bind(applier),
+      applyStatus: applier.applyStatus.bind(applier),
       delete: applier.delete.bind(applier),
     };
     const throwingManager = new NodeKeySecretManager({ applier: throwingApplier });

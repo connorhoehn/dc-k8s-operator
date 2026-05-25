@@ -47,9 +47,19 @@ export interface KubeInformerHandle {
 }
 
 /**
- * Attach a watch for `kind` to `controller`. Pass `scope: 'cluster'` for
- * cluster-scoped CRDs (Application, ClusterMember, ResourceClass) — passing
- * a namespace for a cluster-scoped resource yields a 404 from the API.
+ * Attach a watch for `kind` to `controller`.
+ *
+ * Scope semantics:
+ *   - `scope: 'cluster'` (default for cluster-scoped CRDs like Application,
+ *     ClusterMember, ResourceClass) — uses the cluster-scoped list URL.
+ *   - `scope: 'namespaced'` with a non-empty `namespace` — watches only that
+ *     namespace.
+ *   - `scope: 'namespaced'` with `namespace === ''` (or `'*'`) — watches all
+ *     namespaces by using the cluster-scoped list URL. The K8s API treats this
+ *     as a cluster-wide watch of the namespaced resource; informer events
+ *     carry `metadata.namespace` so the controller routes correctly.
+ *     Requires ClusterRole RBAC for the resource.
+ *
  * Pass `createInformer` in tests to inject a fake informer.
  * Pass `apiVersion` (e.g. "platform.connorhoehn.dev/v1alpha1") to watch a
  * different API group; defaults to "distributed-core.dev/v1alpha1".
@@ -68,7 +78,11 @@ export function wireInformer(
     : { group: DCORE_GROUP, version: DCORE_VERSION };
 
   const plural = kindToPlural(kind);
-  const path = scope === 'cluster'
+  // Cluster-wide watch of namespaced resources: empty/'*' namespace string
+  // means "watch all namespaces". Use the cluster-scoped list URL so the
+  // K8s API treats it as cluster-wide.
+  const allNamespaces = scope === 'namespaced' && (namespace === '' || namespace === '*');
+  const path = scope === 'cluster' || allNamespaces
     ? `/apis/${group}/${version}/${plural}`
     : `/apis/${group}/${version}/namespaces/${namespace}/${plural}`;
 
@@ -78,7 +92,7 @@ export function wireInformer(
   } else {
     const api = kc.makeApiClient(CustomObjectsApi);
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const listFn = (): any => scope === 'cluster'
+    const listFn = (): any => (scope === 'cluster' || allNamespaces)
       ? api.listClusterCustomObject(group, version, plural)
       : api.listNamespacedCustomObject(group, version, namespace, plural);
     // eslint-disable-next-line @typescript-eslint/no-explicit-any

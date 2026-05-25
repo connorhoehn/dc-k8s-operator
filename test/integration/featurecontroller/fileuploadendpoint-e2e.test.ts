@@ -156,30 +156,34 @@ const HAS_KIND = process.env['KUBECONFIG'] ?? process.env['CI_HAS_KIND'];
     // ── ObjectApplier: patches CR status via kubectl patch --subresource=status
 
     function makeStatusApplier(): ObjectApplier {
+      const recordAndMaybePatchStatus = async (obj: K8sObject): Promise<void> => {
+        appliedObjects.push(obj);
+        const typed = obj as unknown as {
+          metadata: { name: string };
+          status?: unknown;
+          kind?: string;
+        };
+        if (!typed.status || typed.kind !== 'FileUploadEndpoint') return;
+        const r = kctlRaw(
+          [
+            'patch',
+            'fileuploadendpoint',
+            typed.metadata.name,
+            '--subresource=status',
+            '--type=merge',
+            `--patch=${JSON.stringify({ status: typed.status })}`,
+          ],
+          [`-n=${TEST_NAMESPACE}`],
+        );
+        if (r.status !== 0) {
+          process.stderr.write(`[e2e] status patch failed (non-fatal): ${r.stderr}\n`);
+        }
+      };
       return {
         async apply(obj: K8sObject): Promise<void> {
           appliedObjects.push(obj);
-          const typed = obj as unknown as {
-            metadata: { name: string };
-            status?: unknown;
-            kind?: string;
-          };
-          if (!typed.status || typed.kind !== 'FileUploadEndpoint') return;
-          const r = kctlRaw(
-            [
-              'patch',
-              'fileuploadendpoint',
-              typed.metadata.name,
-              '--subresource=status',
-              '--type=merge',
-              `--patch=${JSON.stringify({ status: typed.status })}`,
-            ],
-            [`-n=${TEST_NAMESPACE}`],
-          );
-          if (r.status !== 0) {
-            process.stderr.write(`[e2e] status patch failed (non-fatal): ${r.stderr}\n`);
-          }
         },
+        applyStatus: recordAndMaybePatchStatus,
         async delete(): Promise<void> { /* not exercised in these tests */ },
         async get(): Promise<K8sObject | null> { return null; },
       };

@@ -203,6 +203,16 @@ export interface K8sObject {
  */
 export interface ObjectApplier {
   apply(obj: K8sObject): Promise<void>;
+  /**
+   * Patch the object's `/status` subresource. Required because the K8s API
+   * server silently strips the `status` field from non-status-subresource
+   * patches (so `apply()` cannot update `.status` even if it includes one).
+   *
+   * Implementations should target `patchNamespacedCustomObjectStatus` (or the
+   * cluster-scoped equivalent) and accept a body containing
+   * `{ apiVersion, kind, metadata: { name, namespace }, status }`.
+   */
+  applyStatus(obj: K8sObject): Promise<void>;
   delete(apiVersion: string, kind: string, namespace: string, name: string): Promise<void>;
   get(apiVersion: string, kind: string, namespace: string, name: string): Promise<K8sObject | null>;
 }

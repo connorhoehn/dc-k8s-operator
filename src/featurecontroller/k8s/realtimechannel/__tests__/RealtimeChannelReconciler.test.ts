@@ -186,6 +186,49 @@ describe('RealtimeChannelReconciler', () => {
     );
   });
 
+  // ── Bug #9 fix: publish path observability ────────────────────────────────
+  //
+  // Before: in real cluster, ~500 reconciles ran but ZERO Redis publishes
+  // landed. The reconciler had no logging at the publish call site, making
+  // triage impossible. This regression test ensures that on a successful
+  // happy-path reconcile, cp.publish IS invoked exactly once with the right
+  // manifest — and would catch any future refactor that drops/no-ops the
+  // publish call.
+
+  test('publish path: cp.publish called exactly once per reconcile, with full manifest', async () => {
+    const cr = makeCR();
+    await reconciler.reconcile(cr);
+
+    expect(cp.publish).toHaveBeenCalledTimes(1);
+    const [topic, manifest] = (cp.publish as ReturnType<typeof jest.fn>).mock.calls[0] as [string, Record<string, unknown>];
+    expect(topic).toBe('feature.realtime-channel.my-app.chat-general');
+    expect(manifest.kind).toBe('RealtimeChannel');
+    expect(manifest.schemaFingerprint).toBe('fp-abc123');
+    expect((manifest.spec as { channelName: string }).channelName).toBe('chat:general');
+  });
+
+  // ── Bug #7 fix: status updates target /status subresource via applyStatus ─
+  //
+  // Before: patchStatus called `applier.apply({ ..., status })`, which routes
+  // to patchNamespacedCustomObject — the K8s API silently strips `status`
+  // from non-status patches. Now patchStatus must call `applier.applyStatus`.
+
+  test('status updates call applier.applyStatus (not applier.apply) on the happy path', async () => {
+    const applyStatusSpy = jest.spyOn(applier, 'applyStatus');
+    const applySpy = jest.spyOn(applier, 'apply');
+
+    await reconciler.reconcile(makeCR());
+
+    // applyStatus must be called for each status transition (Provisioning + Ready).
+    expect(applyStatusSpy).toHaveBeenCalled();
+    const statusCalls = applyStatusSpy.mock.calls.length;
+    expect(statusCalls).toBeGreaterThanOrEqual(2);
+
+    // applier.apply must NOT be called for status patches (only finalizer-add path
+    // uses apply, and the test CR already has the finalizer, so apply should be 0).
+    expect(applySpy).not.toHaveBeenCalled();
+  });
+
   // ── Bundle not found ───────────────────────────────────────────────────────
 
   test('bundle not found (404): status Failed, BundleNotFound condition', async () => {

@@ -15,6 +15,7 @@ function makeApplier(): ObjectApplier & { applied: K8sObject[]; deleted: string[
     applied,
     deleted,
     async apply(obj: K8sObject) { applied.push(obj); },
+    async applyStatus(obj: K8sObject) { applied.push(obj); },
     async delete(apiVersion: string, kind: string, namespace: string, name: string) {
       deleted.push(`${apiVersion}/${kind}/${namespace}/${name}`);
     },
@@ -171,6 +172,7 @@ describe('WorkloadReconciler', () => {
     test('requeues after 10s when applier throws', async () => {
       const failingApplier: ObjectApplier = {
         async apply() { throw new Error('API unavailable'); },
+        async applyStatus() { throw new Error('API unavailable'); },
         async delete() { /* no-op */ },
         async get() { return null; },
       };
@@ -184,6 +186,7 @@ describe('WorkloadReconciler', () => {
     test('String(err) branch: uses String(err) when a non-Error is thrown (line 77 false branch)', async () => {
       const nonErrorApplier: ObjectApplier = {
         async apply() { throw 'plain string throw' as unknown as Error; },
+        async applyStatus() { throw 'plain string throw' as unknown as Error; },
         async delete() { /* no-op */ },
         async get() { return null; },
       };

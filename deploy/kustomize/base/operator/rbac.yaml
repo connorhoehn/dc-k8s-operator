@@ -34,6 +34,39 @@ rules:
   - apiGroups: ["apiextensions.k8s.io"]
     resources: ["customresourcedefinitions"]
     verbs: ["get", "list", "watch"]
+  # ── Feature CRDs — platform.connorhoehn.dev/v1alpha1 ──────────────────────
+  # Mirror of helm/distributed-core-operator/templates/clusterrole.yaml;
+  # keep in sync (check:helm-kustomize-parity covers only resource counts).
+  - apiGroups: ["platform.connorhoehn.dev"]
+    resources:
+      - realtimechannels
+      - chatrooms
+      - presencegroups
+      - collaborativedocuments
+      - agenticpipelines
+      - videohangouts
+      - fileuploadendpoints
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+  - apiGroups: ["platform.connorhoehn.dev"]
+    resources:
+      - realtimechannels/status
+      - chatrooms/status
+      - presencegroups/status
+      - collaborativedocuments/status
+      - agenticpipelines/status
+      - videohangouts/status
+      - fileuploadendpoints/status
+    verbs: ["get", "patch", "update"]
+  - apiGroups: ["platform.connorhoehn.dev"]
+    resources:
+      - realtimechannels/finalizers
+      - chatrooms/finalizers
+      - presencegroups/finalizers
+      - collaborativedocuments/finalizers
+      - agenticpipelines/finalizers
+      - videohangouts/finalizers
+      - fileuploadendpoints/finalizers
+    verbs: ["update", "patch"]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding

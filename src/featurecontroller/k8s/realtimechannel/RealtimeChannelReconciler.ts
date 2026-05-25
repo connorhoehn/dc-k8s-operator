@@ -54,6 +54,13 @@ function makeCondition(
   return { type, status, reason, message, lastTransitionTime: now() };
 }
 
+/** Structured JSON log line; safe to call from anywhere in the reconciler. */
+function log(level: 'info' | 'warn' | 'error', msg: string, ctx: Record<string, unknown> = {}): void {
+  // Silence in unit tests to keep test output clean; production logs always emit.
+  if (process.env.NODE_ENV === 'test' || process.env.JEST_WORKER_ID !== undefined) return;
+  console.log(JSON.stringify({ level, controller: 'realtime-channel', msg, ...ctx }));
+}
+
 export class RealtimeChannelReconciler {
   private readonly applier: ObjectApplier;
   private readonly bundleResolver: BundleResolver;
@@ -129,6 +136,7 @@ export class RealtimeChannelReconciler {
 
   private async normalReconcile(cr: RealtimeChannelCR): Promise<void> {
     const { name, namespace, generation } = cr.metadata;
+    log('info', 'normalReconcile entered', { namespace, name, generation });
 
     // Mark Provisioning immediately.
     await this.patchStatus(cr, {
@@ -211,10 +219,13 @@ export class RealtimeChannelReconciler {
       schemaFingerprint,
     };
 
+    log('info', 'publishing to control-plane', { namespace, name, topic: cpKey, schemaFingerprint });
     try {
       await this.cp.publish(cpKey, manifest);
+      log('info', 'publish completed', { namespace, name, topic: cpKey });
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
+      log('error', 'publish failed', { namespace, name, topic: cpKey, err: msg });
       // Degraded — infra is ready but control-plane publish failed. Retry.
       await this.patchStatus(cr, {
         phase: 'Failed',
@@ -237,6 +248,7 @@ export class RealtimeChannelReconciler {
     }
 
     // Step 5: All done — mark Ready.
+    log('info', 'reconcile complete', { namespace, name, phase: 'Ready', tableName });
     await this.patchStatus(cr, {
       phase: 'Ready',
       observedGeneration: generation,
@@ -262,14 +274,26 @@ export class RealtimeChannelReconciler {
     status: RealtimeChannelStatus,
   ): Promise<void> {
     try {
-      await this.applier.apply({
+      // Must target the /status subresource — the K8s API server silently
+      // strips `status` from non-status patches, leaving `.status` empty.
+      await this.applier.applyStatus({
         apiVersion: API_VERSION,
         kind: KIND,
         metadata: { name: cr.metadata.name, namespace: cr.metadata.namespace },
         status,
       });
-    } catch {
-      // Best-effort; reconcile loop will retry.
+    } catch (err) {
+      // Best-effort; reconcile loop will retry. Don't swallow silently —
+      // a persistent failure here means `.status` is never populated.
+      const msg = err instanceof Error ? err.message : String(err);
+      console.warn(JSON.stringify({
+        level: 'warn',
+        controller: 'realtime-channel',
+        msg: 'patchStatus failed',
+        namespace: cr.metadata.namespace,
+        name: cr.metadata.name,
+        err: msg,
+      }));
     }
   }
 }

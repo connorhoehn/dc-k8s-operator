@@ -98,6 +98,86 @@ describe('wireInformer', () => {
     expect(f.stopped).toBe(true);
   });
 
+  // ── Bug #4 fix: cluster-wide watch of namespaced resources ─────────────────
+  // Before the fix, feature CRD informers were scoped to `OPERATOR_NAMESPACE`,
+  // so CRs in any other namespace were silently ignored. wireInformer now
+  // treats `namespace === ''` (or `'*'`) as "watch all namespaces" and uses
+  // the cluster-scoped list URL. Verify the URL is built correctly and that
+  // events still route by `metadata.namespace`.
+
+  test("cluster-wide watch: empty namespace uses cluster-scoped path '/apis/<g>/<v>/<plural>'", () => {
+    const seenPaths: string[] = [];
+    const applier = new InMemoryObjectApplier();
+    const ctrl2 = new SpyController({
+      name: 'rtc', applier,
+      apiVersion: 'platform.connorhoehn.dev/v1alpha1', kind: 'RealtimeChannel',
+    });
+    const creator: InformerCreator = (path: string) => {
+      seenPaths.push(path);
+      return new FakeInformer();
+    };
+    const kc = new KubeConfig();
+    wireInformer(kc, ctrl2, 'RealtimeChannel', '', creator, 'namespaced',
+      'platform.connorhoehn.dev/v1alpha1');
+    expect(seenPaths[0]).toBe('/apis/platform.connorhoehn.dev/v1alpha1/realtimechannels');
+  });
+
+  test("cluster-wide watch: '*' namespace also uses cluster-scoped path", () => {
+    const seenPaths: string[] = [];
+    const applier = new InMemoryObjectApplier();
+    const ctrl2 = new SpyController({
+      name: 'rtc', applier,
+      apiVersion: 'platform.connorhoehn.dev/v1alpha1', kind: 'RealtimeChannel',
+    });
+    const creator: InformerCreator = (path: string) => {
+      seenPaths.push(path);
+      return new FakeInformer();
+    };
+    const kc = new KubeConfig();
+    wireInformer(kc, ctrl2, 'RealtimeChannel', '*', creator, 'namespaced',
+      'platform.connorhoehn.dev/v1alpha1');
+    expect(seenPaths[0]).toBe('/apis/platform.connorhoehn.dev/v1alpha1/realtimechannels');
+  });
+
+  test('cluster-wide watch: events from any namespace route to controller.enqueue with their own namespace', () => {
+    const applier = new InMemoryObjectApplier();
+    const ctrl2 = new SpyController({
+      name: 'rtc', applier,
+      apiVersion: 'platform.connorhoehn.dev/v1alpha1', kind: 'RealtimeChannel',
+    });
+    const fake2 = new FakeInformer();
+    const creator: InformerCreator = () => fake2;
+    const kc = new KubeConfig();
+    wireInformer(kc, ctrl2, 'RealtimeChannel', '', creator, 'namespaced',
+      'platform.connorhoehn.dev/v1alpha1');
+
+    // Two CRs from two DIFFERENT namespaces — both must enqueue with their own namespace.
+    fake2.fire('add', { metadata: { namespace: 'team-a', name: 'chat-room' } });
+    fake2.fire('add', { metadata: { namespace: 'team-b', name: 'chat-room' } });
+
+    expect(ctrl2.enqueued).toEqual([
+      { namespace: 'team-a', name: 'chat-room' },
+      { namespace: 'team-b', name: 'chat-room' },
+    ]);
+  });
+
+  test("namespaced watch with explicit namespace uses '/apis/<g>/<v>/namespaces/<ns>/<plural>'", () => {
+    const seenPaths: string[] = [];
+    const applier = new InMemoryObjectApplier();
+    const ctrl2 = new SpyController({
+      name: 'rtc', applier,
+      apiVersion: 'platform.connorhoehn.dev/v1alpha1', kind: 'RealtimeChannel',
+    });
+    const creator: InformerCreator = (path: string) => {
+      seenPaths.push(path);
+      return new FakeInformer();
+    };
+    const kc = new KubeConfig();
+    wireInformer(kc, ctrl2, 'RealtimeChannel', 'my-app-ns', creator, 'namespaced',
+      'platform.connorhoehn.dev/v1alpha1');
+    expect(seenPaths[0]).toBe('/apis/platform.connorhoehn.dev/v1alpha1/namespaces/my-app-ns/realtimechannels');
+  });
+
   test('production path (no createInformer) returns a handle with start/stop', () => {
     // Covers KubeInformer.ts lines 61-65: the else-branch that calls kc.makeApiClient()
     // and makeInformer(). A minimal kubeconfig is loaded so makeApiClient() succeeds.

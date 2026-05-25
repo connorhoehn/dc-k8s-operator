@@ -203,7 +203,23 @@ export class ControlPlaneClient {
     try {
       await this.channel.publish(key, manifest);
     } catch (channelErr) {
+      const errMsg = channelErr instanceof Error ? channelErr.message : String(channelErr);
       if (this.fallbackToConfigMap && this.applier && this.namespace) {
+        // Don't swallow silently — operators with fallbackToConfigMap=true used to
+        // hide Redis publish failures, leaving the runtime tier without updates
+        // (gateway never received CRD config). Log at WARN so the failure is
+        // visible in operator logs; then write the ConfigMap as a fallback.
+        // eslint-disable-next-line no-console
+        console.warn(JSON.stringify({
+          level: 'warn',
+          component: 'control-plane-client',
+          msg: 'channel.publish failed; falling back to ConfigMap',
+          key,
+          kind: manifest.kind,
+          namespace: manifest.namespace,
+          name: manifest.name,
+          err: errMsg,
+        }));
         await writeConfigMap(this.applier, this.namespace, key, manifest);
         return;
       }

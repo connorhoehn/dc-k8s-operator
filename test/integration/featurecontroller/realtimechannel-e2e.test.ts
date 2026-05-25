@@ -143,29 +143,33 @@ const HAS_KIND = process.env['KUBECONFIG'] ?? process.env['CI_HAS_KIND'];
     // ── ObjectApplier: patches CR status via kubectl patch --subresource=status
 
     function makeStatusApplier(): ObjectApplier {
+      const patchStatusViaKubectl = async (obj: K8sObject): Promise<void> => {
+        const typed = obj as unknown as {
+          metadata: { name: string };
+          status?: unknown;
+        };
+        if (!typed.status) return;
+        const r = kctlRaw(
+          [
+            'patch',
+            'realtimechannel',
+            typed.metadata.name,
+            '--subresource=status',
+            '--type=merge',
+            `--patch=${JSON.stringify({ status: typed.status })}`,
+          ],
+          [`-n=${TEST_NAMESPACE}`],
+        );
+        if (r.status !== 0) {
+          // Non-fatal: reconciler's patchStatus already has a try/catch.
+          process.stderr.write(`[e2e] status patch failed (non-fatal): ${r.stderr}\n`);
+        }
+      };
       return {
-        async apply(obj: K8sObject): Promise<void> {
-          const typed = obj as unknown as {
-            metadata: { name: string };
-            status?: unknown;
-          };
-          if (!typed.status) return;
-          const r = kctlRaw(
-            [
-              'patch',
-              'realtimechannel',
-              typed.metadata.name,
-              '--subresource=status',
-              '--type=merge',
-              `--patch=${JSON.stringify({ status: typed.status })}`,
-            ],
-            [`-n=${TEST_NAMESPACE}`],
-          );
-          if (r.status !== 0) {
-            // Non-fatal: reconciler's patchStatus already has a try/catch.
-            process.stderr.write(`[e2e] status patch failed (non-fatal): ${r.stderr}\n`);
-          }
-        },
+        // Finalizer-add / metadata writes go through `apply`; e2e tests don't
+        // exercise that path, so the no-op is fine here.
+        async apply(): Promise<void> { /* no-op */ },
+        applyStatus: patchStatusViaKubectl,
         async delete(): Promise<void> { /* status applier never deletes */ },
         async get(): Promise<K8sObject | null> { return null; },
       };

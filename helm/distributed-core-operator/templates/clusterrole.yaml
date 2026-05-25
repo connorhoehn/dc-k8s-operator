@@ -52,31 +52,49 @@ rules:
     resources: ["customresourcedefinitions"]
     verbs: ["get", "list", "watch"]
   # Feature CRDs — platform.connorhoehn.dev/v1alpha1
-  # realtimechannels: full CRUD needed — ChatRoom + PresenceGroup create child RealtimeChannel CRs.
+  # All 7 feature CRDs need full CRUD on the main resource:
+  #   - get/list/watch — informer-driven reconciliation (cluster-wide watch
+  #     when WATCH_NAMESPACES is unset or '*' — needs ClusterRole, not Role).
+  #   - create/update/patch — server-side apply for finalizer add/remove and
+  #     parent-child relationships (ChatRoom/PresenceGroup may create child
+  #     RealtimeChannel CRs).
+  #   - delete — finalizer cleanup path.
   - apiGroups: ["platform.connorhoehn.dev"]
     resources:
       - realtimechannels
-    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
-  # Parent CRDs: no child-create authority needed, status patch only.
-  - apiGroups: ["platform.connorhoehn.dev"]
-    resources:
       - chatrooms
       - presencegroups
       - collaborativedocuments
       - agenticpipelines
       - videohangouts
       - fileuploadendpoints
-    verbs: ["get", "list", "watch", "patch", "update"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+  # /status subresources — reconcilers patch CR.status via
+  # patchNamespacedCustomObjectStatus (the K8s API strips status from
+  # non-subresource patches, see KubeObjectApplier.applyStatus).
   - apiGroups: ["platform.connorhoehn.dev"]
     resources:
       - realtimechannels/status
       - chatrooms/status
-      - collaborativedocuments/status
       - presencegroups/status
+      - collaborativedocuments/status
       - agenticpipelines/status
       - videohangouts/status
       - fileuploadendpoints/status
-    verbs: ["patch", "update"]
+    verbs: ["get", "patch", "update"]
+  # /finalizers subresources — the operator's finalizer-management code path
+  # writes metadata.finalizers via SSA, which requires update permission on
+  # the /finalizers subresource as of K8s 1.19+.
+  - apiGroups: ["platform.connorhoehn.dev"]
+    resources:
+      - realtimechannels/finalizers
+      - chatrooms/finalizers
+      - presencegroups/finalizers
+      - collaborativedocuments/finalizers
+      - agenticpipelines/finalizers
+      - videohangouts/finalizers
+      - fileuploadendpoints/finalizers
+    verbs: ["update", "patch"]
   # ConfigMap writes for Phase 1 ControlPlaneClient (replaced by DC ControlPlaneChannel in Phase 3)
   - apiGroups: [""]
     resources: ["configmaps"]

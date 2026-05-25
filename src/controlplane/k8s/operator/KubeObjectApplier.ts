@@ -56,6 +56,33 @@ export class KubeObjectApplier implements ObjectApplier {
     }
   }
 
+  /**
+   * Patch the object's `/status` subresource via
+   * `patchNamespacedCustomObjectStatus`. The K8s API server silently strips
+   * `status` from non-status-subresource patches, so the reconciler must use
+   * this method for status updates.
+   *
+   * Uses `application/merge-patch+json` (not SSA): the status subresource
+   * historically doesn't support SSA on all cluster versions, and merge-patch
+   * has cleaner semantics for partial status updates.
+   */
+  async applyStatus(obj: K8sObject): Promise<void> {
+    const { group, version } = parseApiVersion(obj.apiVersion);
+    const plural = kindToPlural(obj.kind);
+    const ns = obj.metadata.namespace;
+    const name = obj.metadata.name;
+    const status = (obj as K8sObject & { status?: unknown }).status;
+
+    // K8s requires a body when patching status; send `{ status }` as merge-patch.
+    const body = { status };
+
+    await this.api.patchNamespacedCustomObjectStatus(
+      group, version, ns, plural, name, body,
+      undefined, undefined, undefined,
+      { headers: { 'Content-Type': 'application/merge-patch+json' } },
+    );
+  }
+
   async get(apiVersion: string, kind: string, namespace: string, name: string): Promise<K8sObject | null> {
     const { group, version } = parseApiVersion(apiVersion);
     const plural = kindToPlural(kind);

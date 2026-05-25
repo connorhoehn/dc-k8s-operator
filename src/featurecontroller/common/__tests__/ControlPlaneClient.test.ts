@@ -145,6 +145,77 @@ describe('ControlPlaneClient', () => {
     expect(configMap.metadata?.name).toBe('cp-realtimechannel-my-app-chat-general');
   });
 
+  // Bug #9 fix: silent ConfigMap fallback hid Redis publish failures, so the
+  // runtime tier (gateway) never received CRD config. Verify the fallback
+  // now logs at WARN with the original error message so operators can see
+  // the underlying Redis failure in their logs.
+  test('publish() logs a WARN to stderr when falling back to ConfigMap', async () => {
+    mockChannelPublish.mockRejectedValue(new Error('Redis unreachable'));
+    const applier = makeApplier();
+    const client = new ControlPlaneClient({
+      redisUrl: 'redis://localhost:6379',
+      localNodeId: 'operator-test',
+      fallbackToConfigMap: true,
+      applier: applier as unknown as ObjectApplier,
+      namespace: 'distributed-core',
+    });
+    const warnSpy = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+
+    try {
+      await client.publish('feature.realtime-channel.my-app.chat-general', makeManifest());
+
+      expect(warnSpy).toHaveBeenCalledTimes(1);
+      const logLine = warnSpy.mock.calls[0]?.[0] as string;
+      const parsed = JSON.parse(logLine) as Record<string, unknown>;
+      expect(parsed.level).toBe('warn');
+      expect(parsed.component).toBe('control-plane-client');
+      expect(parsed.msg).toContain('falling back to ConfigMap');
+      expect(parsed.err).toContain('Redis unreachable');
+      expect(parsed.key).toBe('feature.realtime-channel.my-app.chat-general');
+    } finally {
+      warnSpy.mockRestore();
+    }
+  });
+
+  // Bug #9 fix: when fallbackToConfigMap=false (production-ready setup),
+  // a Redis publish failure should rethrow loudly so the reconciler observes
+  // the error, marks the CR as Failed, and surfaces a Ready=False condition.
+  test('publish() rethrows when fallbackToConfigMap=false (no silent swallow)', async () => {
+    mockChannelPublish.mockRejectedValue(new Error('Redis unreachable'));
+    const client = new ControlPlaneClient({
+      redisUrl: 'redis://localhost:6379',
+      localNodeId: 'operator-test',
+      fallbackToConfigMap: false,
+    });
+
+    await expect(
+      client.publish('feature.realtime-channel.my-app.chat-general', makeManifest()),
+    ).rejects.toThrow('Redis unreachable');
+  });
+
+  // Bug #9 visibility: when channel.publish succeeds, NO warn log is emitted
+  // (avoid noise on the happy path).
+  test('publish() does NOT log on success', async () => {
+    const applier = makeApplier();
+    const client = new ControlPlaneClient({
+      redisUrl: 'redis://localhost:6379',
+      localNodeId: 'operator-test',
+      fallbackToConfigMap: true,
+      applier: applier as unknown as ObjectApplier,
+      namespace: 'distributed-core',
+    });
+    const warnSpy = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+
+    try {
+      await client.publish('feature.realtime-channel.my-app.chat-general', makeManifest());
+      expect(warnSpy).not.toHaveBeenCalled();
+      expect(applier.apply).not.toHaveBeenCalled();
+      expect(mockChannelPublish).toHaveBeenCalledTimes(1);
+    } finally {
+      warnSpy.mockRestore();
+    }
+  });
+
   // ── unpublish() ───────────────────────────────────────────────────────────
 
   test('unpublish() publishes a deletion manifest via channel', async () => {

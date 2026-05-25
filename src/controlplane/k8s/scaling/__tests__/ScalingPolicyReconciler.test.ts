@@ -25,6 +25,7 @@ function makeApplier() {
   const applied: unknown[] = [];
   return {
     apply: async (obj: unknown) => { applied.push(obj); },
+    applyStatus: async (obj: unknown) => { applied.push(obj); },
     delete: async () => {},
     get: async () => null,
     applied,
@@ -105,6 +106,7 @@ describe('ScalingPolicyReconciler', () => {
     const failingApplier = {
       applied: [] as unknown[],
       apply: async () => { throw new Error('api server error'); },
+      applyStatus: async () => { throw new Error('api server error'); },
       delete: async () => {},
       get: async () => null,
     };

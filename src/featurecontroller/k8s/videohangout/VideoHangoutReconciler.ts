@@ -362,14 +362,23 @@ export class VideoHangoutReconciler {
     status: VideoHangoutStatus,
   ): Promise<void> {
     try {
-      await this.applier.apply({
+      // Must target /status subresource — see KubeObjectApplier.applyStatus.
+      await this.applier.applyStatus({
         apiVersion: API_VERSION,
         kind: KIND,
         metadata: { name: cr.metadata.name, namespace: cr.metadata.namespace },
         status,
       });
-    } catch {
-      // Best-effort; reconcile loop will retry.
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      console.warn(JSON.stringify({
+        level: 'warn',
+        controller: 'video-hangout',
+        msg: 'patchStatus failed',
+        namespace: cr.metadata.namespace,
+        name: cr.metadata.name,
+        err: msg,
+      }));
     }
   }
 }

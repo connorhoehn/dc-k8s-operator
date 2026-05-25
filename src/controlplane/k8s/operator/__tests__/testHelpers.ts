@@ -80,6 +80,24 @@ export class InMemoryObjectApplier implements ObjectApplier {
     }
   }
 
+  /**
+   * Simulates `patchNamespacedCustomObjectStatus`. Records the call in
+   * `applied` so existing tests that read `applier.applied` for status patches
+   * keep working, and merges the incoming `status` into the stored object so
+   * `get()` reflects the new status.
+   */
+  async applyStatus(obj: K8sObject): Promise<void> {
+    this.applied.push(obj);
+    const key = `${obj.apiVersion}/${obj.kind}/${obj.metadata.namespace ?? ''}/${obj.metadata.name}`;
+    const existing = this.store.get(key) as (K8sObject & { status?: unknown }) | undefined;
+    const incoming = obj as K8sObject & { status?: unknown };
+    if (existing) {
+      this.store.set(key, { ...existing, status: incoming.status });
+    } else {
+      this.store.set(key, obj);
+    }
+  }
+
   async delete(apiVersion: string, kind: string, namespace: string, name: string): Promise<void> {
     this.deleted.push({ apiVersion, kind, namespace, name });
     const key = `${apiVersion}/${kind}/${namespace}/${name}`;

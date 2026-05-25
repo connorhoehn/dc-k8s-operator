@@ -38,14 +38,15 @@ jest.mock('distributed-core', () => {
   };
 });
 
-import { buildManager, createControllers, loadConfig, main } from '../operator';
+import { buildManager, createControllers, loadConfig, main, parseWatchNamespaces } from '../operator';
 import { InMemoryObjectApplier } from '../../../k8s/operator/__tests__/testHelpers';
 import { EventRecorder } from '../../../k8s/operator/EventRecorder';
 
 describe('loadConfig', () => {
   const saved: Record<string, string | undefined> = {};
   const vars = ['OPERATOR_NAMESPACE', 'KUBECONFIG', 'LOG_LEVEL', 'LEADER_ELECTION',
-                 'LEADER_ELECTION_NAMESPACE', 'METRICS_PORT', 'HEALTH_PORT'];
+                 'LEADER_ELECTION_NAMESPACE', 'METRICS_PORT', 'HEALTH_PORT',
+                 'WATCH_NAMESPACES'];
 
   afterEach(() => {
     for (const v of vars) {
@@ -97,6 +98,57 @@ describe('loadConfig', () => {
     const cfg = loadConfig();
     expect(cfg.metricsPort).toBe(9090);
     expect(cfg.healthPort).toBe(9091);
+  });
+
+  // Bug #4 fix: feature CRD informers used to be scoped to OPERATOR_NAMESPACE,
+  // so a CR in any other namespace was silently ignored. `watchNamespaces`
+  // defaults to [''] (cluster-wide watch) so application teams can put CRs
+  // alongside their workloads.
+  test('watchNamespaces defaults to [""] when WATCH_NAMESPACES unset (cluster-wide)', () => {
+    setEnv({});
+    expect(loadConfig().watchNamespaces).toEqual(['']);
+  });
+
+  test('WATCH_NAMESPACES=* parses to [""] (cluster-wide watch)', () => {
+    setEnv({ WATCH_NAMESPACES: '*' });
+    expect(loadConfig().watchNamespaces).toEqual(['']);
+  });
+
+  test('WATCH_NAMESPACES with single namespace parses to single-element array', () => {
+    setEnv({ WATCH_NAMESPACES: 'app-team' });
+    expect(loadConfig().watchNamespaces).toEqual(['app-team']);
+  });
+
+  test('WATCH_NAMESPACES with comma-separated list parses to array', () => {
+    setEnv({ WATCH_NAMESPACES: 'app-team,billing,shared' });
+    expect(loadConfig().watchNamespaces).toEqual(['app-team', 'billing', 'shared']);
+  });
+
+  test('WATCH_NAMESPACES trims whitespace and dedupes', () => {
+    setEnv({ WATCH_NAMESPACES: 'a, b , a ,  c' });
+    expect(loadConfig().watchNamespaces).toEqual(['a', 'b', 'c']);
+  });
+});
+
+describe('parseWatchNamespaces', () => {
+  // Direct unit tests for the env-var parser.
+  test('returns [""] for undefined input', () => {
+    expect(parseWatchNamespaces(undefined)).toEqual(['']);
+  });
+  test('returns [""] for empty string', () => {
+    expect(parseWatchNamespaces('')).toEqual(['']);
+  });
+  test('returns [""] for whitespace-only', () => {
+    expect(parseWatchNamespaces('   ')).toEqual(['']);
+  });
+  test('returns [""] for "*"', () => {
+    expect(parseWatchNamespaces('*')).toEqual(['']);
+  });
+  test('returns single-element array for one namespace', () => {
+    expect(parseWatchNamespaces('only-one')).toEqual(['only-one']);
+  });
+  test('returns deduped array for repeated namespaces', () => {
+    expect(parseWatchNamespaces('a,a,b,b,c')).toEqual(['a', 'b', 'c']);
   });
 });
 
