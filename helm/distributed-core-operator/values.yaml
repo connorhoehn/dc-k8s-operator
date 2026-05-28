@@ -112,6 +112,14 @@ networkPolicy:
   enabled: true
   # Namespace where Prometheus is installed; leave empty to skip that rule.
   prometheusNamespace: "monitoring"
+  # TCP ports the kube-apiserver listens on. Default covers stock k8s (443)
+  # and kubeadm/managed offerings (6443). Override for k3s/colima/kind with
+  # a custom apiserver port — e.g. [50123] for colima. The NetworkPolicy
+  # blocks egress to any port not in this list, so a wrong value here will
+  # silently wedge the operator on a fresh install.
+  apiServerPorts:
+    - 443
+    - 6443
 
 # PodSecurity-compliant defaults (K8s restricted profile).
 # Override podSecurityContext or securityContext to relax if needed.

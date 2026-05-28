@@ -56,9 +56,11 @@ spec:
           port: 53
 
     # kube-apiserver — operator watches/updates CRDs and cluster resources.
+    # Ports configurable via networkPolicy.apiServerPorts (defaults 443+6443;
+    # override for k3s/colima/kind with a custom apiserver port).
     - ports:
+        {{- range .Values.networkPolicy.apiServerPorts }}
         - protocol: TCP
-          port: 443
-        - protocol: TCP
-          port: 6443
+          port: {{ . }}
+        {{- end }}
 {{- end }}
