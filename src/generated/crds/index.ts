@@ -1,7 +1,7 @@
 // src/generated/crds/index.ts
 // AUTO-GENERATED — do not edit by hand.
 // Regenerate with: npx tsx scripts/gen-crd-types.ts
-// Source of truth: helm/distributed-core-crds/templates/
+// Source of truth: helm/distributed-core-operator/templates/crds/ + helm/platform-feature-crds/templates/
 
 // Shared metadata fields for all CRs.
 export interface CrObjectMeta {
@@ -22,6 +22,58 @@ export interface CrObjectMeta {
     controller?: boolean;
     blockOwnerDeletion?: boolean;
   }>;
+}
+
+/** spec for AgenticPipeline CR (platform.connorhoehn.dev/v1alpha1). */
+export interface AgenticPipelineSpec {
+  /** Logical name for this pipeline (used in run IDs and audit logs). */
+  name: string;
+  /** event-catalog FeatureBundle ref (e.g. "agentic-pipeline@1.0.0"). */
+  eventBundle: string;
+  definition: {
+    steps: Array<{
+      id: string;
+      type: "llm" | "tool-call" | "approval" | "webhook" | "wait";
+      config: Record<string, unknown>;
+      onFailure?: "retry" | "fail" | "skip";
+      maxAttempts?: number;
+    }>;
+    edges?: Array<{
+      from: string;
+      to: string;
+      condition?: string;
+    }>;
+  };
+  triggers: Array<{
+    type: "manual" | "webhook" | "cron" | "event";
+    config: Record<string, unknown>;
+  }>;
+  approvalPolicy?: {
+    enabled: boolean;
+    requiredRoles?: Array<string>;
+    timeoutMs?: number;
+  };
+  audit?: {
+    destination: "ddb" | "mq" | "none";
+    tableName?: string;
+    queueName?: string;
+  };
+  persistence?: {
+    walFilePath?: string;
+    retainOnDelete?: boolean;
+  };
+}
+
+/** status subresource for AgenticPipeline CR. */
+export type AgenticPipelineStatus = Record<string, unknown>;
+
+/** Full AgenticPipeline CustomResource. */
+export interface AgenticPipelineCr {
+  apiVersion: 'platform.connorhoehn.dev/v1alpha1';
+  kind: 'AgenticPipeline';
+  metadata: CrObjectMeta;
+  spec: AgenticPipelineSpec;
+  status?: AgenticPipelineStatus;
 }
 
 /** spec for Alert CR (distributed-core.dev/v1alpha1). */
@@ -115,6 +167,212 @@ export interface ApplicationCr {
   status?: ApplicationStatus;
 }
 
+/** spec for ChatRoom CR (platform.connorhoehn.dev/v1alpha1). */
+export interface ChatRoomSpec {
+  /** WS namespace path registered on the gateway (e.g. "chat:my-room"). */
+  channel: string;
+  /** event-catalog FeatureBundle ref (e.g. "chat@1.0.0"). */
+  eventBundle: string;
+  persistence?: {
+    backend?: "ddb" | "redis" | "none";
+    /** DDB table name. Defaults to chatroom-{namespace}-{name}. */
+    tableName?: string;
+    /** TTL retention in days. Enables DDB TTL when set. */
+    retentionDays?: number;
+    /** When true (default), backing DDB table is retained on CR deletion. */
+    retainOnDelete?: boolean;
+  };
+  permissions: {
+    publishers?: Array<string>;
+    subscribers?: Array<string>;
+  };
+  moderation?: {
+    maxMessageLength?: number;
+    deleteRole?: string;
+  };
+}
+
+/** status subresource for ChatRoom CR. */
+export type ChatRoomStatus = Record<string, unknown>;
+
+/** Full ChatRoom CustomResource. */
+export interface ChatRoomCr {
+  apiVersion: 'platform.connorhoehn.dev/v1alpha1';
+  kind: 'ChatRoom';
+  metadata: CrObjectMeta;
+  spec: ChatRoomSpec;
+  status?: ChatRoomStatus;
+}
+
+/** spec for CollaborativeDocument CR (platform.connorhoehn.dev/v1alpha1). */
+export interface CollaborativeDocumentSpec {
+  /** WS namespace path registered on the gateway (e.g. "docs:my-doc"). */
+  channel: string;
+  /** event-catalog FeatureBundle ref (e.g. "crdt-document@1.0.0"). */
+  eventBundle: string;
+  snapshotStore: {
+    backend: "ddb" | "s3";
+    tableName?: string;
+    bucketName?: string;
+    checkpointIntervalMs?: number;
+    retentionDays?: number;
+    retainOnDelete?: boolean;
+  };
+  awareness?: {
+    debounceMs?: number;
+    heartbeatMs?: number;
+  };
+  permissions: {
+    editors: Array<string>;
+    viewers?: Array<string>;
+  };
+}
+
+/** status subresource for CollaborativeDocument CR. */
+export type CollaborativeDocumentStatus = Record<string, unknown>;
+
+/** Full CollaborativeDocument CustomResource. */
+export interface CollaborativeDocumentCr {
+  apiVersion: 'platform.connorhoehn.dev/v1alpha1';
+  kind: 'CollaborativeDocument';
+  metadata: CrObjectMeta;
+  spec: CollaborativeDocumentSpec;
+  status?: CollaborativeDocumentStatus;
+}
+
+/** spec for ConsumerGroup CR (distributed-core.dev/v1alpha1). */
+export type ConsumerGroupSpec = Record<string, unknown>;
+
+/** status subresource for ConsumerGroup CR. */
+export type ConsumerGroupStatus = Record<string, unknown>;
+
+/** Full ConsumerGroup CustomResource. */
+export interface ConsumerGroupCr {
+  apiVersion: 'distributed-core.dev/v1alpha1';
+  kind: 'ConsumerGroup';
+  metadata: CrObjectMeta;
+  spec: ConsumerGroupSpec;
+  status?: ConsumerGroupStatus;
+}
+
+/** spec for FileUploadEndpoint CR (platform.connorhoehn.dev/v1alpha1). */
+export interface FileUploadEndpointSpec {
+  /** Human-readable identifier for this upload endpoint. */
+  name: string;
+  /** event-catalog FeatureBundle ref (e.g. "file-upload@1.0.0"). */
+  eventBundle: string;
+  storage: {
+    /** Storage backend type. */
+    backend: "s3" | "mns";
+    /** Bucket name. Defaults to fileupload-{namespace}-{name}. */
+    bucketName?: string;
+    /** AWS region or MNS region. */
+    region?: string;
+    /** Optional key prefix for all uploads. */
+    pathPrefix?: string;
+  };
+  presignedUrl: {
+    /** Presigned URL expiry in seconds. */
+    expiresSec: number;
+    /** Maximum upload size in bytes. */
+    maxSizeBytes?: number;
+    /** Allowed MIME types. */
+    allowedContentTypes?: Array<string>;
+  };
+  scan?: {
+    /** Whether to route uploads through virus scanning. */
+    enabled: boolean;
+    /** Bucket for quarantined files. */
+    quarantineBucketName?: string;
+  };
+  permissions: {
+    /** Roles that may request presigned upload URLs. */
+    uploaders: Array<string>;
+    /** Roles that may request presigned download URLs. */
+    downloaders?: Array<string>;
+  };
+  persistence?: {
+    /** When true (default), buckets are retained on CR deletion. */
+    retainOnDelete?: boolean;
+  };
+}
+
+/** status subresource for FileUploadEndpoint CR. */
+export type FileUploadEndpointStatus = Record<string, unknown>;
+
+/** Full FileUploadEndpoint CustomResource. */
+export interface FileUploadEndpointCr {
+  apiVersion: 'platform.connorhoehn.dev/v1alpha1';
+  kind: 'FileUploadEndpoint';
+  metadata: CrObjectMeta;
+  spec: FileUploadEndpointSpec;
+  status?: FileUploadEndpointStatus;
+}
+
+/** spec for PresenceGroup CR (platform.connorhoehn.dev/v1alpha1). */
+export interface PresenceGroupSpec {
+  /** WS namespace path registered on the gateway (e.g. "presence:workspace"). */
+  channel: string;
+  /** event-catalog FeatureBundle ref (typically "presence@1.0.0"). */
+  eventBundle: string;
+  /** Heartbeat interval in milliseconds clients must send pings. */
+  heartbeatInterval?: number;
+  /** Milliseconds since last heartbeat before a member is marked stale. */
+  staleTimeout?: number;
+  /** Maximum concurrent presence members. */
+  maxMembers?: number;
+}
+
+/** status subresource for PresenceGroup CR. */
+export type PresenceGroupStatus = Record<string, unknown>;
+
+/** Full PresenceGroup CustomResource. */
+export interface PresenceGroupCr {
+  apiVersion: 'platform.connorhoehn.dev/v1alpha1';
+  kind: 'PresenceGroup';
+  metadata: CrObjectMeta;
+  spec: PresenceGroupSpec;
+  status?: PresenceGroupStatus;
+}
+
+/** spec for RealtimeChannel CR (platform.connorhoehn.dev/v1alpha1). */
+export interface RealtimeChannelSpec {
+  /** WS namespace path registered on the gateway (e.g. "chat:general"). */
+  channelName: string;
+  permissions?: {
+    publishers?: Array<string>;
+    subscribers?: Array<string>;
+  };
+  persistence?: {
+    enabled?: boolean;
+    backend?: "ddb" | "redis" | "none";
+    /** DDB table name. Defaults to rtc-{namespace}-{name}. */
+    tableName?: string;
+    /** TTL retention in days. Enables DDB TTL when set. */
+    retentionDays?: number;
+    /** When true (default), backing DDB table is retained on CR deletion. */
+    retainOnDelete?: boolean;
+  };
+  /** event-catalog FeatureBundle ref (e.g. "realtime@1.0.0"). */
+  eventBundle: string;
+  rateLimit?: {
+    publishesPerSecond?: number;
+  };
+  metadata?: Record<string, unknown>;
+}
+
+/** status subresource for RealtimeChannel CR. */
+export type RealtimeChannelStatus = Record<string, unknown>;
+
+/** Full RealtimeChannel CustomResource. */
+export interface RealtimeChannelCr {
+  apiVersion: 'platform.connorhoehn.dev/v1alpha1';
+  kind: 'RealtimeChannel';
+  metadata: CrObjectMeta;
+  spec: RealtimeChannelSpec;
+  status?: RealtimeChannelStatus;
+}
+
 /** spec for ResourceClaim CR (distributed-core.dev/v1alpha1). */
 export type ResourceClaimSpec = Record<string, unknown>;
 
@@ -202,6 +460,48 @@ export interface ScalingPolicyCr {
   metadata: CrObjectMeta;
   spec: ScalingPolicySpec;
   status?: ScalingPolicyStatus;
+}
+
+/** spec for VideoHangout CR (platform.connorhoehn.dev/v1alpha1). */
+export interface VideoHangoutSpec {
+  /** Signaling channel registered on gateway (e.g. "video:my-room"). */
+  channel: string;
+  /** event-catalog FeatureBundle ref (e.g. "video-hangout@1.0.0"). */
+  eventBundle: string;
+  lvsConfig: {
+    /** LVS REST API base URL. */
+    baseUrl: string;
+    /** LVS session type flavour. */
+    sessionType: "hangout" | "call" | "stream";
+    /** Maximum concurrent participants. */
+    maxParticipants?: number;
+    recording?: {
+      /** Whether LVS should record the session. */
+      enabled: boolean;
+      /** S3 bucket for recording storage (LVS-managed). */
+      s3Bucket?: string;
+    };
+  };
+  permissions: {
+    /** Role names that may initiate/control the session. */
+    hosts: Array<string>;
+    /** Role names that may join as participants. */
+    participants: Array<string>;
+    /** Role names that may watch in view-only mode. */
+    viewers?: Array<string>;
+  };
+}
+
+/** status subresource for VideoHangout CR. */
+export type VideoHangoutStatus = Record<string, unknown>;
+
+/** Full VideoHangout CustomResource. */
+export interface VideoHangoutCr {
+  apiVersion: 'platform.connorhoehn.dev/v1alpha1';
+  kind: 'VideoHangout';
+  metadata: CrObjectMeta;
+  spec: VideoHangoutSpec;
+  status?: VideoHangoutStatus;
 }
 
 /** spec for Workload CR (distributed-core.dev/v1alpha1). */

@@ -17,7 +17,11 @@ import * as path from 'node:path';
 import * as yaml from 'js-yaml';
 
 const REPO_ROOT = path.resolve(__dirname, '..');
-const CRD_DIR = path.join(REPO_ROOT, 'helm/distributed-core-crds/templates');
+// CRDs live in two charts after the 5→3 helm consolidation (commit 9f2204fd).
+const CRD_DIRS = [
+  path.join(REPO_ROOT, 'helm/distributed-core-operator/templates/crds'),
+  path.join(REPO_ROOT, 'helm/platform-feature-crds/templates'),
+];
 const OUT_ARG = process.argv.indexOf('--out');
 const OUT_PATH = OUT_ARG !== -1
   ? path.resolve(process.argv[OUT_ARG + 1]!)
@@ -90,18 +94,21 @@ interface CrdFile {
 }
 
 function loadCrds(): CrdFile[] {
-  return fs.readdirSync(CRD_DIR)
-    .filter((f) => f.endsWith('.yaml') && !f.startsWith('_') && !f.includes('hook'))
-    .flatMap((f) => {
-      const raw = fs.readFileSync(path.join(CRD_DIR, f), 'utf8');
-      // Skip Helm-templated files (contain Go template expressions).
-      if (raw.includes('{{')) return [];
-      try {
-        return [yaml.load(raw) as CrdFile];
-      } catch {
-        return [];
-      }
-    })
+  return CRD_DIRS.flatMap((dir) =>
+    fs.readdirSync(dir)
+      .filter((f) => f.endsWith('.yaml') && !f.startsWith('_') && !f.includes('hook'))
+      .flatMap((f) => {
+        const raw = fs.readFileSync(path.join(dir, f), 'utf8');
+        // CRD bodies are wrapped in `{{- if .Values.crds.* }} ... {{- end }}`.
+        // Strip any line whose trimmed start is `{{` so the remainder parses as YAML.
+        const stripped = raw.split('\n').filter((l) => !l.trim().startsWith('{{')).join('\n');
+        try {
+          return [yaml.load(stripped) as CrdFile];
+        } catch {
+          return [];
+        }
+      }),
+  )
     .filter((d) => d?.spec?.names?.kind != null)
     .sort((a, b) => a.spec.names.kind.localeCompare(b.spec.names.kind));
 }
@@ -114,7 +121,7 @@ function generate(): string {
     `// src/generated/crds/index.ts`,
     `// AUTO-GENERATED — do not edit by hand.`,
     `// Regenerate with: npx tsx scripts/gen-crd-types.ts`,
-    `// Source of truth: helm/distributed-core-crds/templates/`,
+    `// Source of truth: helm/distributed-core-operator/templates/crds/ + helm/platform-feature-crds/templates/`,
     ``,
     `// Shared metadata fields for all CRs.`,
     `export interface CrObjectMeta {`,
@@ -190,7 +197,5 @@ fs.writeFileSync(OUT_PATH, output, 'utf8');
 console.log(`Generated ${OUT_PATH} (${crdsCount()} CRDs)`);
 
 function crdsCount(): number {
-  return fs.readdirSync(CRD_DIR)
-    .filter((f) => f.endsWith('.yaml') && !f.startsWith('_') && !f.includes('hook'))
-    .length;
+  return loadCrds().length;
 }
