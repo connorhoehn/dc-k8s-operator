@@ -11,8 +11,13 @@ import { Controller, ControllerOptions, ReconcileRequest, ReconcileOutcome } fro
 import { CrdMetricEmitter } from '../metrics/CrdMetricEmitter';
 import { buildDeployment } from './DeploymentGenerator';
 import { buildStatefulSet } from './StatefulSetGenerator';
+import { buildJob } from './JobGenerator';
+import { buildCronJob } from './CronJobGenerator';
 import { deriveWorkloadPhase } from './WorkloadStatusProjector';
 import type { K8sObject, OwnerReference, Workload } from './types';
+
+type ChildKind = 'Deployment' | 'StatefulSet' | 'Job' | 'CronJob';
+const BATCH_KINDS: ReadonlySet<ChildKind> = new Set(['Job', 'CronJob']);
 
 const WORKLOAD_API_VERSION = 'distributed-core.dev/v1alpha1';
 const FIELD_MANAGER = 'distributed-core-operator';
@@ -44,11 +49,9 @@ export class WorkloadController extends Controller {
       : [];
 
     try {
-      // Build child compute object (Deployment or StatefulSet).
-      const isStateful = !!workload.spec.stateful;
-      const childObj: K8sObject = isStateful
-        ? buildStatefulSet(workload)
-        : buildDeployment(workload);
+      // Build child compute object based on spec.kind (CRD enum), with
+      // back-compat for the deprecated spec.stateful boolean.
+      const childObj: K8sObject = this.buildDesiredChild(workload);
 
       // Attach owner reference so deletion cascades.
       childObj.metadata = {
@@ -58,8 +61,12 @@ export class WorkloadController extends Controller {
 
       await this.applier.apply(childObj);
 
-      // Provision a ClusterIP Service for the Workload.
-      await this.applier.apply(this.buildService(workload, namespace, ownerRefs));
+      // Provision a ClusterIP Service only for long-running kinds.
+      // Job/CronJob workloads don't take inbound traffic.
+      const isBatch = BATCH_KINDS.has(childObj.kind as ChildKind);
+      if (!isBatch) {
+        await this.applier.apply(this.buildService(workload, namespace, ownerRefs));
+      }
 
       // Patch status with child reference and Ready=True.
       await this.patchStatus(workload, childObj, generation, 'True', 'Reconciled', `${childObj.kind} applied`);
@@ -67,7 +74,7 @@ export class WorkloadController extends Controller {
       this.emitter?.onWorkload({ name, namespace, phase: deriveWorkloadPhase(workload, true) });
 
       return {
-        reason: `${key}: applied ${childObj.kind} + Service`,
+        reason: `${key}: applied ${childObj.kind}${isBatch ? '' : ' + Service'}`,
         requeueAfterMs: 30_000,   // periodic sync to pick up Deployment condition changes
       };
     } catch (err) {
@@ -76,6 +83,14 @@ export class WorkloadController extends Controller {
       this.emitter?.onWorkload({ name, namespace, phase: deriveWorkloadPhase(workload, false) });
       return { reason: `${key}: reconcile failed — ${msg}`, requeueAfterMs: 15_000 };
     }
+  }
+
+  private buildDesiredChild(workload: Workload): K8sObject {
+    const kind = workload.spec.kind;
+    if (kind === 'Job') return buildJob(workload);
+    if (kind === 'CronJob') return buildCronJob(workload);
+    if (kind === 'StatefulSet' || workload.spec.stateful === true) return buildStatefulSet(workload);
+    return buildDeployment(workload);
   }
 
   private buildService(workload: Workload, namespace: string, ownerRefs: OwnerReference[]): K8sObject {
@@ -115,7 +130,7 @@ export class WorkloadController extends Controller {
         metadata: { name: workload.metadata.name, namespace: workload.metadata.namespace },
         status: {
           observedGeneration: generation,
-          ...(child ? { childRef: { kind: child.kind as 'Deployment' | 'StatefulSet', name: child.metadata.name } } : {}),
+          ...(child ? { childRef: { kind: child.kind as ChildKind, name: child.metadata.name } } : {}),
           conditions: [{
             type: 'Ready',
             status: readyStatus,

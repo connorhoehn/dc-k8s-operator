@@ -69,6 +69,68 @@ describe('WorkloadController', () => {
     expect(readyCondition(statusPatch!)).toMatchObject({ status: 'True' });
   });
 
+  test('applies StatefulSet when spec.kind=StatefulSet (preferred over legacy boolean)', async () => {
+    applier.seed(makeWorkload('kind-stateful', { kind: 'StatefulSet' }));
+
+    const outcome = await controller.reconcile(REQ('kind-stateful'));
+
+    expect(outcome.reason).toContain('StatefulSet');
+    expect(applier.applied.find((o: K8sObject) => o.kind === 'StatefulSet')).toBeDefined();
+    expect(applier.applied.find((o: K8sObject) => o.kind === 'Service')).toBeDefined();
+  });
+
+  test('applies batch/v1.Job for spec.kind=Job and skips Service provisioning', async () => {
+    applier.seed(makeWorkload('migrate', { kind: 'Job' }));
+
+    const outcome = await controller.reconcile(REQ('migrate'));
+
+    expect(outcome.reason).toContain('Job');
+    expect(outcome.reason).not.toContain('Service');
+    const job = applier.applied.find((o: K8sObject) => o.kind === 'Job');
+    expect(job).toBeDefined();
+    expect(job!.apiVersion).toBe('batch/v1');
+    expect(job!.metadata.ownerReferences).toHaveLength(1);
+    expect(job!.metadata.ownerReferences![0].uid).toBe('uid-migrate');
+    expect(applier.applied.find((o: K8sObject) => o.kind === 'Service')).toBeUndefined();
+    const statusPatch = applier.applied.find(
+      (o: K8sObject) => o.kind === 'Workload' && (o as { status?: unknown }).status,
+    );
+    expect(readyCondition(statusPatch!)).toMatchObject({ status: 'True', reason: 'Reconciled' });
+    expect((statusPatch as { status?: { childRef?: { kind: string; name: string } } }).status?.childRef)
+      .toEqual({ kind: 'Job', name: 'migrate' });
+  });
+
+  test('applies batch/v1.CronJob for spec.kind=CronJob with schedule and skips Service', async () => {
+    applier.seed(makeWorkload('nightly', { kind: 'CronJob', schedule: '0 2 * * *' }));
+
+    const outcome = await controller.reconcile(REQ('nightly'));
+
+    expect(outcome.reason).toContain('CronJob');
+    expect(outcome.reason).not.toContain('Service');
+    const cron = applier.applied.find((o: K8sObject) => o.kind === 'CronJob');
+    expect(cron).toBeDefined();
+    expect(cron!.apiVersion).toBe('batch/v1');
+    expect(cron!.metadata.ownerReferences![0].uid).toBe('uid-nightly');
+    expect(applier.applied.find((o: K8sObject) => o.kind === 'Service')).toBeUndefined();
+    const statusPatch = applier.applied.find(
+      (o: K8sObject) => o.kind === 'Workload' && (o as { status?: unknown }).status,
+    );
+    expect((statusPatch as { status?: { childRef?: { kind: string } } }).status?.childRef?.kind).toBe('CronJob');
+  });
+
+  test('CronJob without schedule fails reconcile with explicit error', async () => {
+    applier.seed(makeWorkload('nightly-noschedule', { kind: 'CronJob' }));
+
+    const outcome = await controller.reconcile(REQ('nightly-noschedule'));
+
+    expect(outcome.requeueAfterMs).toBe(15_000);
+    expect(outcome.reason).toContain('schedule is required');
+    const statusPatch = applier.applied.find(
+      (o: K8sObject) => o.kind === 'Workload' && (o as { status?: unknown }).status,
+    );
+    expect(readyCondition(statusPatch!)).toMatchObject({ status: 'False', reason: 'ReconcileFailed' });
+  });
+
   test('child Deployment carries Workload uid as ownerReference', async () => {
     applier.seed(makeWorkload('owned-app')); // uid = 'uid-owned-app'
 
