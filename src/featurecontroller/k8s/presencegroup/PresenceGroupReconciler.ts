@@ -135,7 +135,8 @@ export class PresenceGroupReconciler {
 
       return { requeue: false };
     } catch (err) {
-      // Finalizer stays; workqueue will retry.
+      // Finalizer stays; workqueue will retry. Log so a stuck deletion is diagnosable.
+      console.error('[PresenceGroupReconciler] delete-finalizer-removal failed', err);
       return { requeue: true, requeueAfterMs: 30_000 };
     }
   }

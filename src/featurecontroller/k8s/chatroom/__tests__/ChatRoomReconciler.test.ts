@@ -469,10 +469,10 @@ describe('ChatRoomReconciler', () => {
 
   // ── Deletion — error retries ──────────────────────────────────────────────
 
-  test('deletion error: finalizer not removed, requeue scheduled', async () => {
-    (infra.deleteDdbTable as ReturnType<typeof jest.fn>).mockRejectedValueOnce(
-      new Error('DDB delete denied'),
-    );
+  test('deletion error: finalizer not removed, requeue scheduled, error logged', async () => {
+    const err = new Error('DDB delete denied');
+    (infra.deleteDdbTable as ReturnType<typeof jest.fn>).mockRejectedValueOnce(err);
+    const errSpy = jest.spyOn(console, 'error').mockImplementation(() => undefined);
 
     const cr: ChatRoomCR = {
       ...makeCR({ persistence: { backend: 'ddb', tableName: 'chat-msgs', retainOnDelete: false } }),
@@ -498,5 +498,10 @@ describe('ChatRoomReconciler', () => {
     expect(finalizerRemoved).toBe(false);
     expect(result.requeue).toBe(true);
     expect(result.requeueAfterMs).toBe(30_000);
+    expect(errSpy).toHaveBeenCalledWith(
+      '[ChatRoomReconciler] delete-finalizer-removal failed',
+      err,
+    );
+    errSpy.mockRestore();
   });
 });

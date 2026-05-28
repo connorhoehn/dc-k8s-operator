@@ -129,7 +129,9 @@ export class RealtimeChannelReconciler {
 
       return { requeue: false };
     } catch (err) {
-      // Finalizer stays; workqueue will retry.
+      // Finalizer stays; workqueue will retry. Log so a stuck deletion is diagnosable.
+      const msg = err instanceof Error ? err.message : String(err);
+      log('error', 'delete-finalizer-removal failed', { namespace: cr.metadata.namespace, name: cr.metadata.name, err: msg });
       return { requeue: true, requeueAfterMs: 30_000 };
     }
   }

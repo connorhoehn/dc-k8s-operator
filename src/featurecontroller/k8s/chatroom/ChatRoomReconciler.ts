@@ -131,7 +131,8 @@ export class ChatRoomReconciler {
 
       return { requeue: false };
     } catch (err) {
-      // Finalizer stays; workqueue will retry.
+      // Finalizer stays; workqueue will retry. Log so a stuck deletion is diagnosable.
+      console.error('[ChatRoomReconciler] delete-finalizer-removal failed', err);
       return { requeue: true, requeueAfterMs: 30_000 };
     }
   }
