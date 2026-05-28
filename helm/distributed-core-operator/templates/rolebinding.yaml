@@ -1,5 +1,6 @@
-{{- if .Values.rbac.create -}}
-{{- if eq .Values.rbac.scope "namespace" }}
+{{- if and .Values.rbac.create (eq .Values.rbac.scope "namespace") -}}
+# rbac.scope=namespace renders a namespaced RoleBinding here. Cluster scope
+# (default) is handled by clusterrolebinding.yaml.
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
 metadata:
@@ -15,20 +16,4 @@ subjects:
   - kind: ServiceAccount
     name: {{ include "distributed-core-operator.serviceAccountName" . }}
     namespace: {{ .Release.Namespace }}
-{{- else }}
-apiVersion: rbac.authorization.k8s.io/v1
-kind: ClusterRoleBinding
-metadata:
-  name: {{ include "distributed-core-operator.fullname" . }}
-  labels:
-    {{- include "distributed-core-operator.labels" . | nindent 4 }}
-roleRef:
-  apiGroup: rbac.authorization.k8s.io
-  kind: ClusterRole
-  name: {{ include "distributed-core-operator.fullname" . }}
-subjects:
-  - kind: ServiceAccount
-    name: {{ include "distributed-core-operator.serviceAccountName" . }}
-    namespace: {{ .Release.Namespace }}
-{{- end }}
 {{- end }}

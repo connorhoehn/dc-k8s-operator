@@ -199,12 +199,9 @@ for kind in $KINDS; do
       ClusterRole|ClusterRoleBinding|ServiceAccount)
         # Helm-only extras from cross-chart resources: the dashboard sub-chart
         # ships its own ClusterRole/ClusterRoleBinding/ServiceAccount, and the
-        # distributed-core-crds chart's pre-upgrade Job hook ships an SA +
-        # ClusterRole + ClusterRoleBinding scoped to the hook. The operator
-        # chart additionally renders a second ClusterRole + ClusterRoleBinding
-        # pair via clusterrole.yaml/rolebinding.yaml (legacy fullname-role
-        # naming kept for backwards compat). Kustomize base ships the operator
-        # ClusterRole + binding only; the rest are helm-install-specific.
+        # operator chart's pre-upgrade Job hook ships an SA + ClusterRole +
+        # ClusterRoleBinding scoped to the hook. Kustomize base ships the
+        # operator ClusterRole + binding only; the rest are helm-install-specific.
         status="KNOWN (cross-chart helm extras: dashboard RBAC + crds hook SA/CRB)"
         ;;
       *)
