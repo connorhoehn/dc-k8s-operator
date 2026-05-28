@@ -167,7 +167,8 @@ export class Manager {
       // Another instance holds; retry after half the remaining TTL.
       const waitMs = Math.max(ACQUIRE_RETRY_MS, (expiry.getTime() - now.getTime()) / 2);
       this.acquireTimer = setTimeout(() => void this.tryAcquire(), waitMs);
-    } catch {
+    } catch (err) {
+      console.error('[Manager] tryAcquire failed', err);
       this.acquireTimer = setTimeout(() => void this.tryAcquire(), ACQUIRE_RETRY_MS);
     }
   }
@@ -202,7 +203,8 @@ export class Manager {
     try {
       const renewTime = new Date().toISOString();
       await this.applier.apply(this.buildLease(undefined, renewTime, undefined));
-    } catch {
+    } catch (err) {
+      console.error('[Manager] renewLease failed; relinquishing', err);
       // Renewal failed — relinquish and try to re-acquire.
       this.isLeader = false;
       if (this.renewTimer) { clearInterval(this.renewTimer); this.renewTimer = null; }

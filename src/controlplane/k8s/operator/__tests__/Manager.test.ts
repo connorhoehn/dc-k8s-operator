@@ -286,16 +286,20 @@ describe('Manager', () => {
   test('tryAcquire schedules retry when applier.get throws', async () => {
     const throwingApplier = new InMemoryObjectApplier();
     const originalGet = throwingApplier.get.bind(throwingApplier);
+    const err = new Error('timeout');
     throwingApplier.get = async (apiVersion, kind, ns, name) => {
-      if (apiVersion === 'coordination.k8s.io/v1' && kind === 'Lease') throw new Error('timeout');
+      if (apiVersion === 'coordination.k8s.io/v1' && kind === 'Lease') throw err;
       return originalGet(apiVersion, kind, ns, name);
     };
     mgr = new Manager({ applier: throwingApplier, leaderElection: true });
+    const errorSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
 
     await mgr['tryAcquire']();
 
     expect(mgr['isLeader']).toBe(false);
     expect(mgr['acquireTimer']).not.toBeNull();
+    expect(errorSpy).toHaveBeenCalledWith('[Manager] tryAcquire failed', err);
+    errorSpy.mockRestore();
     if (mgr['acquireTimer']) { clearTimeout(mgr['acquireTimer']); mgr['acquireTimer'] = null; }
   });
 
@@ -324,16 +328,20 @@ describe('Manager', () => {
 
     // Make applier.apply throw to trigger renewLease failure path.
     const originalApply = applier.apply.bind(applier);
+    const renewErr = new Error('server unavailable');
     applier.apply = async (obj) => {
-      if (obj.kind === 'Lease') throw new Error('server unavailable');
+      if (obj.kind === 'Lease') throw renewErr;
       return originalApply(obj);
     };
+    const errorSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
 
     await mgr['renewLease']();
 
     expect(mgr['isLeader']).toBe(false);
     expect(mgr['renewTimer']).toBeNull();
     expect(stopSpy).toHaveBeenCalled();
+    expect(errorSpy).toHaveBeenCalledWith('[Manager] renewLease failed; relinquishing', renewErr);
+    errorSpy.mockRestore();
     // Cleanup the re-acquire timer
     if (mgr['acquireTimer']) { clearTimeout(mgr['acquireTimer']); mgr['acquireTimer'] = null; }
   });
@@ -505,10 +513,12 @@ describe('Manager', () => {
       if (obj.kind === 'Lease') throw new Error('server unavailable');
       return originalApply(obj);
     };
+    const errorSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
 
     await mgr['renewLease']();
 
     expect(informerStop).toHaveBeenCalled();
+    errorSpy.mockRestore();
     if (mgr['acquireTimer']) { clearTimeout(mgr['acquireTimer']); mgr['acquireTimer'] = null; }
   });
 });
