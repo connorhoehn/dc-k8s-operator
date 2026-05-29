@@ -40,9 +40,11 @@ this repo's tag namespace from the extraction).
 - 8 dead controllers: AlertRule, AnomalyRule, Policy, PolicyExecution, Runbook, RunbookExecution, ClusterMember, ResourceClass
 - ~7619 LOC of dead code removed
 
+### Resolved in v0.30.0 (post-tag correction, 2026-05-28)
+- DDB client in InfraProvisioner is wired to a real `@aws-sdk/client-dynamodb` `DynamoDBClient` — `src/featurecontroller/common/ddb-client-factory.ts` constructs the client (MNS/dynamodb-local endpoint in dev, SDK default credential chain in prod) and is consumed by `InfraProvisioner` via `operator.ts`. Earlier "no-op stub" bullet was stale at the moment of tag.
+- Gateway-side channel subscribe no longer uses a literal wildcard — websocket-gateway commit `4e63207` ("fix(control-plane): gateway uses subscribePattern + handles 3 CRD kinds") swapped `channel.subscribe('feature.realtime-channel.*')` for `subscribePattern()` (Redis PSUBSCRIBE) across all 3 CRD kinds. Live in `src/control-plane/control-plane-subscriber.ts` on gateway `main`.
+
 ### Known issues
-- DDB client in InfraProvisioner is a no-op stub — replace with real AWS SDK calls
-- Gateway-side channel subscribe uses literal wildcard (Wave 15 fix in flight)
 - E2E tests stub ControlPlaneClient — real round-trip never validated against a live cluster
 - No production cluster deployment has occurred; all validation is kind-cluster
 
