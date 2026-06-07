@@ -196,6 +196,27 @@ describe('WorkloadController', () => {
     expect(readyCondition(statusPatch!)).toMatchObject({ status: 'False', reason: 'ReconcileFailed', message: 'quota exceeded' });
   });
 
+  test('patchStatus failure logs to console.error and does not throw out of reconcile', async () => {
+    applier.seed(makeWorkload('status-fail'));
+    const originalApply = applier.apply.bind(applier);
+    applier.apply = async (obj: K8sObject) => {
+      if (obj.kind === 'Workload' && (obj as { status?: unknown }).status) {
+        throw new Error('status subresource RBAC denied');
+      }
+      return originalApply(obj);
+    };
+    const errSpy = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+
+    const outcome = await controller.reconcile(REQ('status-fail'));
+
+    expect(outcome.reason).toContain('Deployment');
+    expect(errSpy).toHaveBeenCalledWith(
+      '[WorkloadController] patchStatus failed',
+      expect.objectContaining({ message: 'status subresource RBAC denied' }),
+    );
+    errSpy.mockRestore();
+  });
+
   test('String(err) branch: catch uses String(err) when a non-Error is thrown (line 64 false branch)', async () => {
     applier.seed(makeWorkload('string-throw'));
     const originalApply = applier.apply.bind(applier);

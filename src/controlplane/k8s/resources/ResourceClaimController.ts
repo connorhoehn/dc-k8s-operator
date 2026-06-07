@@ -187,8 +187,8 @@ export class ResourceClaimController extends Controller {
           }],
         },
       } as K8sObject);
-    } catch {
-      // Best-effort status patch — not a fatal error.
+    } catch (err) {
+      console.error('[ResourceClaimController] patchStatus failed', err);
     }
   }
 

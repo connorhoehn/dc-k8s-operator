@@ -180,8 +180,8 @@ export class ApplicationController extends Controller {
           }],
         },
       } as K8sObject);
-    } catch {
-      // Best-effort.
+    } catch (err) {
+      console.error('[ApplicationController] patchStatus failed', err);
     }
   }
 }

@@ -105,6 +105,8 @@ export class ScalingPolicyController extends Controller {
           ],
         },
       });
-    } catch { /* best-effort */ }
+    } catch (err) {
+      console.error('[ScalingPolicyController] patchStatus failed', err);
+    }
   }
 }

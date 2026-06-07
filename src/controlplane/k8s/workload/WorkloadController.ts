@@ -140,8 +140,8 @@ export class WorkloadController extends Controller {
           }],
         },
       } as K8sObject);
-    } catch {
-      // Best-effort.
+    } catch (err) {
+      console.error('[WorkloadController] patchStatus failed', err);
     }
   }
 }
