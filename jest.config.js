@@ -25,6 +25,10 @@ module.exports = {
     '.*/__tests__/testHelpers\\.ts$',
   ],
   transform: {
+    // isolatedModules lives in tsconfig.test.json — it's required for ts-jest
+    // 29 + moduleResolution=node16 to resolve package.json `exports` subpaths
+    // (e.g. distributed-core/common, distributed-core/monitoring) the same way
+    // `tsc -p` does. Without it, ts-jest's LanguageService emits TS2307.
     '^.+\\.ts$': ['ts-jest', { tsconfig: 'tsconfig.test.json', diagnostics: { ignoreCodes: [151002] } }]
   },
   // node16 moduleResolution requires .js extensions in source; strip them so
