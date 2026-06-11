@@ -23,6 +23,23 @@ const LEASE_DURATION_SECONDS = 15;
 const RENEW_INTERVAL_MS = 10_000;   // renew at 2/3 of leaseDurationSeconds
 const ACQUIRE_RETRY_MS = 5_000;
 
+/**
+ * Format a timestamp as a Kubernetes `MicroTime` (microsecond precision).
+ *
+ * `coordination.k8s.io/v1` Lease.spec.acquireTime / .renewTime are typed as
+ * MicroTime, which the apiserver's structured-schema conversion requires to
+ * carry SIX fractional-second digits. JS `Date.toISOString()` emits only THREE
+ * (milliseconds, e.g. `…:23.084Z`), which the apiserver rejects with
+ * HTTP 500: `cannot parse ".084Z" as ".000000"`. That failure makes lease
+ * renewal fail, the Manager relinquish leadership, and ALL informers +
+ * controllers stop — so reconciliation silently dies a few seconds after boot.
+ * Pad the millisecond fraction out to microseconds to satisfy MicroTime.
+ */
+function microTime(d: Date = new Date()): string {
+  // `2026-06-11T17:24:23.084Z` → `2026-06-11T17:24:23.084000Z`
+  return d.toISOString().replace(/\.(\d{3})Z$/, '.$1000Z');
+}
+
 export interface ManagerOptions {
   applier: ObjectApplier;
   /** Namespace where the leader Lease lives. Default: 'dcore-system'. */
@@ -139,7 +156,7 @@ export class Manager {
     if (this.stopping) return;
     try {
       const now = new Date();
-      const renewTime = now.toISOString();
+      const renewTime = microTime(now);
       const acquireTime = renewTime;
 
       const existing = await this.applier.get(
@@ -201,7 +218,7 @@ export class Manager {
   private async renewLease(): Promise<void> {
     if (!this.isLeader || this.stopping) return;
     try {
-      const renewTime = new Date().toISOString();
+      const renewTime = microTime();
       await this.applier.apply(this.buildLease(undefined, renewTime, undefined));
     } catch (err) {
       console.error('[Manager] renewLease failed; relinquishing', err);
@@ -223,7 +240,7 @@ export class Manager {
         spec: {
           holderIdentity: '',
           leaseDurationSeconds: LEASE_DURATION_SECONDS,
-          renewTime: new Date().toISOString(),
+          renewTime: microTime(),
         },
       } as LeaseObject);
     } catch { /* best-effort */ }

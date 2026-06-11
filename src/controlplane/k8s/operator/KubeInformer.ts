@@ -109,9 +109,85 @@ export function wireInformer(
   informer.on('add', enqueue);
   informer.on('update', enqueue);
   informer.on('delete', enqueue);
+
+  // Restart the watch on error with capped exponential backoff.
+  //
+  // makeInformer surfaces a single 'error' event and then STOPS — it does not
+  // re-establish the list/watch on its own. Transient apiserver failures are
+  // common at operator boot: a freshly-started kind cluster throttles the burst
+  // of ~11 simultaneous informer LISTs with HTTP 429 (Retry-After), and rolling
+  // restarts produce 5xx/connection-reset. Without a restart here the affected
+  // informer dies permanently, so CRD events for that kind are silently never
+  // delivered and nothing reconciles. Re-`start()` after a backoff so the watch
+  // recovers once the apiserver settles. Backoff resets on each successful
+  // (re)start; `stopped` short-circuits restarts after the handle is stopped.
+  let backoffMs = 500;
+  const MAX_BACKOFF_MS = 30_000;
+  let stopped = false;
+  let restartTimer: ReturnType<typeof setTimeout> | null = null;
+
   informer.on('error', (err) => {
-    console.error(JSON.stringify({ level: 'error', controller: controller.name, msg: 'informer error', err: String(err) }));
+    console.error(JSON.stringify({
+      level: 'error', controller: controller.name, msg: 'informer error; scheduling restart',
+      backoffMs, err: String(err),
+    }));
+    if (stopped) return;
+    if (restartTimer) clearTimeout(restartTimer);
+    restartTimer = setTimeout(() => {
+      if (stopped) return;
+      Promise.resolve(informer.start())
+        .then(() => { backoffMs = 500; })
+        .catch((e) => {
+          console.error(JSON.stringify({
+            level: 'error', controller: controller.name, msg: 'informer restart failed', err: String(e),
+          }));
+        });
+    }, backoffMs);
+    if (restartTimer.unref) restartTimer.unref();
+    backoffMs = Math.min(backoffMs * 2, MAX_BACKOFF_MS);
   });
 
-  return informer;
+  // Wrap start() so a REJECTED initial list/watch is retried with backoff.
+  //
+  // makeInformer (client-node 0.21) surfaces an initial-list failure by
+  // REJECTING the start() promise — NOT by emitting the 'error' event. The
+  // operator fires all informers via `void Promise.all(informers.map(i =>
+  // i.start()))`, which discards those rejections (they become unhandled
+  // rejections) and leaves the informer with no established watch, so its CRD's
+  // events are never delivered. At boot a fresh kind apiserver throttles the
+  // burst of ~11 simultaneous LISTs with HTTP 429, so this hits routinely.
+  // Retry start() until it resolves (or the handle is stopped) so the watch
+  // comes up once the apiserver settles. The 'error' handler above covers the
+  // separate case of a watch that drops AFTER a successful start.
+  const startWithRetry = async (): Promise<void> => {
+    let attemptBackoff = 500;
+    // eslint-disable-next-line no-constant-condition
+    while (true) {
+      if (stopped) return;
+      try {
+        await informer.start();
+        backoffMs = 500;
+        return;
+      } catch (e) {
+        if (stopped) return;
+        console.error(JSON.stringify({
+          level: 'error', controller: controller.name,
+          msg: 'informer start failed; retrying', backoffMs: attemptBackoff, err: String(e),
+        }));
+        await new Promise((r) => setTimeout(r, attemptBackoff));
+        attemptBackoff = Math.min(attemptBackoff * 2, MAX_BACKOFF_MS);
+      }
+    }
+  };
+
+  // Wrap the handle so stop() halts the restart loop (otherwise a pending
+  // backoff timer could re-start a watch after the Manager has torn down).
+  return {
+    start: startWithRetry,
+    stop: () => {
+      stopped = true;
+      if (restartTimer) { clearTimeout(restartTimer); restartTimer = null; }
+      return informer.stop();
+    },
+  };
 }
