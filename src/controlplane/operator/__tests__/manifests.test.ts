@@ -34,4 +34,11 @@ describe('operator manifests', () => {
     const port = /HEALTH_PORT \?\? (\d+)/.exec(read('src/controlplane/operator/cmd/operator.ts'))![1];
     expect(read('Dockerfile.operator')).toContain(`\${HEALTH_PORT:-${port}}/healthz`);
   });
+
+  // The image runs `npm prune --omit=dev`, which drops a package that is also a dev dependency.
+  it('distributed-core is only a runtime dependency', () => {
+    const pkg = JSON.parse(read('package.json'));
+    expect(pkg.dependencies['distributed-core']).toMatch(/#[0-9a-f]{40}$/);
+    expect(pkg.devDependencies['distributed-core']).toBeUndefined();
+  });
 });
