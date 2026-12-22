@@ -45,6 +45,8 @@ export interface ControlPlaneClientOptions {
   applier?: ObjectApplier;
   /** Operator namespace for ConfigMap fallback writes. */
   namespace?: string;
+  /** With the fallback on, how long `start()` waits for Redis. Default 5000. */
+  startTimeoutMs?: number;
   /**
    * Optional Redis store for snapshot caching + version counters.
    * Satisfies `ControlPlaneRedisStore`; pass a node-redis v4+ or ioredis client,
@@ -156,6 +158,8 @@ export class ControlPlaneClient {
   private readonly fallbackToConfigMap: boolean;
   private readonly applier?: ObjectApplier;
   private readonly namespace?: string;
+  private readonly startTimeoutMs: number;
+  private unreachable = false;
 
   constructor(opts: ControlPlaneClientOptions) {
     const pubSub = new RedisPubSubManager({
@@ -174,14 +178,48 @@ export class ControlPlaneClient {
     this.fallbackToConfigMap = opts.fallbackToConfigMap ?? false;
     this.applier = opts.applier;
     this.namespace = opts.namespace;
+    this.startTimeoutMs = opts.startTimeoutMs ?? 5_000;
   }
 
   // ---------------------------------------------------------------------------
   // Lifecycle
   // ---------------------------------------------------------------------------
 
+  /**
+   * Connect to Redis. The Redis client retries for as long as Redis is away, so
+   * with the ConfigMap fallback on, wait only `startTimeoutMs`: the operator must
+   * come up without Redis. The connection attempt goes on in the background.
+   */
   async start(): Promise<void> {
-    await this.channel.start();
+    const connected = this.channel.start();
+    if (!this.fallbackToConfigMap) return connected;
+
+    let timer: NodeJS.Timeout | undefined;
+    const timeout = new Promise<never>((_, reject) => {
+      timer = setTimeout(
+        () => reject(new Error(`no connection after ${this.startTimeoutMs} ms`)),
+        this.startTimeoutMs,
+      );
+    });
+    try {
+      await Promise.race([connected, timeout]);
+    } catch (err) {
+      this.unreachable = true;
+      connected.then(() => { this.unreachable = false; }, () => { /* stays on the fallback */ });
+      console.warn(JSON.stringify({
+        level: 'warn',
+        component: 'control-plane-client',
+        msg: 'Redis unreachable at startup; publishing to ConfigMaps until it connects',
+        err: err instanceof Error ? err.message : String(err),
+      }));
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  private async publishToChannel(key: string, manifest: FeatureManifest): Promise<void> {
+    if (this.unreachable) throw new Error('Redis has not connected yet');
+    await this.channel.publish(key, manifest);
   }
 
   async stop(): Promise<void> {
@@ -201,7 +239,7 @@ export class ControlPlaneClient {
    */
   async publish(key: string, manifest: FeatureManifest): Promise<void> {
     try {
-      await this.channel.publish(key, manifest);
+      await this.publishToChannel(key, manifest);
     } catch (channelErr) {
       const errMsg = channelErr instanceof Error ? channelErr.message : String(channelErr);
       if (this.fallbackToConfigMap && this.applier && this.namespace) {
@@ -256,7 +294,7 @@ export class ControlPlaneClient {
     };
 
     try {
-      await this.channel.publish(key, deletionManifest);
+      await this.publishToChannel(key, deletionManifest);
     } catch (channelErr) {
       if (this.fallbackToConfigMap && this.applier && this.namespace) {
         await deleteConfigMap(this.applier, this.namespace, key);

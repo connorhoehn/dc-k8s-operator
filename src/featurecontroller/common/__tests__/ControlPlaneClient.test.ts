@@ -285,3 +285,41 @@ describe('ControlPlaneClient', () => {
     expect(result).toEqual(acks);
   });
 });
+
+describe('ControlPlaneClient without Redis', () => {
+  const build = (fallbackToConfigMap: boolean) => {
+    const applier = makeApplier();
+    const client = new ControlPlaneClient({
+      redisUrl: 'redis://localhost:6379', localNodeId: 'op', namespace: 'op-ns',
+      fallbackToConfigMap, applier: applier as unknown as ObjectApplier, startTimeoutMs: 20,
+    });
+    return { client, applier };
+  };
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+  });
+
+  test('start() returns, manifests go to ConfigMaps, and to Redis once it connects', async () => {
+    let connect!: () => void;
+    mockChannelStart.mockReturnValueOnce(new Promise<void>((resolve) => { connect = resolve; }));
+    const { client, applier } = build(true);
+
+    await client.start();
+    await client.publish('feature.chat-room.a.b', makeManifest());
+    expect(mockChannelPublish).not.toHaveBeenCalled();
+    expect(applier.applied.map((o) => o.kind)).toEqual(['ConfigMap']);
+
+    connect();
+    await new Promise((resolve) => setImmediate(resolve));
+    await client.publish('feature.chat-room.a.b', makeManifest());
+    expect(mockChannelPublish).toHaveBeenCalledTimes(1);
+    expect(applier.applied).toHaveLength(1);
+  });
+
+  test('without the fallback a failed connection is an error', async () => {
+    mockChannelStart.mockRejectedValueOnce(new Error('refused'));
+    await expect(build(false).client.start()).rejects.toThrow('refused');
+  });
+});
