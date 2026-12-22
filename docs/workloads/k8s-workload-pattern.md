@@ -263,15 +263,12 @@ v0.16.x (hub#1553).
 | `ManagedServiceOrchestrator` Redis/SQS | Helm chart dependency or `ResourceClaim` CR |
 | WebSocket control-plane registration | Automatic via Workload CR |
 
-For a step-by-step guide see
-`docs/migration/websocket-gateway-to-workload-cr.md`.
-
 ---
 
 ## Testing the reconciler
 
 ```typescript
-import { WorkloadReconciler } from 'distributed-core/controlplane/k8s/workload/WorkloadReconciler';
+import { WorkloadReconciler } from '@connorhoehn/dc-k8s-operator/dist/controlplane/k8s/workload/WorkloadReconciler';
 
 const applied: unknown[] = [];
 const patched: unknown[] = [];

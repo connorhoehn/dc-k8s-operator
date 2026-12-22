@@ -143,5 +143,4 @@ kubectl drain <node> --ignore-daemonsets --delete-emptydir-data --dry-run
 ## See also
 
 - `docs/patterns/k8s-prestop-drain.md` — graceful shutdown before eviction.
-- `docs/multi-az-deployment.md` — topology spread + zone-aware placement.
 - `examples/live-video/` — 3-node cluster example with anti-affinity.

@@ -82,7 +82,7 @@ batch.timeout_secs = 300
 
 ## kind dev cluster — enabling audit
 
-Add to your kind config (used by `dev-up.sh --backend=kind`):
+Add to your kind config:
 
 ```yaml
 kind: Cluster

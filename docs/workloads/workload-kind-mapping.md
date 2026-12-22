@@ -1,42 +1,31 @@
 # WorkloadController → K8s object mapping table
 
-**Produced by:** hub#1526  
-**Depends on:** R1 Workload CRD (`workloads.distributed-core.dev/v1alpha1`, hub#1690)  
-**Gates:** hub#1527 (WorkloadReconciler scaffold), hub#1528 (PodSpecBuilder)
-
 ---
 
 ## Purpose
 
-The WorkloadController (dcore-control-plane operator) watches `Workload` CRs and
+The WorkloadController watches `Workload` CRs and
 emits K8s objects that run the declared workload. This document is the
 **authoritative mapping** between `Workload.spec` fields and the K8s objects
-the controller creates. The reconciler scaffold (hub#1527) and all generator
-tasks (hub#1528–1537) must match this table.
-
+the controller creates. 
 ---
 
 ## 1. Workload kind → primary K8s object
 
-The `spec.workloadKind` field (to be added in a v1alpha1 schema update)
-selects which K8s object the controller creates:
+The `spec.kind` field selects which K8s object the controller creates:
 
-| `spec.workloadKind` | Primary K8s object | When to use |
+| `spec.kind` | Primary K8s object | When to use |
 |---------------------|-------------------|-------------|
-| `service` (default) | `apps/v1.Deployment` | Long-running, stateless process (web servers, pipelines, agents) |
-| `statefulService` | `apps/v1.StatefulSet` | Long-running, stateful process (databases, leader-elected workers) |
-| `cron` | `batch/v1.CronJob` | Scheduled periodic task |
-| `oneShot` | `batch/v1.Job` | Single-run task (migration, data export) |
-
-> **Note:** `spec.workloadKind` is absent from the current v1alpha1 schema.
-> Adding it as an optional enum field with default `service` is a non-breaking
-> alpha change — covered in the reconciler scaffold task (hub#1527).
+| `Deployment` (default) | `apps/v1.Deployment` | Long-running, stateless process (web servers, pipelines, agents) |
+| `StatefulSet` | `apps/v1.StatefulSet` | Long-running, stateful process (databases, leader-elected workers) |
+| `CronJob` | `batch/v1.CronJob` | Scheduled periodic task |
+| `Job` | `batch/v1.Job` | Single-run task (migration, data export) |
 
 ---
 
 ## 2. Supporting K8s objects (all kinds)
 
-These objects are created regardless of `workloadKind`:
+These objects are created regardless of `kind`:
 
 | K8s object | Purpose | Created when |
 |-----------|---------|-------------|
@@ -48,7 +37,7 @@ These objects are created regardless of `workloadKind`:
 
 ## 3. Kind-specific child objects
 
-### 3a. `service` → Deployment
+### 3a. `Deployment`
 
 | Deployment field | Source |
 |-----------------|--------|
@@ -64,7 +53,7 @@ These objects are created regardless of `workloadKind`:
 
 Owner reference: `Workload` → `Deployment` (cascade delete).
 
-### 3b. `statefulService` → StatefulSet
+### 3b. `StatefulSet`
 
 Same as Deployment mapping above, plus:
 
@@ -75,17 +64,17 @@ Same as Deployment mapping above, plus:
 | `spec.podManagementPolicy` | `OrderedReady` default; `Parallel` if `spec.parallelPodManagement=true` |
 | `spec.updateStrategy` | `RollingUpdate` |
 
-### 3c. `cron` → CronJob
+### 3c. `CronJob`
 
 | CronJob field | Source |
 |---------------|--------|
 | `spec.schedule` | `Workload.spec.schedule` (cron expression) |
 | `spec.concurrencyPolicy` | `Forbid` default |
-| `spec.jobTemplate.spec.template` | Same PodSpec as `service` (single container) |
+| `spec.jobTemplate.spec.template` | Same PodSpec as `Deployment` (single container) |
 | `spec.successfulJobsHistoryLimit` | 3 |
 | `spec.failedJobsHistoryLimit` | 1 |
 
-### 3d. `oneShot` → Job
+### 3d. `Job`
 
 | Job field | Source |
 |-----------|--------|
@@ -93,7 +82,7 @@ Same as Deployment mapping above, plus:
 | `spec.parallelism` | 1 |
 | `spec.backoffLimit` | `Workload.spec.retryPolicy.maxAttempts - 1` (default: 3) |
 | `spec.activeDeadlineSeconds` | `Workload.spec.timeout` (optional) |
-| `spec.template` | Same PodSpec as `service` |
+| `spec.template` | Same PodSpec as `Deployment` |
 
 ---
 
@@ -132,7 +121,7 @@ The WorkloadController writes back to `Workload.status` after reconcile:
 |---------------|-----------|
 | `Pending` | Child object not yet Ready |
 | `Running` | All replicas Ready (Deployment/StatefulSet) or Job active |
-| `Succeeded` | Job completed successfully (`oneShot`/`cron`) |
+| `Succeeded` | Job completed successfully (`Job`/`CronJob`) |
 | `Failed` | Pod CrashLoopBackOff or Job exhausted backoffLimit |
 | `Unknown` | Informer out of sync |
 
@@ -144,6 +133,3 @@ All child objects (Deployment/StatefulSet/Job/CronJob, Service, ServiceAccount,
 RoleBinding) carry an `ownerReference` pointing to the parent `Workload` CR.
 When the `Workload` is deleted, K8s cascades deletion to all owned objects.
 
----
-
-*Update this document when hub#1527 (scaffold) or hub#1528 (PodSpecBuilder) introduces changes.*

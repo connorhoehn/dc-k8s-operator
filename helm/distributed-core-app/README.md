@@ -81,5 +81,4 @@ requires additional capabilities.
 
 - `docs/patterns/init-container-bootstrap.md` — Pattern A seed discovery
 - `docs/patterns/seed-discovery-pattern-c-configmap.md` — Pattern C seed discovery
-- `docs/spinoffs/sqs-equivalent-workload-bootstrap-plan.md` — SQS consumer wiring
-- `docs/spinoffs/videonowandlater-workload-bootstrap-plan.md` — VNL consumer wiring
+

@@ -56,9 +56,6 @@ kubectl proxy --port=8001 --accept-hosts='.*' \
 cd dashboard && npx vite   # proxies /api/ → localhost:8001
 ```
 
-This is how `tilt up` works locally (via `dashboard-dev` local_resource) and
-how the `test/ui/kind-proxy-server.js` works in CI (`K8S_TEST=1`).
-
 **Authentication:** `kubectl proxy` uses the credentials from your local
 kubeconfig. In CI the kind cluster's admin kubeconfig is used.
 
@@ -134,7 +131,7 @@ The dashboard's `kubeFetch` function supports impersonation headers
   `sessionStorage` only (cleared on tab close).
 - RBAC is the sole authorization gate. Limit the dashboard's ServiceAccount to
   the minimum required verbs (`list`, `watch`, `get`). See
-  `docs/install/production-checklist.md` for RBAC hardening notes.
+  `docs/install/quick-start.md` for RBAC hardening notes.
 - If the K8s API server uses a self-signed CA (default for most clusters):
   set `ingress.apiserverTlsVerify=off` in Pattern A, or provide the CA bundle
   via a ConfigMap volume mount and `nginx.ingress.kubernetes.io/proxy-ssl-trusted-certificate`.

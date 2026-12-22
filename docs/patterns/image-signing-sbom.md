@@ -152,4 +152,3 @@ spec:
 - [cosign docs](https://docs.sigstore.dev/cosign/overview/)
 - [syft docs](https://github.com/anchore/syft#readme)
 - `scripts/helm-release.sh` — chart packaging + OCI push
-- `docs/install/upgrade-guide.md` — upgrade procedure for chart releases

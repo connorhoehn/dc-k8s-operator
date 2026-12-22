@@ -4,7 +4,7 @@ This document covers the recommended hardening path for distributed-core's conta
 
 ## Current baseline
 
-Both `Dockerfile.operator` and `Dockerfile.dashboard` already use:
+`Dockerfile.operator` already uses:
 - Multi-stage builds (builder + runtime) — no compiler/devDeps in the shipped image
 - Non-root user (`USER dcore` / `USER node`, uid 1000)
 - No `--privileged` or host-path mounts in the Helm templates
@@ -49,7 +49,7 @@ LABEL org.opencontainers.image.title="distributed-core-operator"
 LABEL org.opencontainers.image.description="Kubernetes operator for distributed-core CRD controllers"
 LABEL org.opencontainers.image.created="${BUILD_DATE}"
 LABEL org.opencontainers.image.revision="${GIT_COMMIT}"
-LABEL org.opencontainers.image.source="https://github.com/distributed-core/distributed-core"
+LABEL org.opencontainers.image.source="https://github.com/connorhoehn/dc-k8s-operator"
 
 WORKDIR /app
 
@@ -116,4 +116,4 @@ kubectl debug -it -n distributed-core \
 # The :debug tag ships busybox — only available for temporary debug sessions.
 ```
 
-Or use a separate debug sidecar in your local Tilt dev overlay — do not ship it to production.
+Or use a separate debug sidecar in a local dev overlay — do not ship it to production.

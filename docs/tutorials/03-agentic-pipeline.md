@@ -38,9 +38,8 @@ You also need these sibling repos checked out side-by-side:
 
 ```
 Projects/
-  distributed-core/    # peer library — must be built first
   dc-k8s-operator/     # this repo
-  websocket-gateway/   # gateway runtime
+  realtime-examples/   # gateway runtime
   platform-api/        # pipeline executor
 ```
 
@@ -86,9 +85,7 @@ curl -s http://localhost:3001/health | python3 -m json.tool
 
 ## Step 2 — Apply the AgenticPipeline CR
 
-This CR is derived directly from OrgIQ's researcher pipeline
-(`aws-agentcore/k8s/crds/researcher-pipeline.yaml`), adapted for the tutorial
-with `webhook.site` as the publish destination so you don't need a real endpoint.
+This CR is a small researcher pipeline. It uses `webhook.site` as the publish destination so you don't need a real endpoint.
 
 ```bash
 kubectl apply -f - <<'EOF'
@@ -290,7 +287,7 @@ export RUN_ID=run-def456   # replace with the actual runId
 Start the gateway if it isn't already running (see Tutorial 01 Step 7):
 
 ```bash
-cd /path/to/websocket-gateway
+cd /path/to/realtime-examples
 npm run dev:gw
 ```
 
@@ -526,7 +523,7 @@ If you want to tear down everything:
 
 ```bash
 kind delete cluster --name capability-platform-tutorial
-cd /path/to/websocket-gateway
+cd /path/to/realtime-examples
 docker compose -f docker-compose.local.yml down
 ```
 

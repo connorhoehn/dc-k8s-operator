@@ -18,15 +18,13 @@ Two supported paths for running a local K8s cluster with distributed-core:
 ## When to use kind
 
 - **CI** — GitHub Actions runners are Linux; kind is the only option there.
-  The `helm-kind-smoke` job in `.github/workflows/ci.yml` uses kind.
 - **Throwaway clusters** — testing CRD migration; delete and recreate in < 1 min.
-- **Scripted setup** — `scripts/kind-up.sh` creates a cluster, installs CRDs,
-  creates the `dcore-system` namespace, and prints a KUBECONFIG path.
+- **Scripted tests** — `scripts/test-integration-kind.sh` and `scripts/test-deployment-smoke.sh`
+  create a cluster and delete it on exit.
 
 ```sh
-# Start a throwaway kind cluster with CRDs installed
-bash scripts/kind-up.sh
-export KUBECONFIG=/tmp/kubeconfig-dcore-dev
+kind create cluster --name dcore
+helm install dcore-operator helm/distributed-core-operator -n dcore-system --create-namespace --set replicaCount=0
 kubectl get crds | grep distributed-core
 ```
 
@@ -34,8 +32,7 @@ kubectl get crds | grep distributed-core
 
 - **Mac laptop** — Colima persists across reboots and does not fight Docker Desktop
   for `/var/run/docker.sock`.
-- **Tilt dev loop** — `tilt up` watches files and hot-reloads; Colima's persistent
-  VM keeps image layers warm between sessions.
+- **Repeated image builds** — the persistent VM keeps image layers warm between sessions.
 - **Shared network** — the VM's IP is stable; services bound to `0.0.0.0` are
   reachable from the Mac host without port-forwarding.
 
@@ -43,14 +40,7 @@ kubectl get crds | grep distributed-core
 # Start Colima with enough resources for the operator + dashboard
 colima start --cpu 4 --memory 8 --disk 60 --kubernetes
 kubectl get nodes  # Colima wires KUBECONFIG automatically
-tilt up
 ```
-
-## Compatibility note
-
-The `OPERATOR_E2E_KIND=1` flag in `test/e2e/operator/envtest.ts` selects kind
-mode. When running locally on Mac with Colima, omit that flag — the test harness
-will fall back to `setup-envtest` (in-process apiserver, no Docker required).
 
 ## Links
 

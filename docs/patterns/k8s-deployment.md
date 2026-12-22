@@ -6,7 +6,6 @@ recipe is the consumer-side glue that makes them work inside a StatefulSet.
 
 Related patterns:
 - Graceful drain on pod termination → `docs/patterns/k8s-prestop-drain.md`
-- Job-queue composition → `docs/patterns/job-queue.md`
 
 ## Table of contents
 

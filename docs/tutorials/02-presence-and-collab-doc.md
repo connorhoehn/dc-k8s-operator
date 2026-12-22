@@ -5,17 +5,10 @@ In 10 minutes you will:
 1. Reuse the kind cluster and operator from Tutorial 01
 2. Apply a `PresenceGroup` CR alongside the existing `ChatRoom`
 3. See two browser tabs with live presence avatars (who's online)
-4. Apply a `CollaborativeDocument` CR — Phase 3 future state — and understand
-   what it will provision when the reconciler ships
+4. Apply a `CollaborativeDocument` CR and see what it provisions
 
 ---
 
-> ## Implementation Status
->
-> - **PresenceGroup**: Shipped (operator Phase 2). Steps 1–3 work today.
-> - **CollaborativeDocument**: Schema designed, reconciler not yet implemented
->   (Phase 3 work). Steps 4–6 show the intended UX once Phase 3 ships.
->
 > See [feature-crds-design.md](../feature-crds-design.md) for the full schema
 > reference for both CRDs.
 
@@ -183,16 +176,7 @@ Each key expires after `staleTimeout` ms if the client stops heartbeating.
 
 ---
 
-## Step 4 — Apply a CollaborativeDocument CR (FUTURE STATE)
-
-> **Phase 3 — not yet implemented.** The `CollaborativeDocument` CRD schema is
-> defined and the Helm chart template exists, but the reconciler
-> (`CollaborativeDocumentController`) has not shipped yet. Applying this CR
-> today will create the object in Kubernetes but no reconciliation will happen
-> — the operator has no controller registered for this kind.
->
-> This step shows the intended configuration so you can plan your implementation
-> and understand what the reconciler will provision.
+## Step 4 — Apply a CollaborativeDocument CR
 
 Apply the CR:
 
@@ -250,7 +234,7 @@ spec:
 status: {}
 ```
 
-**What the reconciler WILL provision when Phase 3 ships:**
+**What the reconciler provisions** (with `INFRA_DRY_RUN=true` it only logs the table):
 
 | Action | Detail |
 |--------|--------|
@@ -263,53 +247,19 @@ status: {}
 
 ---
 
-## Step 5 — Test the collaborative editor (FUTURE STATE)
-
-> **Phase 3 — frontend route not yet implemented.** The steps below describe the
-> intended UX. The `/doc-editor` route does not exist in the current frontend.
-> This section is a specification for what Tutorial 02 will demonstrate once
-> Phase 3 ships.
-
-Once the reconciler and frontend route are implemented:
-
-1. Navigate to **http://localhost:15174/doc-editor?doc=hello-doc** in two browser
-   windows.
-2. The editor connects to the gateway over WebSocket on channel `docs:hello-doc`.
-3. Type text in window 1. Characters appear in window 2 within ~50 ms via the
-   Y.js update relay.
-4. Cursor awareness: each window shows a colored cursor indicating where the other
-   user is editing.
-5. The gateway emits Y.js state vectors to DDB every 30 seconds (per
-   `checkpointIntervalMs`). You can inspect snapshots:
+## Step 5 — Check that it reconciled
 
 ```bash
-aws dynamodb scan \
-  --table-name doc-snapshots-hello-doc \
-  --endpoint-url http://localhost:8000 \
-  --region us-east-1 \
-  --no-sign-request \
-  --query 'Items[*].{docId:docId.S, savedAt:savedAt.S}'
+kubectl get collaborativedocument hello-doc
+kubectl get realtimechannel -n default    # a child channel for docs:hello-doc
 ```
 
----
-
-## Step 6 — Persistence verification (FUTURE STATE)
-
-> **Phase 3 — requires the reconciler to be shipped.**
-
-Once Phase 3 ships:
-
-1. Refresh both browser tabs.
-2. Document content survives the refresh — the gateway loads the latest Y.js
-   snapshot from `doc-snapshots-hello-doc` on channel join.
-3. The editor status badge shows the last-saved timestamp (from the most recent
-   DDB snapshot item).
-4. If both tabs are offline for longer than `checkpointIntervalMs`, the next
-   join replays from the last persisted snapshot — no content is lost.
+The chat demo has no editor route for this document. An application opens it by joining channel `docs:hello-doc`
+with a Y.js provider; [feature-crds-design.md](../feature-crds-design.md) describes the fields.
 
 ---
 
-## Step 7 — Clean up
+## Step 6 — Clean up
 
 Delete the `PresenceGroup`:
 
@@ -342,7 +292,7 @@ To tear down everything (operator, cluster, backing services):
 ```bash
 kind delete cluster --name capability-platform-tutorial
 
-cd /path/to/websocket-gateway
+cd /path/to/realtime-examples
 docker compose -f docker-compose.local.yml down
 ```
 
@@ -408,13 +358,12 @@ in the operator environment is correct and reachable from the operator process.
 
 ### CollaborativeDocument has no status after apply
 
-This is expected in the current implementation. The `CollaborativeDocumentController`
-reconciler has not shipped yet (Phase 3). The CR is stored in the API server but
-nothing processes it. See the implementation status callout at the top of this tutorial.
+Check that the operator is running and is the leader, and that `kubectl get crd` lists
+`collaborativedocuments.platform.connorhoehn.dev`. Then read the operator log for `CollaborativeDocument`.
 
-### Awareness cursors flickering (future state)
+### Awareness cursors flickering
 
-Once Phase 3 ships, cursor flicker usually indicates `heartbeatInterval` is too long
+Cursor flicker usually indicates `heartbeatInterval` is too long
 relative to the client's network RTT. Try reducing `heartbeatInterval` in the
 `PresenceGroup` spec to `5000` (5 seconds) and observe whether the flicker resolves.
 
@@ -422,9 +371,9 @@ Cursor position updates are sent over the Y.js awareness protocol, separate from
 document updates. If the document syncs correctly but cursors still flicker, check
 the gateway presence log for excessive stale-eviction events.
 
-### Document not loading after refresh (future state)
+### Document not loading after refresh
 
-If the editor loads blank after a refresh once Phase 3 ships:
+If the editor loads blank after a refresh:
 
 1. Confirm the DDB snapshot table exists and has items:
    ```bash
@@ -447,11 +396,9 @@ If the editor loads blank after a refresh once Phase 3 ships:
 - **Tutorial 03** — Declare an `AgenticPipeline` CR, trigger the OrgIQ researcher
   pipeline via webhook, resolve an approval gate, and observe step events stream
   to the gateway in real time. See `docs/tutorials/03-agentic-pipeline.md`.
-- **Tutorial 04** — Wire a `FileUploadEndpoint` CR for presigned S3 uploads with
-  optional scan policy.
 - **CRD schema reference** — `crds/presencegroup/schema.yaml` for the full
-  `PresenceGroup` field catalogue. The `CollaborativeDocument` schema lives in
-  `docs/feature-crds-design.md` §3.3 (not yet promoted to `crds/`).
+  `PresenceGroup` field catalogue. The `CollaborativeDocument` schema is
+  `crds/collaborativedocument/schema.yaml`.
 - **Feature CRD design** — `docs/feature-crds-design.md` covers the full
-  reconciliation flow, common spec patterns, and open questions for all Phase 3+
-  CRDs.
+  reconciliation flow, common spec patterns, and open questions for all
+  feature CRDs.

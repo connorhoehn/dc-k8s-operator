@@ -6,8 +6,8 @@ Status: Phase 2 shipped — RealtimeChannel (Phase 1) + ChatRoom + PresenceGroup
 
 See also:
 - Design: [feature-crds-design.md](./feature-crds-design.md)
-- Bundles: [event-catalog feature-bundles-design.md](../../event-catalog/docs/feature-bundles-design.md)
-- App guide: [build-an-app.md](../../websocket-gateway/docs/guides/build-an-app.md)
+- Bundles: [event-catalog feature-bundles-design.md](https://github.com/connorhoehn/event-catalog/blob/main/docs/feature-bundles-design.md)
+- App guide: [build-an-app.md](https://github.com/connorhoehn/realtime-examples/blob/main/docs/guides/build-an-app.md)
 
 ---
 

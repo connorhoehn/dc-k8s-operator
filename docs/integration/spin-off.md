@@ -69,15 +69,15 @@ metadata:
 spec:
   image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
   replicas: {{ .Values.replicas }}
-  resources:
+  resourceRequirements:   # accepted by the CRD, not applied yet: see docs/known-gaps.md
     requests:
       cpu: {{ .Values.resources.requests.cpu | quote }}
       memory: {{ .Values.resources.requests.memory | quote }}
     limits:
       cpu: {{ .Values.resources.limits.cpu | quote }}
       memory: {{ .Values.resources.limits.memory | quote }}
-  # stateful: true   # uncomment to generate a StatefulSet instead of Deployment
-  # storage:         # required when stateful: true
+  # kind: StatefulSet   # Deployment (default), StatefulSet, Job or CronJob
+  # storage:            # for a StatefulSet
   #   volumeClaimTemplates:
   #     - name: data
   #       size: 10Gi
@@ -200,7 +200,7 @@ spec:
 
 ---
 
-## 7. Optional: ResourceClaim + AlertRule CRs
+## 7. Optional: ResourceClaim
 
 **ResourceClaim** — declare managed dependencies (Redis, SQS, etc.):
 
@@ -210,24 +210,10 @@ kind: ResourceClaim
 metadata:
   name: {{ .Release.Name }}-redis
 spec:
-  workload: {{ .Release.Name }}
-  type: redis
-  tier: standard
-```
-
-**AlertRule** — register a Prometheus alert:
-
-```yaml
-apiVersion: distributed-core.dev/v1alpha1
-kind: AlertRule
-metadata:
-  name: {{ .Release.Name }}-high-latency
-spec:
-  workload: {{ .Release.Name }}
-  expr: 'histogram_quantile(0.95, dc_request_duration_seconds_bucket{workload="{{ .Release.Name }}"}) > 2'
-  for: 5m
-  severity: warning
-  message: "p95 latency > 2s for {{ .Release.Name }}"
+  kind: redis
+  resourceClassName: standard
+  consumers:
+    - name: {{ .Release.Name }}
 ```
 
 ---
@@ -239,6 +225,5 @@ spec:
 - [ ] Container image with the three `distributed-core.dev/*` OCI labels
 - [ ] `/healthz` endpoint returning `200` / `503`
 - [ ] `/metrics` on port `9090` serving `dc_up`, `dc_build_info`, etc.
-- [ ] `Tiltfile` that calls `helm()` for your chart (see `docs/dev/tiltfile-extension.md`)
 
-For a copy-pasteable starting point see `examples/spin-off-skeleton/`.
+For a chart to copy see `helm/distributed-core-app/`.

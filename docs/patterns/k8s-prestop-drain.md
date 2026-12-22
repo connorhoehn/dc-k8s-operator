@@ -167,7 +167,7 @@ If your handlers can be longer than the grace period (e.g. 60s LLM streams in a 
 
 The library does not synchronously kill long-running handlers. Three layers of protection:
 
-1. **Visibility timeout:** if the worker process dies (SIGKILL after grace expiry), the lease's `leaseExpiresAtMs` passes and another worker re-claims after one sweeper tick. Idempotent handlers are unaffected; non-idempotent handlers see duplicate effects. (See `docs/patterns/job-queue.md` for idempotency requirements.)
+1. **Visibility timeout:** if the worker process dies (SIGKILL after grace expiry), the lease's `leaseExpiresAtMs` passes and another worker re-claims after one sweeper tick. Idempotent handlers are unaffected; non-idempotent handlers see duplicate effects.
 
 2. **`stuckLeases({ thresholdMs })` from T13:** ops can detect handlers held longer than a threshold *regardless of visibility-timeout policy*. Useful for catching handlers that ignore aborts in production.
 
@@ -181,4 +181,3 @@ Handlers SHOULD respect `ctx.signal` for clean drain, but the queue is robust to
 - T8 Subscriber: `src/messaging/queue/Subscriber.ts`.
 - T10 PauseControl: `src/messaging/queue/PauseControl.ts`.
 - T13 stuckLeases: `src/messaging/queue/Inspector.ts`.
-- The full job-queue composition pattern (will reference this recipe once `docs/patterns/job-queue.md` is refreshed under hub#33): `docs/patterns/job-queue.md`.

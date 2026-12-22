@@ -157,4 +157,3 @@ convention enforced by lint or naming tests.
 
 - `k8s/observability/servicemonitor-dcore-operator.yaml` — live example for the operator.
 - `k8s/observability/podmonitor-dcore-node.yaml` — PodMonitor variant for headless StatefulSet pods.
-- `docs/observability/prometheus.md` — full Prometheus integration guide.

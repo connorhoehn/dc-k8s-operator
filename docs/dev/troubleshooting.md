@@ -1,24 +1,21 @@
 # Local dev troubleshooting
 
-Common failures when running `./scripts/dev-up.sh` or `tilt up`.
+Common failures on a local cluster.
 
 ---
 
 ## Image not found / ImagePullBackOff
 
-**Symptom**: Pod stuck in `ImagePullBackOff`; `kubectl describe pod` shows
-`Failed to pull image "distributed-core-operator:latest"`.
+**Symptom**: the operator pod is stuck in `ImagePullBackOff`.
 
-**Cause**: Tilt built the image but Colima's container runtime can't reach it.
+**Cause**: no operator image is published, and the cluster cannot see the one you built.
 
-**Fix**:
-1. Confirm the image was built: `docker images | grep distributed-core-operator`
-2. Check Tilt logs: `tilt logs | grep "Build complete"`
-3. If using Colima, ensure the docker socket is the Colima one:
-   ```sh
-   export DOCKER_HOST="unix://${HOME}/.colima/default/docker.sock"
-   ```
-4. Re-run `tilt up` — Tilt will push the image to the in-cluster registry.
+**Fix**: build it and load it into the cluster, then install with the same name.
+```sh
+docker build -f Dockerfile.operator -t dc-k8s-operator:dev .
+kind load docker-image dc-k8s-operator:dev --name <cluster>
+```
+Colima's own Kubernetes shares the Docker daemon, so it needs no load step.
 
 ---
 
@@ -35,28 +32,22 @@ Common failures when running `./scripts/dev-up.sh` or `tilt up`.
    helm upgrade --install dcore-operator helm/distributed-core-operator \
      -n dcore-system --create-namespace
    ```
-2. Or run `tilt up` — the `crd-apply` Tilt resource applies them first.
-3. Verify: `kubectl get crd | grep distributed-core.dev`
+2. Verify: `kubectl get crd | grep distributed-core.dev`
 
 ---
 
 ## Operator CrashLoopBackOff — metrics endpoint not bound
 
 **Symptom**: Operator pod restarts with exit 1; logs show:
-`Error: listen EADDRINUSE: address already in use :::8081`
+`Error: listen EADDRINUSE: address already in use :::8080`
 
-**Cause**: Another process is using port 8081, or the operator has two replicas
-and the second cannot bind the same port.
+**Cause**: Another process is using the metrics port (8080) or the health port (8081). This happens when the operator runs on your
+machine, not in a pod.
 
 **Fix**:
-1. Check what holds the port: `lsof -i :8081`
+1. Check what holds the port: `lsof -i :8080`
 2. If a stale operator pod from a previous run: `kubectl delete pod -l app.kubernetes.io/name=dcore-operator -n dcore-system`
-3. For port conflict on the host: override via env in Helm values:
-   ```yaml
-   operator:
-     env:
-       DCORE_METRICS_PORT: "8083"
-   ```
+3. Or pick other ports: `METRICS_PORT=8083 HEALTH_PORT=8084`.
 
 ---
 
@@ -71,22 +62,6 @@ and the second cannot bind the same port.
 kubectl delete lease dcore-operator-leader -n dcore-system
 ```
 The operator will re-acquire within 5 seconds.
-
----
-
-## Tilt HMR not reflecting source changes
-
-**Symptom**: You edit a TypeScript file, `tsc` recompiles, but the running container doesn't update.
-
-**Cause**: `live_update` sync requires the `dist/` directory to be rebuilt before Tilt picks it up.
-
-**Fix**:
-1. Check that `tsc --watch` (or `npm run build:watch`) is running in a separate terminal.
-2. Alternatively, trigger a full rebuild: `tilt trigger tsc-build`.
-3. If the container shows the old binary, force a pod restart:
-   ```sh
-   kubectl rollout restart deployment/dcore-operator -n dcore-system
-   ```
 
 ---
 
@@ -128,9 +103,8 @@ kind create cluster --name dcore-envtest --kubeconfig /tmp/dcore-kind.kubeconfig
 **Cause**: A chart template references a value that is not set in `values.yaml`.
 
 **Fix**:
-1. Run `./scripts/dev-doctor.sh` — it prints the render error inline.
-2. Compare the template against `helm/*/values.yaml`; add the missing default.
-3. Or supply the value on the command line:
+1. Compare the template against `helm/*/values.yaml`; add the missing default.
+2. Or supply the value on the command line:
    ```sh
    helm template dcore-operator helm/distributed-core-operator \
      --set image.tag=latest

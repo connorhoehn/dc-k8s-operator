@@ -113,7 +113,7 @@ Helm chart and is installed automatically.
 | `container_*` | cAdvisor (bundled) | auto | auto |
 | `controller_runtime_*` | operator controller-runtime | 8081 | `/metrics` |
 
-Access Grafana at http://localhost:3000 (after Tilt port-forward or
+Access Grafana at http://localhost:3000 (after
 `kubectl port-forward`):
 
 ```bash

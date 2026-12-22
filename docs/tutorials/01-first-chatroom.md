@@ -19,13 +19,14 @@ In 10 minutes you will:
 | Helm | 3.12+ | `brew install helm` |
 | Node | 20+ | `brew install node` |
 
-You also need the two sibling repos checked out side-by-side:
+You also need two repositories side by side: `git clone https://github.com/connorhoehn/dc-k8s-operator.git` and
+`git clone https://github.com/connorhoehn/realtime-examples.git`. The gateway, its compose file and the chat demo live
+in the second one.
 
 ```
 Projects/
-  distributed-core/   # peer library — must be built first
   dc-k8s-operator/    # this repo
-  websocket-gateway/  # gateway runtime
+  realtime-examples/  # gateway runtime
 ```
 
 ---
@@ -33,13 +34,8 @@ Projects/
 ## Step 1 — Build the operator
 
 ```bash
-# 1a. Build the peer library (operator imports it).
-cd /path/to/distributed-core
-npm install && npm run build
-
-# 1b. Build the operator.
 cd /path/to/dc-k8s-operator
-npm install && npm run build
+npm ci && npm run build
 ```
 
 Expected output from `npm run build`:
@@ -57,7 +53,7 @@ The gateway needs Redis and DynamoDB Local. The simplest path is the gateway's
 self-contained compose file, which starts both:
 
 ```bash
-cd /path/to/websocket-gateway
+cd /path/to/realtime-examples
 docker compose -f docker-compose.local.yml up redis dynamodb -d
 ```
 
@@ -81,7 +77,6 @@ local-redis       Up N seconds
 
 ```bash
 kind create cluster --name capability-platform-tutorial
-export KUBECONFIG="$(kind get kubeconfig-path --name capability-platform-tutorial 2>/dev/null || echo ~/.kube/config)"
 kubectl config use-context kind-capability-platform-tutorial
 ```
 
@@ -91,10 +86,10 @@ and then the platform feature CRDs (`ChatRoom`, `RealtimeChannel`, `PresenceGrou
 ```bash
 cd /path/to/dc-k8s-operator
 
-# Operator CRDs (embedded in the operator chart)
+# Operator CRDs (embedded in the operator chart). No pods: step 4 runs the operator on your machine.
 helm install dcore-operator ./helm/distributed-core-operator \
   --namespace dcore-system --create-namespace \
-  --set crds.install=true
+  --set replicaCount=0
 
 # Platform feature CRDs (ChatRoom / RealtimeChannel / PresenceGroup)
 helm install platform-feature-crds ./helm/platform-feature-crds \
@@ -133,7 +128,7 @@ Run the operator locally, pointed at the kind cluster and your local Redis:
 ```bash
 cd /path/to/dc-k8s-operator
 
-KUBECONFIG="$(kubectl config view --minify --raw -o jsonpath='{.clusters[0].cluster.server}' 2>/dev/null; kubectl config view --minify --raw | grep -o '/tmp/[^ ]*' | head -1)" \
+KUBECONFIG=~/.kube/config \
 OPERATOR_NAMESPACE=default \
 LEADER_ELECTION=false \
 REDIS_URL=redis://localhost:6379 \
@@ -271,7 +266,7 @@ Status: Ready
 In a new terminal, start the gateway with auth disabled and pointing at your local services:
 
 ```bash
-cd /path/to/websocket-gateway
+cd /path/to/realtime-examples
 npm run dev:gw
 ```
 
@@ -297,7 +292,7 @@ Expected log line:
 In a separate terminal, start the frontend dev server:
 
 ```bash
-cd /path/to/websocket-gateway/frontend
+cd /path/to/realtime-examples/frontend
 npm run dev
 ```
 
@@ -380,7 +375,8 @@ spec:
 EOF
 ```
 
-> Remove `INFRA_DRY_RUN=true` from the operator launch command when doing this.
+> Restart the operator without `INFRA_DRY_RUN=true` and with
+> `DYNAMODB_ENDPOINT=http://localhost:8000`, or it will try to create the table in AWS.
 > The default DDB table name is `chatroom-default-hello-room` (pattern:
 > `chatroom-{namespace}-{name}`).
 
@@ -423,7 +419,7 @@ kind delete cluster --name capability-platform-tutorial
 Stop backing services:
 
 ```bash
-cd /path/to/websocket-gateway
+cd /path/to/realtime-examples
 docker compose -f docker-compose.local.yml down
 ```
 
@@ -497,9 +493,8 @@ The gateway's Redis pub/sub and the operator use the same Redis instance. Check:
 
 When `INFRA_DRY_RUN=true`, the operator logs the table it *would* create but
 does not make a real AWS call. Remove that env var to enable real provisioning.
-If the DDB client is still the Phase 1 stub (see `operator.ts` comments), real
-table creation requires wiring `@aws-sdk/client-dynamodb` in place of the
-no-op stub.
+To use DynamoDB Local rather than AWS, start the operator with
+`DYNAMODB_ENDPOINT=http://localhost:8000`.
 
 ---
 
@@ -508,7 +503,6 @@ no-op stub.
 - **Tutorial 02** — Add a `PresenceGroup` and see the online-member roster in
   the chat demo.
 - **Tutorial 03** — Declare an `AgenticPipeline` CR and trigger it via webhook.
-- **Tutorial 04** — Wire a `FileUploadEndpoint` CR for presigned S3 uploads.
 - **Helm values reference** — `helm/distributed-core-operator/values.yaml` for
   all operator tuning knobs (leader election, metrics ports, network policy).
 - **CRD schema reference** — `crds/chatroom/schema.yaml` and

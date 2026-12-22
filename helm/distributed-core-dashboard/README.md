@@ -1,13 +1,7 @@
 # distributed-core-dashboard
 
-> **Preferred install path:** Use the umbrella chart `helm/distributed-core/` which
-> installs CRDs, operator, and dashboard in the correct order in a single command:
-> ```
-> helm install dcore ./helm/distributed-core
-> ```
-> Install this chart individually only when you need to manage dashboard upgrades
-> independently of the operator, or when using the OCI install path:
-> `helm install dcore-dashboard oci://ghcr.io/distributed-core/distributed-core-dashboard --version X.Y.Z`
+> This repository has no Dockerfile for the dashboard image and none is published. The chart renders, but its pod
+> needs a `distributed-core-dashboard` image of your own. Install the operator chart first: it brings the CRDs.
 
 Helm chart for the distributed-core web dashboard.
 

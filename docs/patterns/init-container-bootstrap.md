@@ -162,4 +162,4 @@ the `Workload.spec.initContainers` field. The operator:
 
 - `docs/patterns/k8s-deployment.md` §14 — EndpointSlice watch (Pattern B)
 - `docs/patterns/k8s-deployment.md` §12 — Pod anti-affinity (ensures peers are on different nodes)
-- `helm/distributed-core-crds/templates/workload.yaml` — `spec.initContainers` schema
+- `helm/distributed-core-operator/templates/crds/workload.yaml` — `spec.initContainers` schema

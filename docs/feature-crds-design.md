@@ -15,7 +15,7 @@ custom resources.
 
 The operator reconciles these declarations into concrete backing infrastructure
 (DDB tables, Redis keyspaces, event-catalog schema registrations) and publishes
-derived configuration to the runtime tier (websocket-gateway, platform-api) via
+derived configuration to the runtime tier (realtime-examples, platform-api) via
 a new `ControlPlaneChannel` DC primitive. Capabilities are namespace-scoped and
 lifecycle-owned by the namespace they live in.
 
@@ -580,7 +580,7 @@ Rationale:
 |---|---|---|
 | **event-catalog** | `FeatureBundle` concept — bundle-lookup API endpoint + bundle schema | **Needs design + implementation.** `BundleResolver` cannot ship until event-catalog exposes `/api/bundles/:name/:version`. |
 | **distributed-core** | `ControlPlaneChannel` primitive — pub/sub channel for operator→runtime derived-config push | **DONE (DC v0.36.0).** `ControlPlaneClient` now delegates to `ControlPlaneChannel` (Phase 3, see Phase 3 section below). ConfigMap path preserved as `fallbackToConfigMap` safety net. |
-| **websocket-gateway** | Subscribe to `ControlPlaneChannel` for runtime route registration on new `RealtimeChannel` / `ChatRoom` manifests | **Needs WS route registration hook.** Gateway already has channel infrastructure; adding a control-plane subscriber is ~1 day of work once DC primitive exists. |
+| **realtime-examples** | Subscribe to `ControlPlaneChannel` for runtime route registration on new `RealtimeChannel` / `ChatRoom` manifests | **Needs WS route registration hook.** Gateway already has channel infrastructure; adding a control-plane subscriber is ~1 day of work once DC primitive exists. |
 | **platform-api** | Subscribe to `ControlPlaneChannel` for `AgenticPipeline` manifest reconciliation (pipeline definition lookup) | **Needs control-plane subscriber.** Pipeline definition validation probe can be implemented as a simple HTTP health check in the interim. |
 
 The operator subsystem can be built and tested locally against kind with the

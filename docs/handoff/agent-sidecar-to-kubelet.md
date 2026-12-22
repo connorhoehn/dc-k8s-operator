@@ -155,17 +155,3 @@ The following env vars are no longer needed once you've removed the sidecar:
 | `DCORE_AGENT_VERSION` | Version label for the agent |
 
 Clean these from your `.env`, Helm values, and CI/CD configs.
-
----
-
-## Internal callers (this repo only)
-
-See `docs/migration/sidecar-agent-callers.md` for the full inventory. Two internal
-callers remain:
-
-- `src/cli/commands/agent-sidecar.ts` — deleted in hub#1639
-- `test/e2e/controlplane/ControlPlaneLifecycle.e2e.test.ts` — `describe.skip` added in
-  hub#1637, full deletion in hub#1639
-
-No external consumer (`websocket-gateway`, `live-video-streaming`) imports `SidecarAgent`
-directly; they only reference public exports from `src/index.ts`, which never included it.

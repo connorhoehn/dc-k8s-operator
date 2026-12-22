@@ -95,16 +95,9 @@ spec:
       kind: ResourceClaim
 ```
 
-## Local dev / Tiltfile
+## Order
 
-Add a `local_resource` to apply the ResourceClaim manifests on start:
-
-```python
-# Tiltfile snippet
-k8s_yaml(listdir('deploy/resources/'))
-```
-
-This ensures the claims are created before the application pod starts.
+Apply the claims before the application, so they exist when its pod starts.
 
 ## Rollback
 

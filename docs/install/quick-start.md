@@ -1,23 +1,24 @@
 # Quick start
 
-Get the distributed-core dashboard running in under five minutes using a local
-Kubernetes cluster (Colima, Docker Desktop, or kind).
-
-## Prerequisites
-
-- `kubectl` pointing at a cluster with API access
-- Helm 3.12+
-- A running Kubernetes cluster (Colima + `colima start --kubernetes` is the
-  recommended local setup — see the Tiltfile for dev workflow)
+Install the operator from a clone into a cluster `kubectl` already points at. You need Docker, `kubectl` and Helm 3.12 or newer.
 
 ## 1. Install the operator (includes CRDs)
 
-CRDs are embedded in the operator chart. A single install registers all CRDs
-and starts the operator:
+No image is published, so build one and make it available to the cluster (`kind load` for kind, a push to your
+registry otherwise):
 
 ```bash
-helm install dcore-operator ./helm/distributed-core-operator
+docker build -f Dockerfile.operator -t dc-k8s-operator:dev .
+kind load docker-image dc-k8s-operator:dev --name dcore
+
+helm install dcore-operator ./helm/distributed-core-operator \
+  --namespace dcore-system --create-namespace \
+  --set fullnameOverride=dcore-operator \
+  --set image.repository=dc-k8s-operator --set image.tag=dev
 ```
+
+The chart keeps its leader lease in `dcore-system`. To install elsewhere, also set `leaderElection.namespace`.
+For the feature resources (`ChatRoom` and the rest), install `./helm/platform-feature-crds` as well.
 
 Verify CRDs are registered:
 
@@ -28,7 +29,7 @@ kubectl get crds | grep distributed-core.dev
 Wait for the operator to become ready:
 
 ```bash
-kubectl rollout status deployment/dcore-operator
+kubectl rollout status -n dcore-system deployment/dcore-operator
 ```
 
 > **CRD management out-of-band:** If you manage CRDs separately (GitOps /
@@ -36,13 +37,16 @@ kubectl rollout status deployment/dcore-operator
 
 ## 2. Install the dashboard
 
+This repository has no Dockerfile for the dashboard image, so this step only works if you have a
+`distributed-core-dashboard` image of your own.
+
 ```bash
 helm install dcore-dashboard ./helm/distributed-core-dashboard \
   --set auth.tokenSecret=change-me
 ```
 
 > **Production note:** Use `--set auth.existingSecret=<secret-name>` instead
-> of an inline token. See [production-checklist.md](production-checklist.md).
+> of an inline token.
 
 ## 3. Open the dashboard
 
@@ -63,25 +67,14 @@ backend auth server is required.
 ## Uninstall
 
 ```bash
-helm uninstall dcore-dashboard dcore-operator
+helm uninstall dcore-dashboard
+helm uninstall -n dcore-system dcore-operator
 # CRDs are annotated helm.sh/resource-policy: keep — Helm does NOT delete them.
 # To also remove CRDs (destroys all CR instances in the cluster):
 kubectl delete crds \
   alerts.distributed-core.dev \
-  alertrules.distributed-core.dev \
   applications.distributed-core.dev \
   resourceclaims.distributed-core.dev \
   scalingpolicies.distributed-core.dev \
   workloads.distributed-core.dev
 ```
-
-## Tilt (dev inner loop)
-
-For local development with hot-reload, run Tilt instead of Helm:
-
-```bash
-tilt up
-```
-
-The Tiltfile builds and deploys all components automatically. See the Tiltfile
-header comment for port assignments and the full dev workflow.

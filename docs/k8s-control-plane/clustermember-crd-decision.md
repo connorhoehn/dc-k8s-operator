@@ -48,7 +48,7 @@ This is readable by monitoring tools without a custom API group.
 If the cluster is a Raft group that needs to be declared declaratively
 (e.g., "I want a 3-node Raft group for my app"), use a `ResourceClaim`
 with `spec.kind: raftGroup` (add to the kind enum in
-`helm/distributed-core-crds/templates/resourceclaim.yaml`).  This covers
+`helm/distributed-core-operator/templates/crds/resourceclaim.yaml`).  This covers
 the "I want a cluster" use case without a separate ClusterMember kind.
 
 ## Status
