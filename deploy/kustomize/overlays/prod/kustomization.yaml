@@ -16,9 +16,10 @@ patches:
     target:
       kind: Deployment
       name: distributed-core-dashboard
+  # The base already has these three; the prod versions replace their rules.
+  - path: networkpolicy-operator.yaml
+  - path: networkpolicy-dashboard.yaml
+  - path: pdb-operator.yaml
 
 resources:
-  - networkpolicy-operator.yaml
-  - networkpolicy-dashboard.yaml
   - ingress.yaml
-  - pdb-operator.yaml
