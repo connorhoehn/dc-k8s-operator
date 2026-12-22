@@ -254,8 +254,8 @@ kubectl get collaborativedocument hello-doc
 kubectl get realtimechannel -n default    # a child channel for docs:hello-doc
 ```
 
-The chat demo has no editor route for this document. An application opens it by joining channel `docs:hello-doc`
-with a Y.js provider; [feature-crds-design.md](../feature-crds-design.md) describes the fields.
+An application opens the document by joining channel `docs:hello-doc` with a Y.js provider;
+[feature-crds-design.md](../feature-crds-design.md) describes the fields.
 
 ---
 

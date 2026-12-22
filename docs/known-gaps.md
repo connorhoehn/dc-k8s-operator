@@ -15,3 +15,5 @@
 - `npm run test:e2e` and `npm run test:k8s-rbac` do not run anything: `jest.config.js` ignores their folders, and
   `test/operator-e2e/crd-install.ts` reads CRDs from a chart that was merged into the operator chart.
 - `v1alpha1` is the only version of every CRD. How they move to `v1beta1` is undecided.
+- While Redis is unreachable the operator publishes to ConfigMaps. Those manifests are not sent to Redis when it comes
+  back, only the next change is, and the process may take the pod's whole 30-second grace period to stop.
