@@ -53,9 +53,7 @@ spec:
                 workloads.distributed-core.dev
                 scalingpolicies.distributed-core.dev
                 resourceclaims.distributed-core.dev
-                alertrules.distributed-core.dev
                 applications.distributed-core.dev
-                runbooks.distributed-core.dev
               "
               FAILED=0
               for group in $GROUPS; do

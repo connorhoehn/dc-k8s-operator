@@ -5,5 +5,4 @@ coverage/
 .DS_Store
 helm/*/charts/*.tgz
 helm/*/Chart.lock
-distributed-core-*.tgz
 .claude/

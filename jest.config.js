@@ -19,8 +19,6 @@ module.exports = {
     // dedicated CI job. Run manually with OPERATOR_E2E=1.
     '<rootDir>/test/operator-e2e/',
     '<rootDir>/test/k8s-rbac/',
-    // CLI tests reference src/cli/ which does not exist yet (future wave).
-    '<rootDir>/test/cli/',
     // Internal test helper — not a test suite
     '.*/__tests__/testHelpers\\.ts$',
   ],

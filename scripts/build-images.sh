@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build distributed-core container images with SBOM + provenance attestations.
+# Build the operator container image with SBOM + provenance attestations.
 #
 # Uses `docker buildx` with --sbom=true --provenance=mode=max so every image
 # layer carries a CycloneDX SBOM and a SLSA provenance attestation as OCI
@@ -17,8 +17,6 @@
 #
 # Images built:
 #   REGISTRY/distributed-core-operator:X.Y.Z
-#   REGISTRY/distributed-core-dashboard:X.Y.Z
-#   REGISTRY/distributed-core-bootstrap:X.Y.Z  (init-container)
 
 set -euo pipefail
 
@@ -99,7 +97,7 @@ build_image() {
     --sbom=true \
     --provenance=mode=max \
     --label "org.opencontainers.image.version=$VERSION" \
-    --label "org.opencontainers.image.source=https://github.com/distributed-core/distributed-core" \
+    --label "org.opencontainers.image.source=https://github.com/connorhoehn/dc-k8s-operator" \
     --label "org.opencontainers.image.revision=$(git -C "$REPO_ROOT" rev-parse HEAD 2>/dev/null || echo 'unknown')" \
     --label "org.opencontainers.image.created=$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
     $push_flag \
@@ -164,27 +162,13 @@ fi
 
 # Operator image
 build_image "distributed-core-operator" \
-  "$REPO_ROOT/Dockerfile" \
+  "$REPO_ROOT/Dockerfile.operator" \
   "$REPO_ROOT"
-
-# Dashboard image
-build_image "distributed-core-dashboard" \
-  "$REPO_ROOT/Dockerfile.dashboard" \
-  "$REPO_ROOT"
-
-# Bootstrap init-container image (if Dockerfile exists)
-if [[ -f "$REPO_ROOT/Dockerfile.bootstrap" ]]; then
-  build_image "distributed-core-bootstrap" \
-    "$REPO_ROOT/Dockerfile.bootstrap" \
-    "$REPO_ROOT"
-fi
 
 if [[ "$SIGN" == true ]]; then
   echo ""
   echo "Signing images ..."
   sign_image "distributed-core-operator"
-  sign_image "distributed-core-dashboard"
-  [[ -f "$REPO_ROOT/Dockerfile.bootstrap" ]] && sign_image "distributed-core-bootstrap"
 fi
 
 echo ""
@@ -192,8 +176,6 @@ echo "Build complete."
 echo ""
 echo "Images:"
 echo "  $REGISTRY/distributed-core-operator:$VERSION"
-echo "  $REGISTRY/distributed-core-dashboard:$VERSION"
-[[ -f "$REPO_ROOT/Dockerfile.bootstrap" ]] && echo "  $REGISTRY/distributed-core-bootstrap:$VERSION"
 echo ""
 echo "Verify SBOM attestation (after push + sign):"
 echo "  cosign verify-attestation --type cyclonedx \\"

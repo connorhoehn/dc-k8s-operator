@@ -71,9 +71,7 @@ spec:
                 workloads.distributed-core.dev
                 scalingpolicies.distributed-core.dev
                 resourceclaims.distributed-core.dev
-                alertrules.distributed-core.dev
                 applications.distributed-core.dev
-                runbooks.distributed-core.dev
               "
               for crd in $CRDS; do
                 until kubectl get crd "$crd" > /dev/null 2>&1; do

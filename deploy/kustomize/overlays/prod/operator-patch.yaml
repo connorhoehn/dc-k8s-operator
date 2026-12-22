@@ -11,5 +11,5 @@ spec:
           env:
             - name: LOG_LEVEL
               value: "info"
-            - name: LEADER_ELECTION_ENABLED
+            - name: LEADER_ELECTION
               value: "true"

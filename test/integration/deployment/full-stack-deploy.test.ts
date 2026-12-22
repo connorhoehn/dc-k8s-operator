@@ -106,6 +106,8 @@ function helm(args: string, timeoutMs = 120_000): string {
             `upgrade --install dcore-operator ${operatorChart}` +
               ` --set image.repository=${imageRepo}` +
               ` --set image.tag=${imageTag}` +
+              ` --set fullnameOverride=dcore-operator` +
+              ` --set leaderElection.namespace=default` +
               ` --set networkPolicy.enabled=false` +
               ` --set monitoring.serviceMonitor.enabled=false` +
               ` --wait --timeout=120s`,

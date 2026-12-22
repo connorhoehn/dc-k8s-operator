@@ -51,6 +51,8 @@ echo "[smoke] Installing distributed-core-operator chart"
 helm install dcore-operator "${REPO_ROOT}/helm/distributed-core-operator" \
   --set image.repository=connorhoehn/dc-k8s-operator \
   --set image.tag=dev \
+  --set fullnameOverride=dcore-operator \
+  --set leaderElection.namespace=default \
   --set networkPolicy.enabled=false \
   --set monitoring.serviceMonitor.enabled=false
 
